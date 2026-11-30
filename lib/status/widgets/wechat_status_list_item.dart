@@ -20,6 +20,9 @@ class WeChatStatusListItem extends StatelessWidget {
     this.showSource = false,
     this.showMetadata = true,
     this.showAbsoluteTimestamp = false,
+    this.showActionButton = true,
+    this.avatar,
+    this.exportPhoto,
     this.onPhotoTap,
     this.onActionTap,
     this.onHashtagTap,
@@ -53,6 +56,15 @@ class WeChatStatusListItem extends StatelessWidget {
   /// Whether to display the full calendar date and clock time.
   final bool showAbsoluteTimestamp;
 
+  /// Whether to show the trailing more-actions button.
+  final bool showActionButton;
+
+  /// Preloaded avatar used when rendering an exported status image.
+  final Widget? avatar;
+
+  /// Preloaded photo used when rendering an exported status image.
+  final Widget? exportPhoto;
+
   /// Called when an attached photo is tapped.
   final VoidCallback? onPhotoTap;
 
@@ -82,13 +94,15 @@ class WeChatStatusListItem extends StatelessWidget {
             children: [
               StatusListItemTapTarget(
                 onTap: onAuthorTap,
-                child: UserAvatar(
-                  imageUrl: status.author.avatarUrl,
-                  semanticLabel: authorName,
-                  size: sizing.statusAvatarSize,
-                  borderColor: colors.divider,
-                  borderWidth: 0.5,
-                ),
+                child:
+                    avatar ??
+                    UserAvatar(
+                      imageUrl: status.author.avatarUrl,
+                      semanticLabel: authorName,
+                      size: sizing.statusAvatarSize,
+                      borderColor: colors.divider,
+                      borderWidth: 0.5,
+                    ),
               ),
               SizedBox(width: sizing.scaled(10)),
               Expanded(
@@ -118,13 +132,14 @@ class WeChatStatusListItem extends StatelessWidget {
                       ],
                     ),
                     if (status.photo case final photo?) ...[
-                      _StatusPhoto(
-                        style: photoStyle,
-                        imageUrl: photo.viewerUrl,
-                        semanticLabel: statusHtmlToPlainText(status.text),
-                        heroTag: photoHeroTag ?? '',
-                        onTap: onPhotoTap,
-                      ),
+                      exportPhoto ??
+                          _StatusPhoto(
+                            style: photoStyle,
+                            imageUrl: photo.viewerUrl,
+                            semanticLabel: statusHtmlToPlainText(status.text),
+                            heroTag: photoHeroTag ?? '',
+                            onTap: onPhotoTap,
+                          ),
                       SizedBox(height: sizing.scaled(10)),
                     ],
                     if (showMetadata)
@@ -132,6 +147,7 @@ class WeChatStatusListItem extends StatelessWidget {
                         status: status,
                         showSource: showSource,
                         showAbsoluteTimestamp: showAbsoluteTimestamp,
+                        showActionButton: showActionButton,
                         onActionTap: onActionTap,
                       ),
                   ],
@@ -184,12 +200,14 @@ class _WeChatStatusMeta extends StatelessWidget {
     required this.status,
     required this.showSource,
     required this.showAbsoluteTimestamp,
+    required this.showActionButton,
     required this.onActionTap,
   });
 
   final status_repository.Status status;
   final bool showSource;
   final bool showAbsoluteTimestamp;
+  final bool showActionButton;
   final VoidCallback? onActionTap;
 
   @override
@@ -205,11 +223,15 @@ class _WeChatStatusMeta extends StatelessWidget {
           child: Text(
             source == null ? timestamp : '$timestamp · $source',
             style: context.appTypography.statusHandle,
-            overflow: TextOverflow.ellipsis,
+            overflow: showActionButton
+                ? TextOverflow.ellipsis
+                : TextOverflow.visible,
           ),
         ),
-        SizedBox(width: sizing.scaled(AppSpacing.xs)),
-        StatusActionButton(onPressed: onActionTap),
+        if (showActionButton) ...[
+          SizedBox(width: sizing.scaled(AppSpacing.xs)),
+          StatusActionButton(onPressed: onActionTap),
+        ],
       ],
     );
   }

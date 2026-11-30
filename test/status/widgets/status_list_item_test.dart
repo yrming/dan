@@ -5,6 +5,7 @@ import 'package:dan/app/navigation/routes.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
+import 'package:dan/status/services/status_image_actions_service.dart';
 import 'package:dan/status/widgets/status_action_button.dart';
 import 'package:dan/status/widgets/status_list_item.dart';
 import 'package:dan/status/widgets/status_photo.dart';
@@ -21,14 +22,36 @@ import 'package:user_repository/user_repository.dart';
 
 import '../../helpers/helpers.dart';
 
+class _MockImageActions extends Mock implements StatusImageActionsService;
+
 class _MockUserRepository extends Mock implements UserRepository;
 
 void main() {
   group(StatusListItem, () {
     late UserRepository userRepository;
+    late StatusImageActionsService imageActions;
+    late Completer<void> exportDone;
+
+    setUpAll(() {
+      registerFallbackValue(Uint8List(0));
+      registerFallbackValue(Rect.zero);
+    });
 
     setUp(() {
       userRepository = _MockUserRepository();
+      imageActions = _MockImageActions();
+      exportDone = Completer<void>();
+      when(() => imageActions.savePngToGallery(any())).thenAnswer((_) async {
+        exportDone.complete();
+      });
+      when(
+        () => imageActions.sharePng(
+          any(),
+          sharePositionOrigin: any(named: 'sharePositionOrigin'),
+        ),
+      ).thenAnswer((_) async {
+        exportDone.complete();
+      });
     });
 
     Future<GoRouter> pumpStatusListItem(
@@ -79,6 +102,10 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpRouterApp(
         router,
+        wrapper: (child) => RepositoryProvider<StatusImageActionsService>.value(
+          value: imageActions,
+          child: child,
+        ),
         theme: AppTheme.light(appearance: appearance),
         themeMode: ThemeMode.light,
       );
@@ -250,16 +277,44 @@ void main() {
       }
     });
 
-    group('save and share placeholders', () {
+    group('save and share images', () {
+      testWidgets('closes progress and shows feedback when saving fails', (
+        tester,
+      ) async {
+        when(() => imageActions.savePngToGallery(any())).thenAnswer((_) async {
+          exportDone.complete();
+          throw const StatusImageGallerySaveFailure();
+        });
+        await pumpStatusListItem(tester, status: _status.copyWith(photo: null));
+        final failureLabel = tester
+            .element(find.byType(StatusListItem))
+            .l10n
+            .statusImageViewerActionFailureLabel;
+        await tester.tapAt(tester.getCenter(find.byType(StatusActionButton)));
+        await tester.pumpTransition();
+        await tester.tap(find.byKey(const Key('status-save-action')));
+        await tester.pump();
+        await tester.runAsync(
+          () => exportDone.future.timeout(const Duration(seconds: 10)),
+        );
+        await tester.pumpTransition();
+        await tester.pumpTransition();
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text(failureLabel), findsOneWidget);
+        expect(find.text('已保存到相册'), findsNothing);
+        await tester.pumpToastDismissal();
+      });
+
       for (final isSelf in [false, true]) {
         for (final action in ['save', 'share']) {
-          testWidgets('$action closes the sheet without another action for '
+          testWidgets('$action exports the current status for '
               '${isSelf ? 'a self' : 'another user'} status', (tester) async {
             var favoriteCount = 0;
             var deleteCount = 0;
             final router = await pumpStatusListItem(
               tester,
-              status: _status.copyWith(isSelf: isSelf),
+              status: _status.copyWith(isSelf: isSelf, photo: null),
               onStatusFavoriteToggle: () => favoriteCount++,
               onStatusDelete: () => deleteCount++,
             );
@@ -269,7 +324,27 @@ void main() {
             await tester.tap(find.byType(StatusActionButton));
             await tester.pumpTransition();
             await tester.tap(find.byKey(Key('status-$action-action')));
+            await tester.pump();
+            await tester.runAsync(
+              () => exportDone.future.timeout(const Duration(seconds: 10)),
+            );
             await tester.pumpTransition();
+            await tester.pumpTransition();
+            final captured = action == 'save'
+                ? verify(() => imageActions.savePngToGallery(captureAny()))
+                      .captured
+                      .single
+                : verify(
+                    () => imageActions.sharePng(
+                      captureAny(),
+                      sharePositionOrigin: any(named: 'sharePositionOrigin'),
+                    ),
+                  ).captured.single;
+            expect((captured! as Uint8List).take(4), [137, 80, 78, 71]);
+            if (action == 'save') {
+              expect(find.text('已保存到相册'), findsOneWidget);
+              await tester.pumpToastDismissal();
+            }
 
             expect(find.byKey(const Key('status-action-sheet')), findsNothing);
             expect(find.byType(StatusListItem), findsOneWidget);

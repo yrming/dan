@@ -1,6 +1,7 @@
 export 'bloc/status_list_bloc.dart';
 export 'cubit/status_composer_cubit.dart';
 export 'cubit/status_detail_cubit.dart';
+export 'cubit/status_image_export_cubit.dart';
 export 'cubit/status_image_viewer_cubit.dart';
 export 'models/status_composer_mode.dart';
 export 'models/status_composer_photo.dart';
@@ -14,6 +15,7 @@ export 'services/status_photo_picker.dart';
 export 'view/status_composer_page.dart';
 export 'view/status_detail_page.dart';
 export 'view/status_image_viewer_page.dart';
+export 'widgets/status_image_renderer.dart';
 export 'widgets/status_list.dart';
 export 'widgets/status_list_skeleton.dart';
 export 'widgets/status_photo.dart';

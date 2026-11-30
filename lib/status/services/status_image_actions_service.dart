@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' show Rect;
+
 /// Shares or saves status images through platform integrations.
 abstract interface class StatusImageActionsService {
   /// Opens the system share sheet for the image at [imageUrl].
@@ -5,6 +8,12 @@ abstract interface class StatusImageActionsService {
 
   /// Saves the image at [imageUrl] into the device photo gallery.
   Future<void> saveToGallery(String imageUrl);
+
+  /// Shares a generated PNG image through the system share sheet.
+  Future<void> sharePng(Uint8List imageBytes, {Rect? sharePositionOrigin});
+
+  /// Saves a generated PNG image into the device photo gallery.
+  Future<void> savePngToGallery(Uint8List imageBytes);
 }
 
 /// Base type for sanitized status image action failures.

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' show Rect;
+
 import 'package:dan/status/services/status_image_actions_service.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:gal/gal.dart';
@@ -14,10 +17,14 @@ class DefaultStatusImageActionsService implements StatusImageActionsService {
   /// Pass a custom [cacheManager] in tests; defaults to
   /// [DefaultCacheManager], which is also what the viewer's image provider
   /// uses.
-  new({CacheManager? cacheManager})
-    : _cacheManager = cacheManager ?? DefaultCacheManager();
+  new({
+    CacheManager? cacheManager,
+    Future<ShareResult> Function(ShareParams)? shareImage,
+  }) : _cacheManager = cacheManager ?? DefaultCacheManager(),
+       _shareImage = shareImage ?? SharePlus.instance.share;
 
   final CacheManager _cacheManager;
+  final Future<ShareResult> Function(ShareParams) _shareImage;
 
   @override
   Future<void> share(String imageUrl) async {
@@ -38,6 +45,41 @@ class DefaultStatusImageActionsService implements StatusImageActionsService {
         if (!granted) throw const StatusImageGallerySaveFailure();
       }
       await Gal.putImage(file.path);
+    } on StatusImageActionFailure {
+      rethrow;
+    } on Object {
+      throw const StatusImageGallerySaveFailure();
+    }
+  }
+
+  @override
+  Future<void> sharePng(
+    Uint8List imageBytes, {
+    Rect? sharePositionOrigin,
+  }) async {
+    try {
+      if (imageBytes.isEmpty) throw const FormatException('Empty PNG data.');
+      await _shareImage(
+        ShareParams(
+          files: [XFile.fromData(imageBytes, mimeType: 'image/png')],
+          fileNameOverrides: ['status.png'],
+          sharePositionOrigin: sharePositionOrigin,
+        ),
+      );
+    } on Object {
+      throw const StatusImageShareFailure();
+    }
+  }
+
+  @override
+  Future<void> savePngToGallery(Uint8List imageBytes) async {
+    try {
+      if (imageBytes.isEmpty) throw const FormatException('Empty PNG data.');
+      if (!await Gal.hasPermission()) {
+        final granted = await Gal.requestPermission();
+        if (!granted) throw const StatusImageGallerySaveFailure();
+      }
+      await Gal.putImageBytes(imageBytes, name: 'status');
     } on StatusImageActionFailure {
       rethrow;
     } on Object {
