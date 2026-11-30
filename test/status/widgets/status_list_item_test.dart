@@ -9,6 +9,7 @@ import 'package:dan/status/widgets/status_action_button.dart';
 import 'package:dan/status/widgets/status_list_item.dart';
 import 'package:dan/status/widgets/status_photo.dart';
 import 'package:dan/status/widgets/wechat_status_list_item.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -132,7 +133,9 @@ void main() {
       expect(router.state.uri.path, '/home');
     });
 
-    testWidgets('opens one grouped status action sheet', (tester) async {
+    testWidgets('opens status actions with a separate save and share group', (
+      tester,
+    ) async {
       await pumpStatusListItem(tester);
       final context = tester.element(find.byType(StatusActionButton));
 
@@ -145,12 +148,39 @@ void main() {
       expect(find.byKey(const Key('status-action-group')), findsOneWidget);
       expect(find.byKey(const Key('status-action-divider-0')), findsOneWidget);
       expect(find.byKey(const Key('status-action-divider-1')), findsOneWidget);
+      final saveShareGroup = find.byKey(const Key('status-save-share-group'));
+      expect(saveShareGroup, findsOneWidget);
+      expect(
+        find.byKey(const Key('status-save-share-divider')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: saveShareGroup,
+          matching: find.byType(AppActionSheetItem),
+        ),
+        findsNWidgets(3),
+      );
+      for (final action in ['save', 'share', 'copy']) {
+        expect(
+          find.descendant(
+            of: saveShareGroup,
+            matching: find.byKey(Key('status-$action-action')),
+          ),
+          findsOneWidget,
+        );
+      }
       expect(find.text(context.l10n.statusActionReplyLabel), findsOneWidget);
       expect(find.text(context.l10n.statusActionFavoriteLabel), findsOneWidget);
       expect(find.text(context.l10n.statusActionRepostLabel), findsOneWidget);
+      expect(find.text(context.l10n.statusActionSaveLabel), findsOneWidget);
+      expect(find.text(context.l10n.statusActionShareLabel), findsOneWidget);
       expect(find.byIcon(RemixIcons.message_2_line), findsOneWidget);
       expect(find.byIcon(RemixIcons.star_line), findsOneWidget);
       expect(find.byIcon(RemixIcons.repeat_line), findsOneWidget);
+      expect(find.byIcon(RemixIcons.download_line), findsOneWidget);
+      expect(find.byIcon(RemixIcons.share_box_line), findsOneWidget);
+      expect(find.byIcon(RemixIcons.file_copy_line), findsOneWidget);
       expect(
         tester.getTopLeft(find.byKey(const Key('status-reply-action'))).dy,
         lessThan(
@@ -165,6 +195,91 @@ void main() {
       );
       expect(find.byKey(const Key('status-delete-group')), findsNothing);
       expect(find.byIcon(RemixIcons.delete_bin_7_line), findsNothing);
+    });
+
+    group('copy text', () {
+      for (final isSelf in [false, true]) {
+        testWidgets('copies the visible text and shows success for '
+            'isSelf=$isSelf', (tester) async {
+          String? copiedText;
+          final completion = Completer<void>();
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            (call) async {
+              if (call.method == 'Clipboard.setData') {
+                copiedText = (call.arguments as Map)['text'] as String;
+                await completion.future;
+              }
+              return null;
+            },
+          );
+          addTearDown(() {
+            tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            );
+          });
+          await pumpStatusListItem(
+            tester,
+            status: _status.copyWith(
+              isSelf: isSelf,
+              text: 'Hello &amp; <a href="https://example.com">world</a>\n正文',
+            ),
+          );
+          final context = tester.element(find.byType(StatusActionButton));
+          final copiedMessage = context.l10n.statusTextCopied;
+
+          await tester.ensureVisible(find.byType(StatusActionButton));
+          await tester.pump();
+          await tester.tap(find.byType(StatusActionButton));
+          await tester.pumpTransition();
+          await tester.tap(find.byKey(const Key('status-copy-action')));
+          await tester.pumpTransition();
+
+          expect(copiedText, 'Hello & world\n正文');
+          expect(find.byKey(const Key('status-action-sheet')), findsNothing);
+          expect(find.text(copiedMessage), findsNothing);
+
+          completion.complete();
+          await tester.pump();
+          await tester.pumpTransition();
+
+          expect(find.text(copiedMessage), findsOneWidget);
+          await tester.pumpToastDismissal();
+        });
+      }
+    });
+
+    group('save and share placeholders', () {
+      for (final isSelf in [false, true]) {
+        for (final action in ['save', 'share']) {
+          testWidgets('$action closes the sheet without another action for '
+              '${isSelf ? 'a self' : 'another user'} status', (tester) async {
+            var favoriteCount = 0;
+            var deleteCount = 0;
+            final router = await pumpStatusListItem(
+              tester,
+              status: _status.copyWith(isSelf: isSelf),
+              onStatusFavoriteToggle: () => favoriteCount++,
+              onStatusDelete: () => deleteCount++,
+            );
+
+            await tester.ensureVisible(find.byType(StatusActionButton));
+            await tester.pump();
+            await tester.tap(find.byType(StatusActionButton));
+            await tester.pumpTransition();
+            await tester.tap(find.byKey(Key('status-$action-action')));
+            await tester.pumpTransition();
+
+            expect(find.byKey(const Key('status-action-sheet')), findsNothing);
+            expect(find.byType(StatusListItem), findsOneWidget);
+            expect(router.state.uri.path, '/home');
+            expect(favoriteCount, 0);
+            expect(deleteCount, 0);
+            verifyZeroInteractions(userRepository);
+          });
+        }
+      }
     });
 
     testWidgets('adds a destructive delete group for a self status', (

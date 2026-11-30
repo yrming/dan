@@ -249,7 +249,19 @@
     "statusActionReplyLabel": "回复",
     "statusActionFavoriteLabel": "收藏",
     "statusActionRepostLabel": "转发",
+    "statusActionSaveLabel": "保存",
+    "@statusActionSaveLabel": {
+        "description": "动态更多操作面板中的保存操作。"
+    },
+    "statusActionShareLabel": "分享",
+    "@statusActionShareLabel": {
+        "description": "动态更多操作面板中的分享操作。"
+    },
     "statusActionDeleteLabel": "删除",
+    "statusActionCopyLabel": "复制",
+    "@statusActionCopyLabel": {
+        "description": "动态更多操作面板中的复制操作。"
+    },
     "statusCopyTextLabel": "复制文本",
     "@statusCopyTextLabel": {
         "description": "长按消息文本后操作面板中的复制操作。"
