@@ -6,6 +6,7 @@ import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/models/status_composer_mode.dart';
 import 'package:dan/status/models/status_list_layout.dart';
+import 'package:dan/status/view/status_image_export_page.dart';
 import 'package:dan/status/widgets/moments_status_list_item.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:dan/status/widgets/status_context_reply.dart';
@@ -120,6 +121,18 @@ class StatusListItem extends StatelessWidget {
         onDelete: onStatusDelete,
         onDeleted: onStatusDeleted,
         onFavoriteToggle: onStatusFavoriteToggle,
+        onSave: () => showStatusImageExport(
+          context,
+          status: status,
+          share: false,
+          showSource: showSource,
+        ),
+        onShare: () => showStatusImageExport(
+          context,
+          status: status,
+          share: true,
+          showSource: showSource,
+        ),
       );
     }
 
@@ -177,6 +190,8 @@ Future<void> _openTopicSearch(BuildContext context, String topic) async {
 Future<void> _showStatusActions(
   BuildContext context,
   status_repository.Status status, {
+  required Future<void> Function() onSave,
+  required Future<void> Function() onShare,
   FutureOr<void> Function()? onDelete,
   VoidCallback? onDeleted,
   VoidCallback? onFavoriteToggle,
@@ -247,11 +262,13 @@ Future<void> _showStatusActions(
             key: const Key('status-save-action'),
             label: l10n.statusActionSaveLabel,
             icon: RemixIcons.download_line,
+            onPressed: () => unawaited(onSave()),
           ),
           AppActionSheetItem(
             key: const Key('status-share-action'),
             label: l10n.statusActionShareLabel,
             icon: RemixIcons.share_box_line,
+            onPressed: () => unawaited(onShare()),
           ),
           AppActionSheetItem(
             key: const Key('status-copy-action'),
