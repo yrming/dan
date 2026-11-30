@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dan/app/navigation/app_shell_tab.dart';
+import 'package:dan/app/navigation/scroll_to_top_scope.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:flutter/services.dart';
@@ -216,6 +217,11 @@ class _BottomNavigationItem extends StatelessWidget {
             child: labelText,
           )
         : labelText;
+    final item = InkWell(
+      key: Key('app-bottom-navigation-${tab.name}'),
+      onTap: selected ? null : () => onTap(tab),
+      child: Center(child: visual),
+    );
 
     return Expanded(
       child: Semantics(
@@ -223,11 +229,16 @@ class _BottomNavigationItem extends StatelessWidget {
         selected: selected,
         label: semanticLabel,
         excludeSemantics: true,
-        child: InkWell(
-          key: Key('app-bottom-navigation-${tab.name}'),
-          onTap: selected ? null : () => onTap(tab),
-          child: Center(child: visual),
-        ),
+        child: tab == AppShellTab.mine
+            ? item
+            : DoubleTapListener(
+                onDoubleTap: () {
+                  if (selected) {
+                    ScrollToTopScope.maybeOf(context)?.scrollToTop(tab);
+                  }
+                },
+                child: item,
+              ),
       ),
     );
   }
