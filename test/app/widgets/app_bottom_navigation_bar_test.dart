@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:dan/app/navigation/navigation.dart';
+import 'package:dan/app/navigation/scroll_to_top_scope.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -12,6 +13,96 @@ import '../../helpers/helpers.dart';
 
 void main() {
   group(AppBottomNavigationBar, () {
+    group('double tap to scroll to top', () {
+      late ScrollToTopController controller;
+      late List<AppShellTab> scrolledTabs;
+      late List<AppShellTab> selectedTabs;
+
+      setUp(() {
+        controller = ScrollToTopController();
+        scrolledTabs = [];
+        selectedTabs = [];
+        for (final tab in AppShellTab.values) {
+          controller.register(tab, () => scrolledTabs.add(tab));
+        }
+      });
+
+      for (final tab in [
+        AppShellTab.home,
+        AppShellTab.mentions,
+        AppShellTab.browse,
+      ]) {
+        for (final initiallySelected in [true, false]) {
+          testWidgets(
+            'scrolls only ${tab.name} to top on double tap '
+            'when initially ${initiallySelected ? 'selected' : 'unselected'}',
+            (tester) async {
+              var selectedTab = initiallySelected ? tab : AppShellTab.mine;
+              await tester.pumpApp(
+                ScrollToTopScope(
+                  controller: controller,
+                  child: StatefulBuilder(
+                    builder: (context, setState) => Scaffold(
+                      bottomNavigationBar: AppBottomNavigationBar(
+                        selectedTab: selectedTab,
+                        onTabSelected: (value) {
+                          selectedTabs.add(value);
+                          setState(() => selectedTab = value);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              final button = find.byKey(
+                Key('app-bottom-navigation-${tab.name}'),
+              );
+
+              await tester.tap(button);
+              await tester.pump(const Duration(milliseconds: 50));
+
+              expect(scrolledTabs, isEmpty);
+              expect(selectedTab, tab);
+              expect(selectedTabs, initiallySelected ? isEmpty : [tab]);
+
+              await tester.tap(button);
+              await tester.pump();
+
+              expect(scrolledTabs, [tab]);
+              expect(selectedTabs, initiallySelected ? isEmpty : [tab]);
+            },
+          );
+        }
+      }
+
+      testWidgets('does not combine taps on different tabs', (tester) async {
+        var selectedTab = AppShellTab.home;
+        await tester.pumpApp(
+          ScrollToTopScope(
+            controller: controller,
+            child: StatefulBuilder(
+              builder: (context, setState) => Scaffold(
+                bottomNavigationBar: AppBottomNavigationBar(
+                  selectedTab: selectedTab,
+                  onTabSelected: (value) => setState(() => selectedTab = value),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('app-bottom-navigation-home')));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(
+          find.byKey(const Key('app-bottom-navigation-mentions')),
+        );
+        await tester.pump();
+
+        expect(selectedTab, AppShellTab.mentions);
+        expect(scrolledTabs, isEmpty);
+      });
+    });
+
     testWidgets('renders text tabs with the central create action', (
       tester,
     ) async {
