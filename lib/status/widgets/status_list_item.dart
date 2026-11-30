@@ -11,6 +11,7 @@ import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:dan/status/widgets/status_context_reply.dart';
 import 'package:dan/status/widgets/status_photo.dart';
 import 'package:dan/status/widgets/wechat_status_list_item.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -200,6 +201,7 @@ Future<void> _showStatusActions(
   return showAppActionSheet(
     context,
     sheetKey: const Key('status-action-sheet'),
+    isScrollControlled: true,
     groups: [
       AppActionSheetGroup(
         key: const Key('status-action-group'),
@@ -231,6 +233,38 @@ Future<void> _showStatusActions(
                 : RemixIcons.star_line,
             iconColor: status.isFavorited ? const Color(0xFFFFDD33) : null,
             onPressed: onFavoriteToggle,
+          ),
+        ],
+      ),
+      AppActionSheetGroup(
+        key: const Key('status-save-share-group'),
+        dividerKeys: const [
+          Key('status-save-share-divider'),
+          Key('status-share-copy-divider'),
+        ],
+        children: [
+          AppActionSheetItem(
+            key: const Key('status-save-action'),
+            label: l10n.statusActionSaveLabel,
+            icon: RemixIcons.download_line,
+          ),
+          AppActionSheetItem(
+            key: const Key('status-share-action'),
+            label: l10n.statusActionShareLabel,
+            icon: RemixIcons.share_box_line,
+          ),
+          AppActionSheetItem(
+            key: const Key('status-copy-action'),
+            label: l10n.statusActionCopyLabel,
+            icon: RemixIcons.file_copy_line,
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: statusHtmlToPlainText(status.text)),
+              );
+              if (context.mounted) {
+                showAppToast(context, l10n.statusTextCopied);
+              }
+            },
           ),
         ],
       ),

@@ -6,10 +6,12 @@ Future<void> showAppActionSheet(
   BuildContext context, {
   required List<AppActionSheetGroup> groups,
   Key? sheetKey,
+  bool isScrollControlled = false,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
+    isScrollControlled: isScrollControlled,
     showDragHandle: true,
     backgroundColor: context.appColors.actionSheetBackground,
     builder: (_) => SafeArea(
@@ -19,11 +21,13 @@ Future<void> showAppActionSheet(
           end: AppSpacing.md,
           bottom: AppSpacing.md,
         ),
-        child: Column(
-          key: sheetKey,
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppSpacing.md,
-          children: groups,
+        child: SingleChildScrollView(
+          child: Column(
+            key: sheetKey,
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.md,
+            children: groups,
+          ),
         ),
       ),
     ),

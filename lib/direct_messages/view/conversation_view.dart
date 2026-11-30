@@ -471,7 +471,7 @@ Future<void> _showDirectMessageActions(
         children: [
           AppActionSheetItem(
             key: const Key('direct-message-copy-action'),
-            label: l10n.statusCopyTextLabel,
+            label: l10n.statusActionCopyLabel,
             icon: RemixIcons.file_copy_line,
             onPressed: () {
               unawaited(Clipboard.setData(ClipboardData(text: message.text)));
