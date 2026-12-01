@@ -33,7 +33,7 @@ double statusPhotoBorderRadiusFor(StatusPhotoStyle style) {
   };
 }
 
-/// Displays a cached status photo thumbnail.
+/// Displays a cached status photo.
 class StatusPhoto extends StatefulWidget {
   /// Creates an X-style width-filling status photo thumbnail.
   const new x({
@@ -44,6 +44,7 @@ class StatusPhoto extends StatefulWidget {
     super.key,
   }) : _cacheHeight = null,
        _isMomentsPreview = false,
+       _showFullImage = false,
        style = StatusPhotoStyle.x;
 
   /// Creates a WeChat-style bounded single-image thumbnail.
@@ -55,6 +56,7 @@ class StatusPhoto extends StatefulWidget {
     super.key,
   }) : _cacheHeight = wechatStatusPhotoMaxHeight,
        _isMomentsPreview = false,
+       _showFullImage = false,
        style = StatusPhotoStyle.wechat;
 
   /// Creates a square thumbnail for a personal Moments album.
@@ -66,7 +68,20 @@ class StatusPhoto extends StatefulWidget {
     super.key,
   }) : _cacheHeight = wechatStatusPhotoMaxHeight,
        _isMomentsPreview = true,
+       _showFullImage = false,
        style = StatusPhotoStyle.wechat;
+
+  /// Creates a width-filling photo that preserves the entire source image.
+  const new full({
+    required this.imageUrl,
+    required this.semanticLabel,
+    required this.heroTag,
+    required this.style,
+    this.onTap,
+    super.key,
+  }) : _cacheHeight = null,
+       _isMomentsPreview = false,
+       _showFullImage = true;
 
   /// Image URL to display.
   final String imageUrl;
@@ -85,6 +100,7 @@ class StatusPhoto extends StatefulWidget {
 
   final double? _cacheHeight;
   final bool _isMomentsPreview;
+  final bool _showFullImage;
 
   @override
   State<StatusPhoto> createState() => _StatusPhotoState();
@@ -259,7 +275,43 @@ class _StatusPhotoState extends State<StatusPhoto> {
     }
 
     final sourceImageSize = imageSize ?? const Size(4, 3);
-    final thumbnailContent = widget._isMomentsPreview
+    final thumbnailContent = widget._showFullImage
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : MediaQuery.sizeOf(context).width;
+              final displaySize = Size(
+                width,
+                width / sourceImageSize.aspectRatio,
+              );
+              final radius = BorderRadius.circular(
+                statusPhotoBorderRadiusFor(widget.style),
+              );
+              return Container(
+                width: displaySize.width,
+                height: displaySize.height,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: context.appColors.groupedBackground,
+                  borderRadius: radius,
+                ),
+                foregroundDecoration: BoxDecoration(
+                  border: Border.all(
+                    color: context.appColors.divider,
+                    width: 0.5,
+                  ),
+                  borderRadius: radius,
+                ),
+                child: buildImage(
+                  displaySize,
+                  BoxFit.contain,
+                  Alignment.center,
+                ),
+              );
+            },
+          )
+        : widget._isMomentsPreview
         ? ClipRRect(
             borderRadius: BorderRadius.circular(AppLayout.albumPhotoRadius),
             child: SizedBox.square(

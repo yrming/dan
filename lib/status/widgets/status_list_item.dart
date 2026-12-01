@@ -29,6 +29,7 @@ class StatusListItem extends StatelessWidget {
     this.showSource = false,
     this.showMetadata = true,
     this.showAbsoluteTimestamp = false,
+    this.showFullPhoto = false,
     this.photoHeroScope,
     this.onStatusActionTap,
     this.onStatusDelete,
@@ -63,6 +64,9 @@ class StatusListItem extends StatelessWidget {
 
   /// Whether to display the full calendar date and clock time.
   final bool showAbsoluteTimestamp;
+
+  /// Whether to display the entire photo at its original aspect ratio.
+  final bool showFullPhoto;
 
   /// Optional Hero scope used for an attached photo.
   final String? photoHeroScope;
@@ -159,6 +163,7 @@ class StatusListItem extends StatelessWidget {
       showSource: showSource,
       showMetadata: showMetadata,
       showAbsoluteTimestamp: showAbsoluteTimestamp,
+      showFullPhoto: showFullPhoto,
       onAuthorTap: status.author.id.isEmpty ? null : onAuthorTap,
       onStatusTap: enableStatusDetailNavigation ? onStatusTap : null,
       onPhotoTap: photo == null ? null : onPhotoTap,
