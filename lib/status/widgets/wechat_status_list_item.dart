@@ -20,6 +20,7 @@ class WeChatStatusListItem extends StatelessWidget {
     this.showSource = false,
     this.showMetadata = true,
     this.showAbsoluteTimestamp = false,
+    this.showFullPhoto = false,
     this.showActionButton = true,
     this.avatar,
     this.exportPhoto,
@@ -55,6 +56,9 @@ class WeChatStatusListItem extends StatelessWidget {
 
   /// Whether to display the full calendar date and clock time.
   final bool showAbsoluteTimestamp;
+
+  /// Whether to display the entire photo at its original aspect ratio.
+  final bool showFullPhoto;
 
   /// Whether to show the trailing more-actions button.
   final bool showActionButton;
@@ -135,6 +139,7 @@ class WeChatStatusListItem extends StatelessWidget {
                       exportPhoto ??
                           _StatusPhoto(
                             style: photoStyle,
+                            showFullPhoto: showFullPhoto,
                             imageUrl: photo.viewerUrl,
                             semanticLabel: statusHtmlToPlainText(status.text),
                             heroTag: photoHeroTag ?? '',
@@ -164,6 +169,7 @@ class WeChatStatusListItem extends StatelessWidget {
 class _StatusPhoto extends StatelessWidget {
   const new({
     required this.style,
+    required this.showFullPhoto,
     required this.imageUrl,
     required this.semanticLabel,
     required this.heroTag,
@@ -171,6 +177,7 @@ class _StatusPhoto extends StatelessWidget {
   });
 
   final StatusPhotoStyle style;
+  final bool showFullPhoto;
   final String imageUrl;
   final String semanticLabel;
   final String heroTag;
@@ -178,6 +185,15 @@ class _StatusPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (showFullPhoto) {
+      return StatusPhoto.full(
+        imageUrl: imageUrl,
+        semanticLabel: semanticLabel,
+        heroTag: heroTag,
+        style: style,
+        onTap: onTap,
+      );
+    }
     return switch (style) {
       StatusPhotoStyle.wechat => StatusPhoto.wechat(
         imageUrl: imageUrl,

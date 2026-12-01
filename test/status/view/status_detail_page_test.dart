@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:appearance_repository/appearance_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -61,6 +62,87 @@ void main() {
       );
       await tester.pump();
     }
+
+    group('full photos', () {
+      tearDown(() {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+      });
+
+      for (final style in StatusPhotoStyle.values) {
+        for (final size in [const Size(100, 800), const Size(800, 100)]) {
+          testWidgets('shows the complete $size photo with $style corners', (
+            tester,
+          ) async {
+            final status = _status.copyWith(
+              photo: status_repository.StatusPhotoUrls(
+                largeUrl:
+                    'https://example.com/full-${style.name}-'
+                    '${size.width.toInt()}.png',
+              ),
+            );
+            final image = await tester.runAsync(
+              () => createTestImage(
+                width: size.width.toInt(),
+                height: size.height.toInt(),
+              ),
+            );
+            PaintingBinding.instance.imageCache.putIfAbsent(
+              CachedNetworkImageProvider(status.photo!.viewerUrl),
+              () => OneFrameImageStreamCompleter(
+                Future.value(ImageInfo(image: image!)),
+              ),
+            );
+            when(() => cubit.state).thenReturn(
+              StatusDetailState(
+                status: StatusDetailStatus.success,
+                statusDetail: status,
+              ),
+            );
+            await pumpStatusDetailView(
+              tester,
+              appearance: AppearanceSettings(statusPhotoStyle: style),
+            );
+            await tester.pumpAndSettle(
+              const Duration(milliseconds: 100),
+              EnginePhase.sendSemanticsUpdate,
+              const Duration(seconds: 2),
+            );
+
+            final photo = find.byType(StatusPhoto);
+            final cachedImage = find.descendant(
+              of: photo,
+              matching: find.byType(CachedNetworkImage),
+            );
+            expect(cachedImage, findsOneWidget);
+            expect(
+              tester.getSize(cachedImage).aspectRatio,
+              closeTo(size.aspectRatio, 0.000001),
+            );
+            final widget = tester.widget<CachedNetworkImage>(cachedImage);
+            expect(widget.fit, BoxFit.contain);
+            expect(widget.imageUrl, status.photo!.largeUrl);
+            expect(widget.memCacheHeight, isNull);
+            final frame = tester.widget<Container>(
+              find.descendant(
+                of: photo,
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Container &&
+                      widget.clipBehavior == Clip.antiAlias,
+                ),
+              ),
+            );
+            expect(
+              (frame.decoration! as BoxDecoration).borderRadius,
+              BorderRadius.circular(statusPhotoBorderRadiusFor(style)),
+            );
+            expect(tester.widget<StatusPhoto>(photo).onTap, isNotNull);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    });
 
     testWidgets(
       'waits for deletion before dismissing the dialog and detail page',

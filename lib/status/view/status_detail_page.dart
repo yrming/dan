@@ -140,6 +140,7 @@ class _StatusDetailContent extends StatelessWidget {
             enableStatusDetailNavigation: false,
             showSource: true,
             showAbsoluteTimestamp: true,
+            showFullPhoto: true,
             onStatusFavoriteToggle: () =>
                 context.read<StatusDetailCubit>().toggleFavorite(),
             photoHeroScope: AppRouteName.statusDetail,
