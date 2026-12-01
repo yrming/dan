@@ -121,18 +121,10 @@ class StatusListItem extends StatelessWidget {
         onDelete: onStatusDelete,
         onDeleted: onStatusDeleted,
         onFavoriteToggle: onStatusFavoriteToggle,
-        onSave: () => showStatusImageExport(
-          context,
-          status: status,
-          share: false,
-          showSource: showSource,
-        ),
-        onShare: () => showStatusImageExport(
-          context,
-          status: status,
-          share: true,
-          showSource: showSource,
-        ),
+        onSave: () =>
+            showStatusImageExport(context, status: status, share: false),
+        onShare: () =>
+            showStatusImageExport(context, status: status, share: true),
       );
     }
 
