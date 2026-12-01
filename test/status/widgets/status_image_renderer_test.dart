@@ -112,8 +112,7 @@ void main() {
                       pixels[cornerPixel + 1] == 255 &&
                       pixels[cornerPixel + 2] == 0,
                   isFalse,
-                  reason:
-                      'photo source should be clipped at the corner',
+                  reason: 'photo source should be clipped at the corner',
                 );
               } finally {
                 frame.image.dispose();
