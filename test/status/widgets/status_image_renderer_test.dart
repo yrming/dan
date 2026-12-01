@@ -1,9 +1,10 @@
 import 'dart:ui' as ui;
 
+import 'package:appearance_repository/appearance_repository.dart';
+import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/status/widgets/status_action_button.dart';
 import 'package:dan/status/widgets/status_image_renderer.dart';
-import 'package:dan/status/widgets/status_photo.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,116 @@ import '../../helpers/helpers.dart';
 void main() {
   group(StatusImageRenderer, () {
     group('render', () {
+      for (final style in StatusPhotoStyle.values) {
+        for (final tall in [false, true]) {
+          testWidgets('exports all edges of a ${tall ? 'tall' : 'wide'} photo '
+              'with ${style.name} feed previews', (tester) async {
+            await tester.pumpApp(
+              const SizedBox(),
+              theme: AppTheme.light(
+                appearance: AppearanceSettings(statusPhotoStyle: style),
+              ),
+              themeMode: ThemeMode.light,
+            );
+            final context = tester.element(find.byType(SizedBox).first);
+            final width = tall ? 100 : 1000;
+            final height = tall ? 1000 : 100;
+            final renderer = StatusImageRenderer(
+              loadImage: (_) async {
+                final recorder = ui.PictureRecorder();
+                final canvas = ui.Canvas(recorder);
+                final edge = ui.Paint()..color = const Color(0xFFFF0000);
+                canvas
+                  ..drawColor(const Color(0xFF00FF00), ui.BlendMode.src)
+                  ..drawRect(Rect.fromLTWH(0, 0, width.toDouble(), 10), edge)
+                  ..drawRect(
+                    Rect.fromLTWH(0, height - 10, width.toDouble(), 10),
+                    edge,
+                  )
+                  ..drawRect(Rect.fromLTWH(0, 0, 10, height.toDouble()), edge)
+                  ..drawRect(
+                    Rect.fromLTWH(width - 10, 0, 10, height.toDouble()),
+                    edge,
+                  );
+                final picture = recorder.endRecording();
+                try {
+                  return await picture.toImage(width, height);
+                } finally {
+                  picture.dispose();
+                }
+              },
+            );
+            await tester.runAsync(() async {
+              final bytes = await renderer.render(
+                context,
+                status: _status.copyWith(
+                  photo: const repository.StatusPhotoUrls(largeUrl: 'original'),
+                ),
+              );
+              final codec = await ui.instantiateImageCodec(bytes);
+              final frame = await codec.getNextFrame();
+              try {
+                final image = frame.image;
+                final pixels = (await image.toByteData())!.buffer.asUint8List();
+                var left = image.width;
+                var right = -1;
+                var top = image.height;
+                var bottom = -1;
+                bool isRed(int x, int y) {
+                  final offset = (y * image.width + x) * 4;
+                  return pixels[offset] == 255 &&
+                      pixels[offset + 1] == 0 &&
+                      pixels[offset + 2] == 0;
+                }
+
+                for (var y = 0; y < image.height; y++) {
+                  for (var x = 0; x < image.width; x++) {
+                    if (isRed(x, y)) {
+                      if (x < left) left = x;
+                      if (x > right) right = x;
+                      if (y < top) top = y;
+                      if (y > bottom) bottom = y;
+                    }
+                  }
+                }
+                expect(right, greaterThan(left));
+                expect(bottom, greaterThan(top));
+                expect(
+                  (right - left + 1) / (bottom - top + 1),
+                  closeTo(width / height, 0.15),
+                );
+                final centerX = (left + right) ~/ 2;
+                final centerY = (top + bottom) ~/ 2;
+                expect(isRed(centerX, top + 1), isTrue);
+                expect(isRed(centerX, bottom - 1), isTrue);
+                expect(isRed(left + 1, centerY), isTrue);
+                expect(isRed(right - 1, centerY), isTrue);
+                final cornerOffset =
+                    (style == StatusPhotoStyle.x ? 16 : 8) *
+                    StatusImageRenderer.pixelRatio *
+                    0.25;
+                final cornerX = left + cornerOffset.round();
+                final cornerY = top + cornerOffset.round();
+                expect(isRed(cornerX, cornerY), isFalse);
+                final cornerPixel = (cornerY * image.width + cornerX) * 4;
+                expect(
+                  pixels[cornerPixel] == 0 &&
+                      pixels[cornerPixel + 1] == 255 &&
+                      pixels[cornerPixel + 2] == 0,
+                  isFalse,
+                  reason:
+                      'photo source should be clipped at the corner',
+                );
+              } finally {
+                frame.image.dispose();
+                codec.dispose();
+              }
+            });
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+
       testWidgets('includes the loaded avatar and original photo in the PNG', (
         tester,
       ) async {
@@ -49,7 +160,8 @@ void main() {
                 avatarUrl: 'avatar',
               ),
               photo: const repository.StatusPhotoUrls(
-                imageUrl: 'original',
+                largeUrl: 'original',
+                imageUrl: 'regular',
                 thumbnailUrl: 'thumbnail',
               ),
             ),

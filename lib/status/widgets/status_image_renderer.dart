@@ -8,8 +8,6 @@ import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/widgets/status_photo.dart';
 import 'package:dan/status/widgets/wechat_status_list_item.dart';
-import 'package:dan/status/widgets/wechat_status_photo.dart';
-import 'package:dan/status/widgets/x_status_photo.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
@@ -76,9 +74,9 @@ class StatusImageRenderer {
                   child: StatusImageCard(
                     status: status,
                     authorName: name,
+                    photoStyle: photoStyle,
                     avatar: avatar,
                     photo: photo,
-                    photoStyle: photoStyle,
                     showSource: showSource,
                   ),
                 ),
@@ -119,14 +117,6 @@ class StatusImageCard extends StatelessWidget {
     final colors = context.appColors;
     final avatarSize = context.appSizing.statusAvatarSize;
     final photoImage = photo;
-    Widget buildPhoto(Size size, BoxFit fit, Alignment alignment) => RawImage(
-      image: photoImage,
-      width: size.width,
-      height: size.height,
-      fit: fit,
-      alignment: alignment,
-      filterQuality: FilterQuality.high,
-    );
 
     return WeChatStatusListItem(
       status: status,
@@ -155,22 +145,20 @@ class StatusImageCard extends StatelessWidget {
             ),
       exportPhoto: photoImage == null
           ? null
-          : photoStyle == StatusPhotoStyle.x
-          ? XStatusPhoto(
-              sourceImageSize: Size(
-                photoImage.width.toDouble(),
-                photoImage.height.toDouble(),
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(
+                photoStyle == StatusPhotoStyle.x
+                    ? xStatusPhotoBorderRadius
+                    : wechatStatusPhotoBorderRadius,
               ),
-              backgroundColor: colors.groupedBackground,
-              imageBuilder: buildPhoto,
-            )
-          : WeChatStatusPhoto(
-              sourceImageSize: Size(
-                photoImage.width.toDouble(),
-                photoImage.height.toDouble(),
+              child: AspectRatio(
+                aspectRatio: photoImage.width / photoImage.height,
+                child: RawImage(
+                  image: photoImage,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
-              backgroundColor: colors.groupedBackground,
-              imageBuilder: buildPhoto,
             ),
     );
   }
