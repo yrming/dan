@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dan/app/navigation/routes.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/view/app_subpage_app_bar.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/direct_messages/direct_messages.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/notifications/notifications.dart';
@@ -321,6 +322,49 @@ void main() {
 
       expect(find.text('已关注'), findsOneWidget);
       expect(find.byIcon(RemixIcons.check_line), findsOneWidget);
+    });
+
+    testWidgets('confirms before unfollowing from a profile', (tester) async {
+      when(() => userRepository.getUser('another-user'))
+          .thenAnswer((_) async => _followedProfile);
+      when(() => userRepository.setFollowing('another-user', following: false))
+          .thenAnswer((_) async => true);
+
+      await pumpPage(tester, 'another-user');
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('user-profile-follow-action')));
+      await tester.pumpTransition();
+
+      expect(find.text('取关 Followed User？'), findsOneWidget);
+      verifyNever(
+        () => userRepository.setFollowing('another-user', following: false),
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppAlertDialog),
+          matching: find.text('取消'),
+        ),
+      );
+      await tester.pumpTransition();
+      verifyNever(
+        () => userRepository.setFollowing('another-user', following: false),
+      );
+
+      await tester.tap(find.byKey(const Key('user-profile-follow-action')));
+      await tester.pumpTransition();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppAlertDialog),
+          matching: find.text('取关'),
+        ),
+      );
+      await tester.pump();
+
+      verify(
+        () => userRepository.setFollowing('another-user', following: false),
+      ).called(1);
     });
 
     testWidgets('shows mutual follow for a mutually followed account', (

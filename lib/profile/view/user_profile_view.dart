@@ -192,7 +192,7 @@ class _ProfileContent extends StatelessWidget {
               followActionLoading: success?.isFollowingUpdating ?? false,
               onFollowActionPressed: followActionLabel == null
                   ? null
-                  : context.read<UserProfileCubit>().toggleFollowing,
+                  : () => _handleFollowAction(context, profile),
               onMessagePressed: isCurrentUser
                   ? null
                   : () => unawaited(
@@ -345,6 +345,31 @@ class _ProfileContent extends StatelessWidget {
           label: followLabel,
           color: context.appColors.wechatLinkText!,
           onPressed: () {},
+        ),
+      ),
+    );
+  }
+
+  void _handleFollowAction(BuildContext context, UserProfile profile) {
+    final cubit = context.read<UserProfileCubit>();
+    if (profile.following != true) {
+      unawaited(cubit.toggleFollowing());
+      return;
+    }
+    unawaited(
+      showAppAlertDialog(
+        context,
+        title: context.l10n.followActionUnfollowDialogTitle(profile.name),
+        content: context.l10n.confirmationDialogContent,
+        cancelAction: AppDialogAction(
+          label: context.l10n.signOutDialogCancelLabel,
+          color: context.appColors.textBase,
+          onPressed: () {},
+        ),
+        confirmAction: AppDialogAction(
+          label: context.l10n.followActionUnfollow,
+          color: context.appColors.destructiveAction,
+          onPressed: () => unawaited(cubit.toggleFollowing()),
         ),
       ),
     );

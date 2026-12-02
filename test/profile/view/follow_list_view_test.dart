@@ -203,7 +203,6 @@ void main() {
     group('follow buttons', () {
       for (final (action, label) in [
         (FollowListAction.follow, '关注'),
-        (FollowListAction.unfollow, '取关'),
         (FollowListAction.followBack, '回关'),
       ]) {
         testWidgets('shows $label and dispatches the user identifier', (
@@ -222,6 +221,42 @@ void main() {
           verify(() => cubit.toggleFollowing('0')).called(1);
         });
       }
+      testWidgets('confirms before unfollowing a user', (tester) async {
+        await pumpView(
+          tester,
+          FollowListState(
+            users: users.take(1).toList(),
+            loading: false,
+            actions: const {'0': FollowListAction.unfollow},
+          ),
+        );
+
+        await tester.tap(find.text('取关'));
+        await tester.pumpTransition();
+
+        expect(find.text('取关 ${users.first.name}？'), findsOneWidget);
+        verifyNever(() => cubit.toggleFollowing(any()));
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppAlertDialog),
+            matching: find.text('取消'),
+          ),
+        );
+        await tester.pumpTransition();
+        verifyNever(() => cubit.toggleFollowing(any()));
+
+        await tester.tap(find.text('取关'));
+        await tester.pumpTransition();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppAlertDialog),
+            matching: find.text('取关'),
+          ),
+        );
+        await tester.pumpTransition();
+        verify(() => cubit.toggleFollowing('0')).called(1);
+      });
       testWidgets('disables only the user being updated', (tester) async {
         await pumpView(
           tester,

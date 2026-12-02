@@ -8,6 +8,7 @@ import 'package:dan/profile/cubit/follow_list_cubit.dart';
 import 'package:dan/profile/widgets/follow_list_skeleton.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:user_repository/user_repository.dart';
 
 /// Renders following or followers with incremental loading.
 class FollowListView extends StatelessWidget {
@@ -137,10 +138,10 @@ class FollowListView extends StatelessWidget {
                               ),
                               onPressed: state.updatingIds.contains(user.id)
                                   ? null
-                                  : () => unawaited(
-                                      context
-                                          .read<FollowListCubit>()
-                                          .toggleFollowing(user.id),
+                                  : () => _handleFollowAction(
+                                      context,
+                                      user,
+                                      state.actions[user.id]!,
                                     ),
                               child: state.updatingIds.contains(user.id)
                                   ? SizedBox.square(
@@ -204,6 +205,35 @@ class FollowListView extends StatelessWidget {
 
   void _showFeedback(BuildContext context, String message) {
     showAppToast(context, message);
+  }
+
+  void _handleFollowAction(
+    BuildContext context,
+    UserProfile user,
+    FollowListAction action,
+  ) {
+    final cubit = context.read<FollowListCubit>();
+    if (action != FollowListAction.unfollow) {
+      unawaited(cubit.toggleFollowing(user.id));
+      return;
+    }
+    unawaited(
+      showAppAlertDialog(
+        context,
+        title: context.l10n.followActionUnfollowDialogTitle(user.name),
+        content: context.l10n.confirmationDialogContent,
+        cancelAction: AppDialogAction(
+          label: context.l10n.signOutDialogCancelLabel,
+          color: context.appColors.textBase,
+          onPressed: () {},
+        ),
+        confirmAction: AppDialogAction(
+          label: context.l10n.followActionUnfollow,
+          color: context.appColors.destructiveAction,
+          onPressed: () => unawaited(cubit.toggleFollowing(user.id)),
+        ),
+      ),
+    );
   }
 }
 
