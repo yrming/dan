@@ -94,7 +94,7 @@
     "addAccountPageTitle": "添加账号",
     "addAccountCloseLabel": "关闭添加账号页面",
     "signOutLabel": "退出登录",
-    "signOutDialogTitle": "退出{name}",
+    "signOutDialogTitle": "退出{name}？",
     "@signOutDialogTitle": {
         "placeholders": {
             "name": {
