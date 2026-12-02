@@ -296,7 +296,7 @@ Future<void> _showStatusActions(
                   showAppAlertDialog(
                     context,
                     title: l10n.statusDeleteDialogTitle,
-                    content: l10n.statusDeleteDialogContent,
+                    content: l10n.confirmationDialogContent,
                     cancelAction: AppDialogAction(
                       label: l10n.statusDeleteDialogCancelLabel,
                       color: context.appColors.textBase,

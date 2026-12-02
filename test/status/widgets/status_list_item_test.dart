@@ -452,7 +452,7 @@ void main() {
       );
       final context = tester.element(find.byType(StatusActionButton));
       final title = context.l10n.statusDeleteDialogTitle;
-      final content = context.l10n.statusDeleteDialogContent;
+      final content = context.l10n.confirmationDialogContent;
       final cancelLabel = context.l10n.statusDeleteDialogCancelLabel;
       final confirmLabel = context.l10n.statusDeleteDialogConfirmLabel;
 
