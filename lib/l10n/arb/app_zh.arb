@@ -63,7 +63,7 @@
     "browsePageTitle": "发现",
     "favoritesPageTitle": "收藏",
     "settingsPageTitle": "设置",
-    "settingsAboutLabel": "关于应用",
+    "settingsAboutLabel": "关于",
     "aboutWhyLabel": "一些说明",
     "aboutVersion": "版本 {version}",
     "@aboutVersion": {
@@ -154,7 +154,7 @@
     "userProfileProtectedDialogFollowFemaleLabel": "关注她",
     "userProfileProtectedDialogFollowUnknownLabel": "关注 TA",
     "userProfileSearchLabel": "搜索",
-    "userProfileBlacklistLabel": "拉黑名单",
+    "userProfileBlacklistLabel": "黑名单",
     "userProfileBlockLabel": "拉黑",
     "userProfileUnblockLabel": "取消拉黑",
     "userProfileBlockSuccess": "已拉黑",
