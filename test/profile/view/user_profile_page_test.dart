@@ -336,7 +336,7 @@ void main() {
       await tester.tap(find.byKey(const Key('user-profile-follow-action')));
       await tester.pumpTransition();
 
-      expect(find.text('取关 Followed User？'), findsOneWidget);
+      expect(find.text('取关Followed User？'), findsOneWidget);
       verifyNever(
         () => userRepository.setFollowing('another-user', following: false),
       );

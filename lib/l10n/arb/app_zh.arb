@@ -6,7 +6,7 @@
     "loginTagline": "看看饭否上发生了什么",
     "loginBrandLogoLabel": "旦",
     "loginOAuthButtonLabel": "使用饭否授权登录",
-    "loginConsentNotice": "授权登录即表示你同意我们的用户协议和隐私政策。为了授权成功，在饭否授权页面请不要勾选“记录我的登录状态”。",
+    "loginConsentNotice": "授权登录即表示你同意我们的用户协议和隐私政策。温馨提示：在饭否授权页面请不要勾选“记录我的登录状态”，以免影响正常授权。",
     "loginOAuthSubmittingLabel": "正在等待饭否授权",
     "loginApiFailure": "无法连接饭否，请检查网络后重试。",
     "loginStorageFailure": "无法在此设备上保存你的账号。",
@@ -94,7 +94,7 @@
     "addAccountPageTitle": "添加账号",
     "addAccountCloseLabel": "关闭添加账号页面",
     "signOutLabel": "退出登录",
-    "signOutDialogTitle": "退出「{name}」？",
+    "signOutDialogTitle": "退出{name}",
     "@signOutDialogTitle": {
         "placeholders": {
             "name": {

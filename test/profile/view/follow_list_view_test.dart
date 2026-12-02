@@ -234,7 +234,7 @@ void main() {
         await tester.tap(find.text('取关'));
         await tester.pumpTransition();
 
-        expect(find.text('取关 ${users.first.name}？'), findsOneWidget);
+        expect(find.text('取关${users.first.name}？'), findsOneWidget);
         verifyNever(() => cubit.toggleFollowing(any()));
 
         await tester.tap(

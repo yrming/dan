@@ -73,7 +73,7 @@ void main() {
         await tester.pumpApp(const AboutPage());
         await tester.pumpAndSettle();
 
-        expect(find.text('关于应用'), findsOneWidget);
+        expect(find.text('关于'), findsOneWidget);
         expect(find.text('© 2026 YRM'), findsOneWidget);
         expect(find.textContaining('版本 '), findsNothing);
       });
