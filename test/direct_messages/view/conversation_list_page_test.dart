@@ -216,7 +216,7 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('renders the empty label without conversations', (
+    testWidgets('renders the empty illustration without conversations', (
       tester,
     ) async {
       when(
@@ -235,8 +235,8 @@ void main() {
       await pumpPage(tester);
       final context = tester.element(find.byType(ConversationListView));
 
-      expect(find.text(context.l10n.directMessagesEmptyLabel), findsOneWidget);
       expect(find.byType(AppEmptyView), findsOneWidget);
+      expect(find.text(context.l10n.directMessagesEmptyLabel), findsNothing);
     });
 
     testWidgets('renders the failure label with a working retry action', (
