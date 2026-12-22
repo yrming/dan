@@ -82,8 +82,8 @@ class ConversationView extends StatelessWidget {
           ),
           ConversationLoadSuccess(:final messages, :final historyLoadStatus) =>
             messages.isEmpty
-                ? _StatusView(
-                    label: context.l10n.directMessageConversationEmptyLabel,
+                ? AppEmptyView(
+                    message: context.l10n.directMessageConversationEmptyLabel,
                   )
                 : _MessageList(
                     messages: messages,
@@ -428,30 +428,6 @@ class _HistoryLoadMoreFooter extends StatelessWidget {
       ),
       ConversationHistoryLoadStatus.failure => const SizedBox.shrink(),
     };
-  }
-}
-
-class _StatusView extends StatelessWidget {
-  const new({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: context.appTypography.statusBody.copyWith(
-              color: context.appColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

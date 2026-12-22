@@ -208,9 +208,7 @@ class _StatusListState extends State<StatusList> {
                 scrollController: _scrollController,
                 onRefresh: widget.enableRefresh ? _refresh : null,
                 child: state.hasProfileCountMismatch
-                    ? _StatusListMessage(
-                        text: context.l10n.statusListEmptyLabel,
-                      )
+                    ? AppEmptyView(message: context.l10n.statusListEmptyLabel)
                     : AppEmptyView(semanticLabel: widget.emptyLabel),
               ),
               StatusListStatus.failure => _RefreshableStatusListMessage(
@@ -367,29 +365,6 @@ class _PlatformRefreshableScrollView extends StatelessWidget {
     );
 
     return scrollView;
-  }
-}
-
-class _StatusListMessage extends StatelessWidget {
-  const new({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.appSizing;
-    return Center(
-      child: Padding(
-        padding: EdgeInsetsDirectional.all(sizing.scaled(AppSpacing.lg)),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: context.appTypography.statusBody.copyWith(
-            color: context.appColors.textSecondary,
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -94,7 +94,7 @@ class _BlacklistViewState extends State<BlacklistView> {
             );
           }
           if (state.users.isEmpty) {
-            return AppEmptyView(semanticLabel: l10n.blacklistEmptyLabel);
+            return AppEmptyView(message: l10n.blacklistEmptyLabel);
           }
           return NotificationListener<ScrollNotification>(
             onNotification: (notification) {

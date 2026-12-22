@@ -298,6 +298,6 @@
     "@directMessageDeleteFailure": {
         "description": "私信删除失败时的反馈提示。"
     },
-    "directMessageComposerHint": "输入内容",
+    "directMessageComposerHint": "说点什么",
     "sendButtonLabel": "发送"
 }
