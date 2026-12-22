@@ -231,10 +231,7 @@ void main() {
             find.text(context.l10n.statusListEmptyLabel),
             hasMismatch ? findsOneWidget : findsNothing,
           );
-          expect(
-            find.byType(AppEmptyView),
-            hasMismatch ? findsNothing : findsOneWidget,
-          );
+          expect(find.byType(AppEmptyView), findsOneWidget);
         });
       }
     });

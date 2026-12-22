@@ -125,9 +125,7 @@ void main() {
       verify(() => cubit.remove(_user.id)).called(1);
     });
 
-    testWidgets('shows the empty illustration when nobody is blocked', (
-      tester,
-    ) async {
+    testWidgets('shows the empty label when nobody is blocked', (tester) async {
       when(() => cubit.state).thenReturn(
         const BlacklistState(status: BlacklistStatus.success, hasMore: false),
       );
@@ -138,9 +136,10 @@ void main() {
           child: const Scaffold(body: BlacklistView()),
         ),
       );
+      final context = tester.element(find.byType(BlacklistView));
 
+      expect(find.text(context.l10n.blacklistEmptyLabel), findsOneWidget);
       expect(find.byType(AppEmptyView), findsOneWidget);
-      expect(find.byType(Text), findsNothing);
     });
   });
 }

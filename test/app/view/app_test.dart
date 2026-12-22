@@ -1319,10 +1319,7 @@ void main() {
               find.text(context.l10n.statusListEmptyLabel),
               (count ?? 0) > 0 ? findsOneWidget : findsNothing,
             );
-            expect(
-              find.byType(AppEmptyView),
-              (count ?? 0) > 0 ? findsNothing : findsOneWidget,
-            );
+            expect(find.byType(AppEmptyView), findsOneWidget);
           });
         }
 

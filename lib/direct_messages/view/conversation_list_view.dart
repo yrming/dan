@@ -130,7 +130,7 @@ class _ConversationListViewState extends State<ConversationListView> {
               scrollController: _scrollController,
               onRefresh: _refresh,
               child: AppEmptyView(
-                semanticLabel: context.l10n.directMessagesEmptyLabel,
+                message: context.l10n.directMessagesEmptyLabel,
               ),
             ),
             ConversationListStatus.failure =>
