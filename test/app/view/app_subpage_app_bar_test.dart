@@ -1,6 +1,7 @@
 import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remixicon/remixicon.dart';
 
 import '../../helpers/helpers.dart';
 
@@ -57,6 +58,33 @@ void main() {
         tester.widget<AppBar>(find.byType(AppBar)).automaticallyImplyLeading,
         isFalse,
       );
+    });
+
+    testWidgets('shows the Remix arrow on its implicit back button when '
+        'pushed above another route', (tester) async {
+      await tester.pumpApp(
+        Navigator(
+          onGenerateInitialRoutes: (_, _) => [
+            MaterialPageRoute<void>(
+              builder: (context) => const Scaffold(body: SizedBox.expand()),
+            ),
+            MaterialPageRoute<void>(
+              builder: (context) =>
+                  const Scaffold(appBar: AppSubpageAppBar(title: 'Profile')),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(BackButton),
+          matching: find.byIcon(RemixIcons.arrow_left_line),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
     });
 
     testWidgets('renders the supplied trailing actions', (tester) async {

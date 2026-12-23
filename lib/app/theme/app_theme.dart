@@ -8,6 +8,7 @@ import 'package:dan/app/theme/app_typography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remixicon/remixicon.dart';
 
 /// Material themes for the Dan application.
 abstract final class AppTheme {
@@ -104,6 +105,9 @@ abstract final class AppTheme {
         AppStyle(statusPhotoStyle: appearance.statusPhotoStyle),
         typography,
       ],
+      actionIconTheme: const ActionIconThemeData(
+        backButtonIconBuilder: _buildBackButtonIcon,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: colorScheme.surface,
         toolbarHeight: sizing.appBarToolbarHeight,
@@ -168,5 +172,21 @@ abstract final class AppTheme {
         shape: buttonShape,
       ),
     );
+  }
+
+  /// Builds the glyph shown by the implicit [BackButton] of pushed app bars.
+  ///
+  /// The button, its tooltip, and its size and color still come from the
+  /// framework and the app bar icon theme; only the glyph is swapped.
+  static Widget _buildBackButtonIcon(BuildContext context) {
+    final String? semanticsLabel;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Matches the framework default, which labels the glyph with the back
+      // tooltip on Android so TalkBack announces both tooltip and label.
+      semanticsLabel = MaterialLocalizations.of(context).backButtonTooltip;
+    } else {
+      semanticsLabel = null;
+    }
+    return Icon(RemixIcons.arrow_left_line, semanticLabel: semanticsLabel);
   }
 }
