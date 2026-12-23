@@ -199,5 +199,15 @@ void main() {
       );
       expect(theme.appBarTheme.toolbarHeight, 44);
     });
+
+    test('uses the Remix arrow as the back button icon in both themes', () {
+      final lightBuilder =
+          AppTheme.light().actionIconTheme?.backButtonIconBuilder;
+      final darkBuilder =
+          AppTheme.dark().actionIconTheme?.backButtonIconBuilder;
+
+      expect(lightBuilder, isNotNull);
+      expect(darkBuilder, same(lightBuilder));
+    });
   });
 }
