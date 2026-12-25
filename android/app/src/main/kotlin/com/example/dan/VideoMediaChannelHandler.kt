@@ -180,7 +180,7 @@ class VideoMediaChannelHandler(private val context: Context) {
         ) ?: continue
         try {
           val stream = ByteArrayOutputStream()
-          bitmap.compress(Bitmap.CompressFormat.JPEG, 72, stream)
+          bitmap.compress(Bitmap.CompressFormat.JPEG, 85, stream)
           results.add(
             mapOf(
               "timestampMs" to ts,

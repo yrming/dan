@@ -68,14 +68,36 @@ class VideoGifRepository {
     required String videoPath,
     required Duration duration,
     required int count,
-    int maxHeight = 120,
-  }) async {
-    if (count <= 0 || duration <= Duration.zero) return const [];
+    int maxHeight = 220,
+  }) {
+    if (count <= 0 || duration <= Duration.zero) {
+      return Future.syncValue(const []);
+    }
     final durationMs = duration.inMilliseconds;
-    final timestampsMs = List<int>.generate(count, (index) {
+    final timestamps = List<Duration>.generate(count, (index) {
       final position = ((index + 0.5) / count * durationMs).round();
-      return position.clamp(0, math.max(0, durationMs - 1));
+      return Duration(
+        milliseconds: position.clamp(0, math.max(0, durationMs - 1)),
+      );
     });
+    return loadThumbnailsAtTimestamps(
+      videoPath: videoPath,
+      timestamps: timestamps,
+      maxHeight: maxHeight,
+    );
+  }
+
+  /// Extracts thumbnails at specific [timestamps] so long timelines can load
+  /// visible filmstrip tiles on demand at full display resolution.
+  Future<List<VideoTimelineThumbnail>> loadThumbnailsAtTimestamps({
+    required String videoPath,
+    required List<Duration> timestamps,
+    int maxHeight = 220,
+  }) async {
+    if (timestamps.isEmpty) return const [];
+    final timestampsMs = [
+      for (final ts in timestamps) math.max(0, ts.inMilliseconds),
+    ];
     try {
       final thumbnails = await _mediaClient.extractThumbnails(
         videoPath: videoPath,

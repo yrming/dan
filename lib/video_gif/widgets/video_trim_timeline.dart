@@ -15,8 +15,16 @@ typedef VideoTrimRangeCallback = void Function({
   required bool isScrubbing,
 });
 
-/// Video-editor style scrollable filmstrip with left/right trim handles,
-/// draggable selection window, and live playhead indicator.
+/// Callback requesting high-resolution thumbnails for visible filmstrip slots.
+typedef VideoTimelineVisibleSlotsCallback = void Function({
+  required int totalSlots,
+  required int firstSlot,
+  required int lastSlot,
+  required int maxHeight,
+});
+
+/// Video-editor style scrollable filmstrip with aspect-aware crisp thumbnails,
+/// left/right trim handles, draggable selection window, and live playhead.
 class VideoTrimTimeline extends StatefulWidget {
   const new({
     required this.totalDuration,
@@ -25,7 +33,7 @@ class VideoTrimTimeline extends StatefulWidget {
     required this.start,
     required this.end,
     required this.playhead,
-    required this.thumbnails,
+    required this.thumbnailsBySlot,
     required this.thumbnailsLoading,
     required this.enabled,
     required this.startHandleLabel,
@@ -33,19 +41,30 @@ class VideoTrimTimeline extends StatefulWidget {
     required this.moveSelectionLabel,
     required this.onRangeChanged,
     required this.onScrubEnd,
+    this.aspectRatio = 16 / 9,
     this.loadingLabel = '',
+    this.onVisibleSlotsChanged,
     super.key,
   });
 
   /// Maximum duration displayed inside the visible timeline viewport before
-  /// horizontal scrolling activates.
-  static const visibleWindowDuration = Duration(seconds: 10);
+  /// horizontal scrolling activates. Videos up to 20s display in full view.
+  static const visibleWindowDuration = Duration(seconds: 20);
 
   /// Visual width of each trim handle.
   static const handleWidth = 16.0;
 
   /// Filmstrip track height.
-  static const trackHeight = 56.0;
+  static const trackHeight = 60.0;
+
+  /// Computes a natural tile width matching the video's aspect ratio so frames
+  /// preserve recognizable framing without extreme cropping.
+  static double tileWidthForAspectRatio(double aspectRatio) {
+    final safeRatio = aspectRatio.isFinite && aspectRatio > 0
+        ? aspectRatio
+        : 16 / 9;
+    return (trackHeight * safeRatio).clamp(36.0, 68.0);
+  }
 
   final Duration totalDuration;
   final Duration minSelectionDuration;
@@ -53,7 +72,8 @@ class VideoTrimTimeline extends StatefulWidget {
   final Duration start;
   final Duration end;
   final Duration playhead;
-  final List<VideoTimelineThumbnail> thumbnails;
+  final double aspectRatio;
+  final Map<int, VideoTimelineThumbnail> thumbnailsBySlot;
   final bool thumbnailsLoading;
   final bool enabled;
   final String startHandleLabel;
@@ -62,6 +82,7 @@ class VideoTrimTimeline extends StatefulWidget {
   final String loadingLabel;
   final VideoTrimRangeCallback onRangeChanged;
   final VoidCallback onScrubEnd;
+  final VideoTimelineVisibleSlotsCallback? onVisibleSlotsChanged;
 
   @override
   State<VideoTrimTimeline> createState() => _VideoTrimTimelineState();
@@ -81,10 +102,43 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
   int _scrollRelStartMs = 0;
   int _scrollSpanMs = 0;
 
+  (int, int, int, int)? _lastReportedSlotRequest;
+
+  @override
+  void didUpdateWidget(covariant VideoTrimTimeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.totalDuration != widget.totalDuration ||
+        oldWidget.aspectRatio != widget.aspectRatio) {
+      _lastReportedSlotRequest = null;
+    }
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _notifyVisibleSlotsIfNeeded({
+    required int totalSlots,
+    required int firstSlot,
+    required int lastSlot,
+    required int maxHeight,
+  }) {
+    final callback = widget.onVisibleSlotsChanged;
+    if (callback == null || totalSlots <= 0) return;
+    final request = (totalSlots, firstSlot, lastSlot, maxHeight);
+    if (_lastReportedSlotRequest == request) return;
+    _lastReportedSlotRequest = request;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      callback(
+        totalSlots: totalSlots,
+        firstSlot: firstSlot,
+        lastSlot: lastSlot,
+        maxHeight: maxHeight,
+      );
+    });
   }
 
   @override
@@ -105,6 +159,11 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
     final isScrollable = totalMs > visibleMs;
     final accentColor = Theme.of(context).colorScheme.primary;
     final colors = context.appColors;
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    final safeAspectRatio =
+        widget.aspectRatio.isFinite && widget.aspectRatio > 0
+        ? widget.aspectRatio
+        : 16 / 9;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -136,6 +195,35 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
         }
         _lastInnerWidth = innerWidth;
 
+        final idealTileWidth = VideoTrimTimeline.tileWidthForAspectRatio(
+          safeAspectRatio,
+        );
+        final slotCount = math.max(1, (filmstripWidth / idealTileWidth).ceil());
+        final tileWidth = filmstripWidth / slotCount;
+        final scrollPx = scrollMs * pxPerMs;
+        final firstVisibleSlot = (scrollPx / tileWidth).floor().clamp(
+          0,
+          slotCount - 1,
+        );
+        final lastVisibleSlot = ((scrollPx + innerWidth) / tileWidth)
+            .ceil()
+            .clamp(firstVisibleSlot, slotCount - 1);
+
+        // Decode at full physical Retina resolution for both tile height and
+        // tile width so neither portrait nor landscape tiles upscale blurrily.
+        final minHeightForHeight = (trackH * dpr).ceil();
+        final minHeightForWidth = ((tileWidth * dpr) / safeAspectRatio).ceil();
+        final targetMaxHeight = math
+            .max(minHeightForHeight, minHeightForWidth)
+            .clamp(160, 260);
+
+        _notifyVisibleSlotsIfNeeded(
+          totalSlots: slotCount,
+          firstSlot: firstVisibleSlot,
+          lastSlot: lastVisibleSlot,
+          maxHeight: targetMaxHeight,
+        );
+
         final startMs = widget.start.inMilliseconds;
         final endMs = widget.end.inMilliseconds;
         final playheadMs = widget.playhead.inMilliseconds;
@@ -162,7 +250,7 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // Filmstrip thumbnail strip.
+                  // Lazily built aspect-aware filmstrip tiles.
                   Positioned.fill(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
@@ -227,27 +315,42 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                             }
                             return false;
                           },
-                          child: SingleChildScrollView(
+                          child: ListView.builder(
                             key: const Key('video-trim-filmstrip-scroll'),
                             controller: _scrollController,
                             scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: handleW,
+                            ),
                             physics: widget.enabled && isScrollable
                                 ? const ClampingScrollPhysics()
                                 : const NeverScrollableScrollPhysics(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: handleW,
-                              ),
-                              child: SizedBox(
-                                width: filmstripWidth,
-                                height: trackH,
-                                child: _FilmstripTiles(
-                                  thumbnails: widget.thumbnails,
-                                  thumbnailsLoading: widget.thumbnailsLoading,
-                                  loadingLabel: widget.loadingLabel,
-                                ),
-                              ),
-                            ),
+                            itemExtent: tileWidth,
+                            itemCount: slotCount,
+                            itemBuilder: (context, index) {
+                              final thumbnail = widget.thumbnailsBySlot[index];
+                              if (thumbnail == null) {
+                                if (widget.thumbnailsLoading) {
+                                  return AppShimmer(
+                                    semanticLabel: widget.loadingLabel,
+                                    child: const SizedBox.expand(
+                                      child: ColoredBox(color: Colors.white),
+                                    ),
+                                  );
+                                }
+                                return ColoredBox(
+                                  color: colors.groupedBackground,
+                                );
+                              }
+                              return Image.memory(
+                                thumbnail.bytes,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                                excludeFromSemantics: true,
+                                errorBuilder: (_, _, _) =>
+                                    ColoredBox(color: colors.groupedBackground),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -524,17 +627,44 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                 ],
               ),
             ),
-            if (isScrollable) ...[
-              const SizedBox(height: AppSpacing.xs),
-              _TimelineOverviewBar(
-                totalMs: totalMs,
-                visibleMs: visibleMs,
-                scrollMs: scrollMs,
-                startMs: startMs,
-                endMs: endMs,
-                accentColor: accentColor,
-              ),
-            ],
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              spacing: AppSpacing.xs,
+              children: [
+                Text(
+                  _formatTimelineBound(
+                    isScrollable
+                        ? Duration(milliseconds: scrollMs)
+                        : Duration.zero,
+                  ),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (isScrollable)
+                  Expanded(
+                    child: _TimelineOverviewBar(
+                      totalMs: totalMs,
+                      visibleMs: visibleMs,
+                      scrollMs: scrollMs,
+                      startMs: startMs,
+                      endMs: endMs,
+                      accentColor: accentColor,
+                    ),
+                  )
+                else
+                  const Spacer(),
+                Text(
+                  _formatTimelineBound(widget.totalDuration),
+                  key: const Key('video-trim-total-duration'),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ],
         );
       },
@@ -549,6 +679,15 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
       _hitBoundaryDuringDrag = false;
     }
   }
+}
+
+String _formatTimelineBound(Duration duration) {
+  final totalSeconds = (duration.inMilliseconds / 1000).round();
+  final seconds = totalSeconds % 60;
+  final minutes = totalSeconds ~/ 60;
+  final mm = minutes.toString().padLeft(2, '0');
+  final ss = seconds.toString().padLeft(2, '0');
+  return '$mm:$ss';
 }
 
 class _TrimHandleGrip extends StatelessWidget {
@@ -572,54 +711,12 @@ class _TrimHandleGrip extends StatelessWidget {
       alignment: Alignment.center,
       child: Container(
         width: 2.5,
-        height: 20,
+        height: 22,
         decoration: BoxDecoration(
           color: AppColors.wechatGreenForeground,
           borderRadius: BorderRadius.circular(1.5),
         ),
       ),
-    );
-  }
-}
-
-class _FilmstripTiles extends StatelessWidget {
-  const new({
-    required this.thumbnails,
-    required this.thumbnailsLoading,
-    required this.loadingLabel,
-  });
-
-  final List<VideoTimelineThumbnail> thumbnails;
-  final bool thumbnailsLoading;
-  final String loadingLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    if (thumbnails.isEmpty) {
-      if (thumbnailsLoading) {
-        return AppShimmer(
-          semanticLabel: loadingLabel,
-          child: const SizedBox.expand(child: ColoredBox(color: Colors.white)),
-        );
-      }
-      return ColoredBox(color: context.appColors.groupedBackground);
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final thumbnail in thumbnails)
-          Expanded(
-            child: Image.memory(
-              thumbnail.bytes,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) =>
-                  ColoredBox(color: context.appColors.groupedBackground),
-            ),
-          ),
-      ],
     );
   }
 }

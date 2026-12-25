@@ -32,6 +32,14 @@ void main() {
       cubit = _MockVideoGifEditorCubit();
       when(() => cubit.load()).thenAnswer((_) async {});
       when(() => cubit.exportGif()).thenAnswer((_) async {});
+      when(
+        () => cubit.ensureThumbnailsLoaded(
+          totalSlots: any(named: 'totalSlots'),
+          firstSlot: any(named: 'firstSlot'),
+          lastSlot: any(named: 'lastSlot'),
+          maxHeight: any(named: 'maxHeight'),
+        ),
+      ).thenAnswer((_) async {});
     });
 
     Future<void> pumpView(

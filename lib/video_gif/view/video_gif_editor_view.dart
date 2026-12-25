@@ -285,13 +285,30 @@ class _ReadyEditorBody extends StatelessWidget {
                   start: state.start,
                   end: state.end,
                   playhead: state.playhead,
-                  thumbnails: state.thumbnails,
+                  aspectRatio: videoInfo.aspectRatio,
+                  thumbnailsBySlot: state.thumbnailsBySlot,
                   thumbnailsLoading: state.thumbnailsLoading,
                   enabled: !state.isExporting,
                   startHandleLabel: l10n.videoGifEditorTrimStartHandleLabel,
                   endHandleLabel: l10n.videoGifEditorTrimEndHandleLabel,
                   moveSelectionLabel: l10n.videoGifEditorMoveSelectionLabel,
                   loadingLabel: l10n.videoGifEditorLoadingLabel,
+                  onVisibleSlotsChanged:
+                      ({
+                        required totalSlots,
+                        required firstSlot,
+                        required lastSlot,
+                        required maxHeight,
+                      }) => unawaited(
+                        context
+                            .read<VideoGifEditorCubit>()
+                            .ensureThumbnailsLoaded(
+                              totalSlots: totalSlots,
+                              firstSlot: firstSlot,
+                              lastSlot: lastSlot,
+                              maxHeight: maxHeight,
+                            ),
+                      ),
                   onRangeChanged:
                       ({
                         required start,

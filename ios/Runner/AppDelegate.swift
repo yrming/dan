@@ -144,8 +144,8 @@ private final class VideoMediaChannelHandler {
     let asset = AVURLAsset(url: URL(fileURLWithPath: path))
     let generator = AVAssetImageGenerator(asset: asset)
     generator.appliesPreferredTrackTransform = true
-    generator.requestedTimeToleranceBefore = CMTime(value: 150, timescale: 1000)
-    generator.requestedTimeToleranceAfter = CMTime(value: 150, timescale: 1000)
+    generator.requestedTimeToleranceBefore = CMTime(value: 80, timescale: 1000)
+    generator.requestedTimeToleranceAfter = CMTime(value: 80, timescale: 1000)
 
     if let track = asset.tracks(withMediaType: .video).first {
       let displaySize = displaySizeFor(track: track)
@@ -165,7 +165,7 @@ private final class VideoMediaChannelHandler {
       autoreleasepool {
         let time = CMTime(value: Int64(max(0, ts)), timescale: 1000)
         if let cgImage = try? generator.copyCGImage(at: time, actualTime: nil),
-           let jpegData = encodeJpeg(cgImage: cgImage, quality: 0.72) {
+           let jpegData = encodeJpeg(cgImage: cgImage, quality: 0.85) {
           results.append([
             "timestampMs": ts,
             "bytes": FlutterStandardTypedData(bytes: jpegData),

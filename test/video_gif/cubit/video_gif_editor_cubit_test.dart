@@ -28,13 +28,6 @@ void main() {
       frameRate: 24,
     );
 
-    final sampleThumbnails = [
-      VideoTimelineThumbnail(
-        timestamp: const Duration(milliseconds: 500),
-        bytes: Uint8List.fromList([1, 2, 3]),
-      ),
-    ];
-
     setUpAll(() {
       registerFallbackValue(longClip);
       registerFallbackValue(Duration.zero);
@@ -43,13 +36,12 @@ void main() {
     setUp(() {
       repository = _MockVideoGifRepository();
       when(
-        () => repository.loadThumbnails(
+        () => repository.loadThumbnailsAtTimestamps(
           videoPath: any(named: 'videoPath'),
-          duration: any(named: 'duration'),
-          count: any(named: 'count'),
+          timestamps: any(named: 'timestamps'),
           maxHeight: any(named: 'maxHeight'),
         ),
-      ).thenAnswer((_) async => sampleThumbnails);
+      ).thenAnswer((_) async => const []);
     });
 
     VideoGifEditorCubit buildSubject({String path = '/clip.mp4'}) {
@@ -61,8 +53,7 @@ void main() {
 
     group('load', () {
       blocTest<VideoGifEditorCubit, VideoGifEditorState>(
-        'caps initial selection to 5 seconds for longer videos and loads '
-        'thumbnails',
+        'caps initial selection to 5 seconds for longer videos',
         setUp: () {
           when(() => repository.loadVideoInfo('/clip.mp4'))
               .thenAnswer((_) async => longClip);
@@ -74,14 +65,6 @@ void main() {
           VideoGifEditorState(
             status: VideoGifEditorStatus.ready,
             videoInfo: longClip,
-            thumbnailsLoading: true,
-            end: const Duration(seconds: 5),
-            isPlaying: true,
-          ),
-          VideoGifEditorState(
-            status: VideoGifEditorStatus.ready,
-            videoInfo: longClip,
-            thumbnails: sampleThumbnails,
             end: const Duration(seconds: 5),
             isPlaying: true,
           ),
@@ -101,14 +84,6 @@ void main() {
           VideoGifEditorState(
             status: VideoGifEditorStatus.ready,
             videoInfo: shortClip,
-            thumbnailsLoading: true,
-            end: const Duration(seconds: 3),
-            isPlaying: true,
-          ),
-          VideoGifEditorState(
-            status: VideoGifEditorStatus.ready,
-            videoInfo: shortClip,
-            thumbnails: sampleThumbnails,
             end: const Duration(seconds: 3),
             isPlaying: true,
           ),
@@ -128,6 +103,64 @@ void main() {
           VideoGifEditorState(status: VideoGifEditorStatus.failure),
         ],
         errors: () => [isA<VideoGifLoadFailure>()],
+      );
+    });
+
+    group('ensureThumbnailsLoaded', () {
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'lazily loads only missing visible slots and caches them by slot index',
+        setUp: () {
+          when(
+            () => repository.loadThumbnailsAtTimestamps(
+              videoPath: '/clip.mp4',
+              timestamps: any(named: 'timestamps'),
+            ),
+          ).thenAnswer((invocation) async {
+            final timestamps =
+                invocation.namedArguments[#timestamps] as List<Duration>;
+            return [
+              for (final ts in timestamps)
+                VideoTimelineThumbnail(
+                  timestamp: ts,
+                  bytes: Uint8List.fromList([1, 2, 3]),
+                ),
+            ];
+          });
+        },
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isPlaying: true,
+        ),
+        act: (cubit) async {
+          await cubit.ensureThumbnailsLoaded(
+            totalSlots: 10,
+            firstSlot: 0,
+            lastSlot: 1,
+            maxHeight: 220,
+          );
+          await cubit.ensureThumbnailsLoaded(
+            totalSlots: 10,
+            firstSlot: 0,
+            lastSlot: 1,
+            maxHeight: 220,
+          );
+        },
+        verify: (cubit) {
+          expect(
+            cubit.state.thumbnailsBySlot.keys,
+            containsAll([0, 1, 2, 3, 4, 5]),
+          );
+          expect(cubit.state.thumbnailsLoading, isFalse);
+          verify(
+            () => repository.loadThumbnailsAtTimestamps(
+              videoPath: '/clip.mp4',
+              timestamps: any(named: 'timestamps'),
+            ),
+          ).called(1);
+        },
       );
     });
 
