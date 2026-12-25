@@ -6,6 +6,7 @@ import 'package:authentication_repository/src/models/models.dart';
 import 'package:authentication_repository/src/session_storage.dart';
 import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:fanfou_error_parser/fanfou_error_parser.dart';
+import 'package:fanfou_user/fanfou_user_mapper.dart';
 
 /// Manages multiple Fanfou accounts and the active authenticated account.
 ///
@@ -488,7 +489,7 @@ class AuthenticationRepository {
     required String token,
     required String tokenSecret,
   }) async {
-    final account = _mapAccount(
+    final account = fanfouUserFromSdk(
       await client.account.verifyCredentials(format: 'html'),
     );
     if (account.id.trim().isEmpty) {
@@ -584,7 +585,7 @@ class AuthenticationRepository {
 
     final client = _clientFactory(session: session);
     try {
-      final verifiedAccount = _mapAccount(
+      final verifiedAccount = fanfouUserFromSdk(
         await client.account.verifyCredentials(format: 'html'),
       );
       if (verifiedAccount.id != storedAccount.id) {
@@ -626,28 +627,6 @@ class AuthenticationRepository {
     } on Object catch (_) {
       throw const AuthenticationStorageFailure();
     }
-  }
-
-  AuthenticatedAccount _mapAccount(fanfou.User user) {
-    return AuthenticatedAccount(
-      id: user.id,
-      name: user.name,
-      screenName: user.screenName,
-      avatarUrl: user.profileImageUrlLarge ?? user.profileImageUrl,
-      description: user.description,
-      location: user.location,
-      url: user.url,
-      protected: user.protected,
-      following: user.following,
-      followersCount: user.followersCount,
-      friendsCount: user.friendsCount,
-      favoritesCount: user.favouritesCount,
-      statusesCount: user.statusesCount,
-      gender: user.gender,
-      photoCount: user.photoCount,
-      createdAt: user.createdAt,
-      birthday: user.birthday,
-    );
   }
 
   List<AuthenticatedAccount> _deduplicateAccounts(

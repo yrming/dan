@@ -256,27 +256,7 @@ class UserProfileCubit extends Cubit<UserProfileState> {
     final authenticationRepository = _authenticationRepository;
     if (authenticationRepository == null) return;
     try {
-      await authenticationRepository.updateAccount(
-        AuthenticatedAccount(
-          id: profile.id,
-          name: profile.name,
-          screenName: profile.screenName,
-          avatarUrl: profile.avatarUrl,
-          description: profile.description,
-          location: profile.location,
-          url: profile.url,
-          protected: profile.protected,
-          following: profile.following,
-          followersCount: profile.followersCount,
-          friendsCount: profile.friendsCount,
-          favoritesCount: profile.favoritesCount,
-          statusesCount: profile.statusesCount,
-          gender: profile.gender,
-          photoCount: profile.photoCount,
-          createdAt: profile.createdAt,
-          birthday: profile.birthday,
-        ),
-      );
+      await authenticationRepository.updateAccount(profile);
     } on Object {
       // The freshly loaded profile remains usable if local persistence fails.
     }

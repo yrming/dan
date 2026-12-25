@@ -8,6 +8,8 @@ environment:
 
 dependencies:
   equatable: ^3.0.0
+  fanfou_user:
+    path: ../fanfou_user
   user_api_client:
     path: ../user_api_client
 

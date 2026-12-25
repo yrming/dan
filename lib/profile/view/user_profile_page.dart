@@ -33,7 +33,7 @@ class MinePage extends StatelessWidget {
         final cubit = UserProfileCubit(
           userRepository: context.read<UserRepository>(),
           userId: activeAccount.id,
-          fallbackProfile: _profileFromAccount(activeAccount),
+          fallbackProfile: activeAccount,
           activeAccountId: activeAccount.id,
           authenticationRepository: context.read<AuthenticationRepository>(),
         );
@@ -74,9 +74,7 @@ class UserProfilePage extends StatelessWidget {
           userRepository: context.read<UserRepository>(),
           userId: userId,
           initialProfile: initialProfile,
-          fallbackProfile: isCurrentUser
-              ? _profileFromAccount(activeAccount!)
-              : null,
+          fallbackProfile: isCurrentUser ? activeAccount : null,
           activeAccountId: activeAccount?.id,
           authenticationRepository: isCurrentUser
               ? context.read<AuthenticationRepository>()
@@ -252,26 +250,4 @@ class _UserProfileContent extends StatelessWidget {
       ),
     );
   }
-}
-
-UserProfile _profileFromAccount(AuthenticatedAccount account) {
-  return UserProfile(
-    id: account.id,
-    name: account.name,
-    screenName: account.screenName,
-    avatarUrl: account.avatarUrl,
-    description: account.description,
-    location: account.location,
-    url: account.url,
-    protected: account.protected,
-    following: account.following,
-    followersCount: account.followersCount,
-    friendsCount: account.friendsCount,
-    favoritesCount: account.favoritesCount,
-    statusesCount: account.statusesCount,
-    gender: account.gender,
-    photoCount: account.photoCount,
-    createdAt: account.createdAt,
-    birthday: account.birthday,
-  );
 }
