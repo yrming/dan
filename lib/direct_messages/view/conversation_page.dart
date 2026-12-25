@@ -5,7 +5,6 @@ import 'package:dan/direct_messages/view/conversation_view.dart';
 import 'package:direct_message_repository/direct_message_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:user_repository/user_repository.dart';
 
 /// Route boundary for the conversation with one peer account.
 class ConversationPage extends StatelessWidget {
@@ -13,7 +12,6 @@ class ConversationPage extends StatelessWidget {
   const new({
     required this.userId,
     this.activeAccountId,
-    this.activeAccountAvatarUrl,
     this.initialPeerScreenName,
     this.conversation,
     super.key,
@@ -25,9 +23,6 @@ class ConversationPage extends StatelessWidget {
   /// Identifier of the active account, when authenticated.
   final String? activeAccountId;
 
-  /// Active account avatar URL retained for API compatibility.
-  final String? activeAccountAvatarUrl;
-
   /// Peer screen name supplied by the source screen for the header.
   final String? initialPeerScreenName;
 
@@ -36,9 +31,6 @@ class ConversationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final peerAvatarUrl =
-        conversation?.otherUserAvatarUrl ??
-        context.read<UserRepository>().getCachedUser(userId)?.avatarUrl;
     return BlocProvider(
       create: (context) {
         final cubit = ConversationCubit(
@@ -51,11 +43,7 @@ class ConversationPage extends StatelessWidget {
         unawaited(cubit.load());
         return cubit;
       },
-      child: ConversationView(
-        activeAccountId: activeAccountId,
-        peerAvatarUrl: peerAvatarUrl,
-        activeAccountAvatarUrl: activeAccountAvatarUrl,
-      ),
+      child: ConversationView(activeAccountId: activeAccountId),
     );
   }
 }

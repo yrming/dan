@@ -218,8 +218,10 @@ Future<void> _openUserProfile(
   DirectMessageConversation conversation,
 ) async {
   final user = conversation.otherUser;
-  context.read<UserRepository>().cacheUser(
-    UserProfile(
+  await openUserProfileRoute(
+    context,
+    userId: conversation.otherUserId,
+    initialProfile: UserProfile(
       id: conversation.otherUserId,
       name: user?.name ?? '',
       screenName: user?.screenName ?? conversation.otherUserScreenName ?? '',
@@ -239,7 +241,6 @@ Future<void> _openUserProfile(
       birthday: user?.birthday,
     ),
   );
-  await openUserProfileRoute(context, userId: conversation.otherUserId);
 }
 
 class _RefreshableConversationListMessage extends StatelessWidget {

@@ -37,6 +37,55 @@ void main() {
       addTearDown(subject.close);
 
       expect(subject.state, const UserProfileInitial(profile: _summary));
+      verify(() => userRepository.cacheUser(_summary)).called(1);
+    });
+
+    test('merges initialProfile into the repository cache and uses the cached '
+        'profile when available', () {
+      when(() => userRepository.getCachedUser(_profile.id))
+          .thenReturn(_profile);
+
+      final subject = UserProfileCubit(
+        userRepository: userRepository,
+        userId: _profile.id,
+        initialProfile: _summary,
+      );
+      addTearDown(subject.close);
+
+      expect(subject.state, const UserProfileInitial(profile: _profile));
+      verify(() => userRepository.cacheUser(_summary)).called(1);
+      verify(() => userRepository.getCachedUser(_profile.id)).called(1);
+    });
+
+    test('prefers the cached profile over fallbackProfile when initialProfile '
+        'is omitted', () {
+      when(() => userRepository.getCachedUser(_profile.id))
+          .thenReturn(_refreshedProfile);
+
+      final subject = UserProfileCubit(
+        userRepository: userRepository,
+        userId: _profile.id,
+        fallbackProfile: _profile,
+      );
+      addTearDown(subject.close);
+
+      expect(
+        subject.state,
+        const UserProfileInitial(profile: _refreshedProfile),
+      );
+    });
+
+    test('uses fallbackProfile when no cached profile is available', () {
+      when(() => userRepository.getCachedUser(_profile.id)).thenReturn(null);
+
+      final subject = UserProfileCubit(
+        userRepository: userRepository,
+        userId: _profile.id,
+        fallbackProfile: _profile,
+      );
+      addTearDown(subject.close);
+
+      expect(subject.state, const UserProfileInitial(profile: _profile));
     });
 
     group('load', () {

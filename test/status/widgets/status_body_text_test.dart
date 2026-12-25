@@ -4,43 +4,38 @@ import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:user_repository/user_repository.dart';
 
 import '../../helpers/helpers.dart';
-
-class _MockUserRepository extends Mock implements UserRepository;
 
 void main() {
   group(StatusBodyText, () {
     testWidgets('opens the mentioned user profile when a mention is tapped', (
       tester,
     ) async {
-      final UserRepository userRepository = _MockUserRepository();
+      Object? pushedExtra;
       final router = GoRouter(
         initialLocation: '/home',
         routes: [
           GoRoute(
             path: '/home',
-            builder: (_, _) => RepositoryProvider.value(
-              value: userRepository,
-              child: const Scaffold(
-                body: StatusBodyText(
-                  text: '你好 @<a href="https://fanfou.com/user-id">user_a</a>',
-                  linkColor: AppColors.wechatLightLink,
-                ),
+            builder: (_, _) => const Scaffold(
+              body: StatusBodyText(
+                text: '你好 @<a href="https://fanfou.com/user-id">user_a</a>',
+                linkColor: AppColors.wechatLightLink,
               ),
             ),
           ),
           GoRoute(
             name: AppRouteName.userProfile,
             path: AppRoutePath.userProfile,
-            builder: (_, state) =>
-                Text('profile-${state.pathParameters['userId']}'),
+            builder: (_, state) {
+              pushedExtra = state.extra;
+              return Text('profile-${state.pathParameters['userId']}');
+            },
           ),
         ],
       );
@@ -55,11 +50,10 @@ void main() {
         'presentation': 'pushed',
       });
       expect(find.text('profile-user-id'), findsOneWidget);
-      verify(
-        () => userRepository.cacheUser(
-          const UserProfile(id: 'user-id', name: '', screenName: 'user_a'),
-        ),
-      ).called(1);
+      expect(
+        pushedExtra,
+        const UserProfile(id: 'user-id', name: '', screenName: 'user_a'),
+      );
     });
 
     testWidgets('opens an HTTPS link with the external launcher', (

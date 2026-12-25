@@ -102,7 +102,11 @@ class FollowRequestsView extends StatelessWidget {
                       ),
                       horizontalTitleGap: AppSpacing.sm,
                       onTap: () => unawaited(
-                        openUserProfileRoute(context, userId: user.id),
+                        openUserProfileRoute(
+                          context,
+                          userId: user.id,
+                          initialProfile: user,
+                        ),
                       ),
                       leading: UserAvatar(
                         imageUrl: user.avatarUrl,

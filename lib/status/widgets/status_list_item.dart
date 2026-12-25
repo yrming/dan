@@ -13,7 +13,6 @@ import 'package:dan/status/widgets/status_context_reply.dart';
 import 'package:dan/status/widgets/status_photo.dart';
 import 'package:dan/status/widgets/wechat_status_list_item.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
@@ -337,8 +336,10 @@ Future<void> _openUserProfile(
   BuildContext context,
   status_repository.StatusAuthor author,
 ) async {
-  context.read<UserRepository>().cacheUser(
-    UserProfile(
+  await openUserProfileRoute(
+    context,
+    userId: author.id,
+    initialProfile: UserProfile(
       id: author.id,
       name: author.name,
       screenName: author.screenName,
@@ -357,7 +358,6 @@ Future<void> _openUserProfile(
       photoCount: author.photoCount,
     ),
   );
-  await openUserProfileRoute(context, userId: author.id);
 }
 
 Future<void> _openStatusDetail(
