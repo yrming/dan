@@ -217,29 +217,17 @@ Future<void> _openUserProfile(
   BuildContext context,
   DirectMessageConversation conversation,
 ) async {
-  final user = conversation.otherUser;
   await openUserProfileRoute(
     context,
     userId: conversation.otherUserId,
-    initialProfile: UserProfile(
-      id: conversation.otherUserId,
-      name: user?.name ?? '',
-      screenName: user?.screenName ?? conversation.otherUserScreenName ?? '',
-      avatarUrl: user?.avatarUrl ?? conversation.otherUserAvatarUrl,
-      description: user?.description,
-      location: user?.location,
-      url: user?.url,
-      protected: user?.protected,
-      following: user?.following,
-      followersCount: user?.followersCount,
-      friendsCount: user?.friendsCount,
-      favoritesCount: user?.favoritesCount,
-      statusesCount: user?.statusesCount,
-      gender: user?.gender,
-      photoCount: user?.photoCount,
-      createdAt: user?.createdAt,
-      birthday: user?.birthday,
-    ),
+    initialProfile:
+        conversation.otherUser ??
+        UserProfile(
+          id: conversation.otherUserId,
+          name: '',
+          screenName: conversation.otherUserScreenName ?? '',
+          avatarUrl: conversation.otherUserAvatarUrl,
+        ),
   );
 }
 

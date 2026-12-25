@@ -292,6 +292,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0+1"
+  fanfou_user:
+    dependency: transitive
+    description:
+      path: "packages/fanfou_user"
+      relative: true
+    source: path
+    version: "0.1.0+1"
   ffi:
     dependency: transitive
     description:

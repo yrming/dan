@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:fanfou_error_parser/fanfou_error_parser.dart';
+import 'package:fanfou_user/fanfou_user_mapper.dart';
 import 'package:status_repository/src/exceptions/exceptions.dart';
 import 'package:status_repository/src/models/models.dart';
 import 'package:status_repository/src/status_photo_upload_preparer.dart';
@@ -474,24 +475,9 @@ class StatusRepository {
       id: status.id,
       text: status.text,
       createdAt: status.createdAt,
-      author: StatusAuthor(
-        id: user?.id ?? '',
-        name: user?.name ?? '',
-        screenName: user?.screenName ?? '',
-        gender: user?.gender,
-        avatarUrl: user?.profileImageUrlLarge ?? user?.profileImageUrl,
-        description: user?.description,
-        url: user?.url,
-        location: user?.location,
-        createdAt: user?.createdAt,
-        protected: user?.protected,
-        following: user?.following,
-        followersCount: user?.followersCount,
-        friendsCount: user?.friendsCount,
-        favoritesCount: user?.favouritesCount,
-        statusesCount: user?.statusesCount,
-        photoCount: user?.photoCount,
-      ),
+      author: user == null
+          ? const StatusAuthor(id: '', name: '', screenName: '')
+          : fanfouUserFromSdk(user),
       photo: _mapPhoto(status.photo),
       source: _mapSource(status.source),
       isFavorited: status.favorited ?? false,

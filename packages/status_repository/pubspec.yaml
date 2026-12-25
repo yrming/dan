@@ -12,6 +12,8 @@ dependencies:
     path: ../../../fanfou_sdk
   fanfou_error_parser:
     path: ../fanfou_error_parser
+  fanfou_user:
+    path: ../fanfou_user
   image: ^4.14.0
   status_draft_storage:
     path: ../status_draft_storage

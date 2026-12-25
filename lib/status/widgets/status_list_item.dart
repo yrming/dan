@@ -17,7 +17,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
-import 'package:user_repository/user_repository.dart';
 
 /// Displays one status using the application status layout.
 class StatusListItem extends StatelessWidget {
@@ -339,24 +338,7 @@ Future<void> _openUserProfile(
   await openUserProfileRoute(
     context,
     userId: author.id,
-    initialProfile: UserProfile(
-      id: author.id,
-      name: author.name,
-      screenName: author.screenName,
-      gender: author.gender,
-      avatarUrl: author.avatarUrl,
-      description: author.description,
-      url: author.url,
-      location: author.location,
-      createdAt: author.createdAt,
-      protected: author.protected,
-      following: author.following,
-      followersCount: author.followersCount,
-      friendsCount: author.friendsCount,
-      favoritesCount: author.favoritesCount,
-      statusesCount: author.statusesCount,
-      photoCount: author.photoCount,
-    ),
+    initialProfile: author,
   );
 }
 

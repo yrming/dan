@@ -12,6 +12,8 @@ dependencies:
     path: ../../../fanfou_sdk
   fanfou_error_parser:
     path: ../fanfou_error_parser
+  fanfou_user:
+    path: ../fanfou_user
 
 dev_dependencies:
   mocktail: ^1.0.5

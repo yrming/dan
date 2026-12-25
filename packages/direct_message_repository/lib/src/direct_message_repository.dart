@@ -4,6 +4,7 @@ import 'package:direct_message_repository/src/exceptions/exceptions.dart';
 import 'package:direct_message_repository/src/models/models.dart';
 import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:fanfou_error_parser/fanfou_error_parser.dart';
+import 'package:fanfou_user/fanfou_user_mapper.dart';
 
 /// Creates a Fanfou client scoped to the active account.
 typedef DirectMessageClientFactory = Future<fanfou.FanfouClient> Function();
@@ -176,27 +177,7 @@ class DirectMessageRepository {
               ? summary.dm.recipientScreenName
               : null),
       otherUserAvatarUrl: _avatarUrl(otherUser),
-      otherUser: otherUser == null
-          ? null
-          : DirectMessageUser(
-              id: otherUser.id,
-              name: otherUser.name,
-              screenName: otherUser.screenName,
-              avatarUrl: _avatarUrl(otherUser),
-              description: otherUser.description,
-              location: otherUser.location,
-              url: otherUser.url,
-              protected: otherUser.protected,
-              following: otherUser.following,
-              followersCount: otherUser.followersCount,
-              friendsCount: otherUser.friendsCount,
-              favoritesCount: otherUser.favouritesCount,
-              statusesCount: otherUser.statusesCount,
-              gender: otherUser.gender,
-              photoCount: otherUser.photoCount,
-              createdAt: otherUser.createdAt,
-              birthday: otherUser.birthday,
-            ),
+      otherUser: otherUser == null ? null : fanfouUserFromSdk(otherUser),
     );
   }
 

@@ -63,33 +63,7 @@ class UserRepository {
   /// not include them.
   void cacheUser(UserProfile user) {
     final cached = _cache.remove(user.id);
-    if (cached == null) {
-      _putCache(user);
-      return;
-    }
-    _putCache(
-      UserProfile(
-        id: user.id,
-        name: user.name.isEmpty ? cached.name : user.name,
-        screenName: user.screenName.isEmpty
-            ? cached.screenName
-            : user.screenName,
-        avatarUrl: user.avatarUrl ?? cached.avatarUrl,
-        description: user.description ?? cached.description,
-        location: user.location ?? cached.location,
-        url: user.url ?? cached.url,
-        protected: user.protected ?? cached.protected,
-        following: user.following ?? cached.following,
-        followersCount: user.followersCount ?? cached.followersCount,
-        friendsCount: user.friendsCount ?? cached.friendsCount,
-        favoritesCount: user.favoritesCount ?? cached.favoritesCount,
-        statusesCount: user.statusesCount ?? cached.statusesCount,
-        gender: user.gender ?? cached.gender,
-        photoCount: user.photoCount ?? cached.photoCount,
-        createdAt: user.createdAt ?? cached.createdAt,
-        birthday: user.birthday ?? cached.birthday,
-      ),
-    );
+    _putCache(cached == null ? user : user.mergeWith(cached));
   }
 
   void _putCache(UserProfile user) {
