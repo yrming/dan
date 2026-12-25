@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:appearance_repository/appearance_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoTheme;
+import 'package:dan/app/navigation/routes.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
@@ -13,6 +15,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:remixicon/remixicon.dart';
@@ -761,5 +764,66 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'opens GIF editor when a video is selected and attaches returned GIF',
+      (tester) async {
+        final returnedGif = StatusComposerPhoto(
+          path: '/tmp/trimmed.gif',
+          bytes: Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+        );
+        String? receivedPath;
+
+        whenListen(
+          statusComposerCubit,
+          Stream.value(
+            const StatusComposerState(
+              videoSelectionStatus: StatusVideoSelectionStatus.selected,
+              pendingVideoPath: '/tmp/source.mp4',
+            ),
+          ),
+          initialState: const StatusComposerState(),
+        );
+
+        final router = GoRouter(
+          initialLocation: AppRoutePath.statusComposer,
+          routes: [
+            GoRoute(
+              name: AppRouteName.statusComposer,
+              path: AppRoutePath.statusComposer,
+              builder: (_, _) => BlocProvider.value(
+                value: statusComposerCubit,
+                child: const StatusComposerView(),
+              ),
+            ),
+            GoRoute(
+              name: AppRouteName.videoGifEditor,
+              path: AppRoutePath.videoGifEditor,
+              builder: (context, state) {
+                receivedPath = state.uri.queryParameters['path'];
+                return Scaffold(
+                  body: TextButton(
+                    onPressed: () => context.pop(returnedGif),
+                    child: const Text('finish-gif'),
+                  ),
+                );
+              },
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpRouterApp(router);
+        await tester.pumpAndSettle();
+
+        verify(() => statusComposerCubit.consumePendingVideo()).called(1);
+        expect(receivedPath, equals('/tmp/source.mp4'));
+
+        await tester.tap(find.text('finish-gif'));
+        await tester.pumpAndSettle();
+
+        verify(() => statusComposerCubit.attachPhoto(returnedGif)).called(1);
+      },
+    );
   });
 }

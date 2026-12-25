@@ -226,6 +226,69 @@ void main() {
           ),
         ).called(1);
       });
+
+      test(
+        'prunes stale generated GIF files and preserves portrait ratio',
+        () async {
+          // Seed 4 old GIF files to verify pruning trims stale outputs.
+          for (var i = 0; i < 4; i++) {
+            final stale = File('${tempDir.path}/old_$i.gif');
+            await stale.writeAsBytes([1, 2, 3], flush: true);
+          }
+
+          const portraitClip = VideoClipInfo(
+            path: '/portrait.mp4',
+            duration: Duration(seconds: 6),
+            width: 720,
+            height: 1280,
+            frameRate: 30,
+          );
+          final rawFile = File('${tempDir.path}/portrait.rgb');
+          const width = 90;
+          const height = 160;
+          const frameCount = 8;
+          final random = math.Random(9);
+          final rgb = Uint8List(frameCount * width * height * 3);
+          for (var i = 0; i < rgb.length; i++) {
+            rgb[i] = random.nextInt(256);
+          }
+          await rawFile.writeAsBytes(rgb, flush: true);
+
+          when(
+            () => mediaClient.extractRgbFrames(
+              videoPath: '/portrait.mp4',
+              startMs: 0,
+              endMs: 2000,
+              fps: 15,
+              maxDimension: 720,
+            ),
+          ).thenAnswer(
+            (_) async => ExtractedVideoFrames(
+              width: width,
+              height: height,
+              timestampsMs: List<int>.generate(frameCount, (i) => i * 250),
+              framesFilePath: rawFile.path,
+            ),
+          );
+
+          final result = await subject.generateGif(
+            videoInfo: portraitClip,
+            start: Duration.zero,
+            end: const Duration(seconds: 2),
+            maxBytes: 45000,
+          );
+
+          expect(result.bytes.length, lessThanOrEqualTo(45000));
+          expect(result.width / result.height, closeTo(width / height, 0.08));
+          final remainingGifs = tempDir
+              .listSync()
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.gif'))
+              .toList();
+          // 3 retained stale + 1 newly written = 4 max.
+          expect(remainingGifs.length, lessThanOrEqualTo(4));
+        },
+      );
     });
   });
 }

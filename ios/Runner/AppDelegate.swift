@@ -196,8 +196,9 @@ private final class VideoMediaChannelHandler {
     let safeFps = max(1, fps)
     let stepMs = 1000.0 / Double(safeFps)
     let frameCount = max(1, Int((Double(durationMs) / stepMs).rounded()))
-    let assetDurationMs = max(endMs, Int((CMTimeGetSeconds(asset.duration) * 1000.0).rounded()))
-    let maxTimeMs = max(startMs, min(endMs - 1, assetDurationMs - 1))
+    let assetDurationMs = Int((CMTimeGetSeconds(asset.duration) * 1000.0).rounded())
+    let clampedAssetEndMs = assetDurationMs > 0 ? assetDurationMs - 1 : endMs - 1
+    let maxTimeMs = max(startMs, min(endMs - 1, clampedAssetEndMs))
 
     let generator = AVAssetImageGenerator(asset: asset)
     generator.appliesPreferredTrackTransform = true

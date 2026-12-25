@@ -108,5 +108,184 @@ void main() {
 
       expect(find.byKey(const Key('video-trim-overview-bar')), findsOneWidget);
     });
+
+    testWidgets(
+      'aligns trim handle grips flush at outer edges without overlap',
+      (tester) async {
+        await tester.pumpApp(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 332,
+                child: VideoTrimTimeline(
+                  totalDuration: const Duration(seconds: 5),
+                  minSelectionDuration: const Duration(milliseconds: 500),
+                  maxSelectionDuration: const Duration(seconds: 5),
+                  start: Duration.zero,
+                  end: const Duration(seconds: 5),
+                  playhead: Duration.zero,
+                  thumbnails: const [],
+                  thumbnailsLoading: false,
+                  enabled: true,
+                  startHandleLabel: 'start',
+                  endHandleLabel: 'end',
+                  moveSelectionLabel: 'move',
+                  onRangeChanged: ({
+                    required start,
+                    required end,
+                    required scrubPosition,
+                    required isScrubbing,
+                  }) {},
+                  onScrubEnd: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final timelineRect = tester.getRect(
+          find.byKey(const Key('video-trim-timeline')),
+        );
+        final selectionRect = tester.getRect(
+          find.byKey(const Key('video-trim-selection-body')),
+        );
+        final startGrip = tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(const Key('video-trim-start-handle')),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final endGrip = tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(const Key('video-trim-end-handle')),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+
+        expect(startGrip.left, closeTo(timelineRect.left, 0.01));
+        expect(startGrip.right, closeTo(selectionRect.left, 0.01));
+        expect(endGrip.left, closeTo(selectionRect.right, 0.01));
+        expect(endGrip.right, closeTo(timelineRect.right, 0.01));
+      },
+    );
+
+    testWidgets(
+      'slides selection preserving duration when dragging center body',
+      (tester) async {
+        Duration? lastStart;
+        Duration? lastEnd;
+        var scrubEnded = false;
+
+        await tester.pumpApp(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 332,
+                child: VideoTrimTimeline(
+                  totalDuration: const Duration(seconds: 10),
+                  minSelectionDuration: const Duration(milliseconds: 500),
+                  maxSelectionDuration: const Duration(seconds: 5),
+                  start: const Duration(seconds: 1),
+                  end: const Duration(seconds: 4),
+                  playhead: const Duration(seconds: 1),
+                  thumbnails: const [],
+                  thumbnailsLoading: false,
+                  enabled: true,
+                  startHandleLabel: 'start',
+                  endHandleLabel: 'end',
+                  moveSelectionLabel: 'move',
+                  onRangeChanged:
+                      ({
+                        required start,
+                        required end,
+                        required scrubPosition,
+                        required isScrubbing,
+                      }) {
+                        lastStart = start;
+                        lastEnd = end;
+                      },
+                  onScrubEnd: () => scrubEnded = true,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.drag(
+          find.byKey(const Key('video-trim-selection-body')),
+          const Offset(60, 0),
+        );
+        await tester.pump();
+
+        expect(lastStart, isNotNull);
+        expect(lastEnd, isNotNull);
+        expect(lastStart!.inMilliseconds, greaterThan(1500));
+        expect(lastEnd! - lastStart!, equals(const Duration(seconds: 3)));
+        expect(scrubEnded, isTrue);
+      },
+    );
+
+    testWidgets('scrolls long filmstrip and shifts selection window cleanly', (
+      tester,
+    ) async {
+      Duration? lastStart;
+      Duration? lastEnd;
+      var scrubEnded = false;
+
+      await tester.pumpApp(
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 332,
+              child: VideoTrimTimeline(
+                totalDuration: const Duration(seconds: 30),
+                minSelectionDuration: const Duration(milliseconds: 500),
+                maxSelectionDuration: const Duration(seconds: 5),
+                start: Duration.zero,
+                end: const Duration(seconds: 5),
+                playhead: Duration.zero,
+                thumbnails: const [],
+                thumbnailsLoading: false,
+                enabled: true,
+                startHandleLabel: 'start',
+                endHandleLabel: 'end',
+                moveSelectionLabel: 'move',
+                onRangeChanged:
+                    ({
+                      required start,
+                      required end,
+                      required scrubPosition,
+                      required isScrubbing,
+                    }) {
+                      lastStart = start;
+                      lastEnd = end;
+                    },
+                onScrubEnd: () => scrubEnded = true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Drag the unselected right side of the filmstrip leftward to scroll.
+      final timelineRect = tester.getRect(
+        find.byKey(const Key('video-trim-timeline')),
+      );
+      await tester.dragFrom(
+        Offset(timelineRect.right - 24, timelineRect.center.dy),
+        const Offset(-90, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(lastStart, isNotNull);
+      expect(lastEnd, isNotNull);
+      expect(lastStart!.inMilliseconds, greaterThan(0));
+      expect(lastEnd! - lastStart!, equals(const Duration(seconds: 5)));
+      expect(scrubEnded, isTrue);
+    });
   });
 }

@@ -26,17 +26,52 @@ class VideoMediaChannelHandler(private val context: Context) {
   private val executor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
   private var channel: MethodChannel? = null
+  @Volatile private var disposed = false
 
   fun register(messenger: BinaryMessenger) {
+    disposed = false
     val methodChannel = MethodChannel(messenger, "dev.yrm.dan/video_media")
     methodChannel.setMethodCallHandler { call, result -> handle(call, result) }
     channel = methodChannel
   }
 
   fun dispose() {
+    disposed = true
     channel?.setMethodCallHandler(null)
     channel = null
     executor.shutdown()
+  }
+
+  private fun postSuccess(result: MethodChannel.Result, payload: Any?) {
+    mainHandler.post {
+      if (!disposed) result.success(payload)
+    }
+  }
+
+  private fun postError(result: MethodChannel.Result, code: String, message: String?) {
+    mainHandler.post {
+      if (!disposed) result.error(code, message, null)
+    }
+  }
+
+  private fun submit(result: MethodChannel.Result, errorCode: String, work: () -> Any?) {
+    if (disposed || executor.isShutdown) {
+      result.error("disposed", "Video media handler has been disposed.", null)
+      return
+    }
+    try {
+      executor.execute {
+        if (disposed) return@execute
+        try {
+          val payload = work()
+          postSuccess(result, payload)
+        } catch (e: Throwable) {
+          postError(result, errorCode, e.message)
+        }
+      }
+    } catch (_: java.util.concurrent.RejectedExecutionException) {
+      result.error("disposed", "Video media handler has been disposed.", null)
+    }
   }
 
   private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -47,14 +82,7 @@ class VideoMediaChannelHandler(private val context: Context) {
           result.error("invalid_args", "Missing video path.", null)
           return
         }
-        executor.execute {
-          try {
-            val payload = readMetadata(path)
-            mainHandler.post { result.success(payload) }
-          } catch (e: Throwable) {
-            mainHandler.post { result.error("metadata_error", e.message, null) }
-          }
-        }
+        submit(result, "metadata_error") { readMetadata(path) }
       }
 
       "extractThumbnails" -> {
@@ -65,14 +93,7 @@ class VideoMediaChannelHandler(private val context: Context) {
           result.error("invalid_args", "Invalid thumbnail arguments.", null)
           return
         }
-        executor.execute {
-          try {
-            val payload = extractThumbnails(path, timestamps, maxHeight)
-            mainHandler.post { result.success(payload) }
-          } catch (e: Throwable) {
-            mainHandler.post { result.error("thumbnail_error", e.message, null) }
-          }
-        }
+        submit(result, "thumbnail_error") { extractThumbnails(path, timestamps, maxHeight) }
       }
 
       "extractRgbFrames" -> {
@@ -85,13 +106,8 @@ class VideoMediaChannelHandler(private val context: Context) {
           result.error("invalid_args", "Invalid frame extraction arguments.", null)
           return
         }
-        executor.execute {
-          try {
-            val payload = extractRgbFrames(path, startMs, endMs, fps, maxDimension)
-            mainHandler.post { result.success(payload) }
-          } catch (e: Throwable) {
-            mainHandler.post { result.error("frame_error", e.message, null) }
-          }
+        submit(result, "frame_error") {
+          extractRgbFrames(path, startMs, endMs, fps, maxDimension)
         }
       }
 
