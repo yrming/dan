@@ -284,7 +284,7 @@ class _SearchViewState extends State<SearchView> {
                 value: _statusBloc,
                 child: StatusList(
                   key: ValueKey((_scope, state.searchQuery)),
-                  emptyLabel: l10n.searchEmpty,
+                  emptyMessage: l10n.searchEmpty,
                   enableRefresh: false,
                 ),
               );
