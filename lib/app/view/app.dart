@@ -5,9 +5,11 @@ import 'package:authentication_repository/authentication_repository.dart';
 import 'package:dan/app/configuration/configuration.dart';
 import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/theme/theme.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/appearance/appearance.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/l10n/gen/app_localizations.dart';
+import 'package:dan/l10n/l10n.dart';
 import 'package:dan/notifications/notifications.dart';
 import 'package:dan/status/status.dart';
 import 'package:direct_message_repository/direct_message_repository.dart';
@@ -147,28 +149,65 @@ class _AppViewState extends State<AppView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthenticationBloc, AuthenticationState>(
-      listenWhen: (previous, current) =>
-          _activeAccountId(previous) != _activeAccountId(current),
-      listener: (context, state) {
-        final notificationCountsCubit = context.read<NotificationCountsCubit>();
-        final userRepository = context.read<UserRepository>();
-        final accountId = _activeAccountId(state);
-        final previousAccountId = _lastActiveAccountId;
-        _lastActiveAccountId = accountId;
-        userRepository.clearCache();
-        if (accountId == null) {
-          notificationCountsCubit.reset();
-        } else {
-          unawaited(notificationCountsCubit.accountChanged(accountId));
-        }
-        if (accountId != null &&
-            previousAccountId != null &&
-            accountId != previousAccountId) {
-          _replaceRouter();
-          _router.go(AppRoutePath.home);
-        }
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<AuthenticationBloc, AuthenticationState>(
+          listenWhen: (previous, current) =>
+              _activeAccountId(previous) != _activeAccountId(current),
+          listener: (context, state) {
+            final notificationCountsCubit = context
+                .read<NotificationCountsCubit>();
+            final userRepository = context.read<UserRepository>();
+            final accountId = _activeAccountId(state);
+            final previousAccountId = _lastActiveAccountId;
+            _lastActiveAccountId = accountId;
+            userRepository.clearCache();
+            if (accountId == null) {
+              notificationCountsCubit.reset();
+            } else {
+              unawaited(notificationCountsCubit.accountChanged(accountId));
+            }
+            if (accountId != null &&
+                previousAccountId != null &&
+                accountId != previousAccountId) {
+              _replaceRouter();
+              _router.go(AppRoutePath.home);
+            }
+          },
+        ),
+        BlocListener<AuthenticationBloc, AuthenticationState>(
+          listenWhen: (previous, current) {
+            final previousCount = _accountSwitchFailureCount(previous);
+            final currentCount = _accountSwitchFailureCount(current);
+            return currentCount > 0 && currentCount != previousCount;
+          },
+          listener: (context, state) {
+            if (state is! AuthenticationAuthenticated) return;
+            final navigatorKey = _router.routerDelegate.navigatorKey;
+            final navigatorContext = navigatorKey.currentContext;
+            final overlay = navigatorKey.currentState?.overlay;
+            if (navigatorContext == null ||
+                !navigatorContext.mounted ||
+                overlay == null) {
+              return;
+            }
+            final fallbackMessage = switch (state.accountSwitchFailureReason) {
+              AccountSwitchFailureReason.unavailable =>
+                navigatorContext.l10n.accountSwitchUnavailableFailure,
+              AccountSwitchFailureReason.generic ||
+              null => navigatorContext.l10n.accountSwitchFailure,
+            };
+            final serverMessage = state.accountSwitchFailureMessage?.trim();
+            showAppToast(
+              navigatorContext,
+              serverMessage != null && serverMessage.isNotEmpty
+                  ? serverMessage
+                  : fallbackMessage,
+              overlay: overlay,
+            );
+          },
+        ),
+      ],
       child: BlocBuilder<AppearanceCubit, AppearanceState>(
         builder: (context, state) {
           final settings = state.settings;
@@ -198,6 +237,14 @@ String? _activeAccountId(AuthenticationState state) {
   return switch (state) {
     AuthenticationAuthenticated(:final snapshot) => snapshot.activeAccount?.id,
     _ => null,
+  };
+}
+
+int _accountSwitchFailureCount(AuthenticationState state) {
+  return switch (state) {
+    AuthenticationAuthenticated(:final accountSwitchFailureCount) =>
+      accountSwitchFailureCount,
+    _ => 0,
   };
 }
 

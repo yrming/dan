@@ -202,5 +202,37 @@ void main() {
 
       expect(find.text('Orphan'), findsNothing);
     });
+
+    testWidgets('uses the supplied overlay when context has no overlay', (
+      tester,
+    ) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      final router = GoRouter(
+        navigatorKey: navigatorKey,
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                const Scaffold(body: Center(child: Text('Home'))),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpRouterApp(router);
+
+      showAppToast(
+        navigatorKey.currentContext!,
+        'From root navigator',
+        overlay: navigatorKey.currentState!.overlay,
+      );
+      await tester.pump();
+      await pumpToastFrames(tester);
+
+      expect(find.text('From root navigator'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 3));
+      await pumpToastFrames(tester);
+      expect(find.text('From root navigator'), findsNothing);
+    });
   });
 }

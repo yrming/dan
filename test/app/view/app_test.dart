@@ -187,36 +187,38 @@ void main() {
           .thenAnswer((_) async => _homeStatus);
     });
 
+    Widget buildAppView() {
+      return MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider.value(value: appearanceRepository),
+          RepositoryProvider.value(value: authenticationRepository),
+          RepositoryProvider.value(value: oauthAuthorizationService),
+          RepositoryProvider.value(value: statusImageActionsService),
+          RepositoryProvider.value(value: statusPhotoPicker),
+          RepositoryProvider.value(value: statusVideoPicker),
+          RepositoryProvider.value(value: videoGifRepository),
+          RepositoryProvider.value(value: statusRepository),
+          RepositoryProvider.value(value: draftRepository),
+          RepositoryProvider.value(value: directMessageRepository),
+          RepositoryProvider.value(value: userRepository),
+        ],
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: appearanceCubit),
+            BlocProvider.value(value: authenticationBloc),
+            BlocProvider.value(value: notificationCountsCubit),
+          ],
+          child: const AppView(),
+        ),
+      );
+    }
+
     Future<void> pumpAppView(
       WidgetTester tester,
       AuthenticationState state,
     ) async {
       when(() => authenticationBloc.state).thenReturn(state);
-      await tester.pumpWidget(
-        MultiRepositoryProvider(
-          providers: [
-            RepositoryProvider.value(value: appearanceRepository),
-            RepositoryProvider.value(value: authenticationRepository),
-            RepositoryProvider.value(value: oauthAuthorizationService),
-            RepositoryProvider.value(value: statusImageActionsService),
-            RepositoryProvider.value(value: statusPhotoPicker),
-            RepositoryProvider.value(value: statusVideoPicker),
-            RepositoryProvider.value(value: videoGifRepository),
-            RepositoryProvider.value(value: statusRepository),
-            RepositoryProvider.value(value: draftRepository),
-            RepositoryProvider.value(value: directMessageRepository),
-            RepositoryProvider.value(value: userRepository),
-          ],
-          child: MultiBlocProvider(
-            providers: [
-              BlocProvider.value(value: appearanceCubit),
-              BlocProvider.value(value: authenticationBloc),
-              BlocProvider.value(value: notificationCountsCubit),
-            ],
-            child: const AppView(),
-          ),
-        ),
-      );
+      await tester.pumpWidget(buildAppView());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -1739,6 +1741,65 @@ void main() {
             authenticationBloc.add(const AuthenticationSubscriptionRequested()),
       ).called(1);
     });
+
+    testWidgets(
+      'shows a toast when switching accounts fails with generic, server, or '
+      'unavailable error',
+      (tester) async {
+        final states = StreamController<AuthenticationState>.broadcast();
+        addTearDown(states.close);
+        whenListen(
+          authenticationBloc,
+          states.stream,
+          initialState: _authenticatedState,
+        );
+        await tester.pumpWidget(buildAppView());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final l10n = tester.element(find.byType(AppShell)).l10n;
+
+        states.add(
+          AuthenticationAuthenticated(
+            _authenticatedState.snapshot,
+            accountSwitchFailureCount: 1,
+            accountSwitchFailureReason: AccountSwitchFailureReason.generic,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text(l10n.accountSwitchFailure), findsOneWidget);
+
+        states.add(
+          AuthenticationAuthenticated(
+            _authenticatedState.snapshot,
+            accountSwitchFailureCount: 2,
+            accountSwitchFailureMessage: '网络超时',
+            accountSwitchFailureReason: AccountSwitchFailureReason.generic,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('网络超时'), findsOneWidget);
+
+        states.add(
+          AuthenticationAuthenticated(
+            _authenticatedState.snapshot,
+            accountSwitchFailureCount: 3,
+            accountSwitchFailureReason: AccountSwitchFailureReason.unavailable,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text(l10n.accountSwitchUnavailableFailure), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(l10n.accountSwitchUnavailableFailure), findsNothing);
+      },
+    );
   });
 }
 

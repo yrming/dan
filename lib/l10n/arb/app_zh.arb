@@ -125,6 +125,8 @@
     "settingsUserAgreementLabel": "用户协议",
     "settingsPrivacyPolicyLabel": "隐私政策",
     "accountSwitcherPageTitle": "切换账号",
+    "accountSwitchFailure": "无法切换账号，请重试。",
+    "accountSwitchUnavailableFailure": "该账号登录状态已失效，请重新添加。",
     "addAccountLabel": "添加账号",
     "addAccountPageTitle": "添加账号",
     "addAccountCloseLabel": "关闭添加账号页面",

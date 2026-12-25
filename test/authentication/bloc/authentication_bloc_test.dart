@@ -159,6 +159,70 @@ void main() {
     );
 
     blocTest<AuthenticationBloc, AuthenticationState>(
+      'emits incremented switch failure with server message on API failure',
+      setUp: () {
+        when(
+          () => authenticationRepository.switchAccount('account-b'),
+        ).thenThrow(
+          const AuthenticationApiFailure(statusCode: 503, message: '服务暂不可用'),
+        );
+      },
+      seed: () => AuthenticationAuthenticated(
+        AuthenticationSnapshot.authenticated(
+          accounts: const [_account],
+          activeAccount: _account,
+        ),
+      ),
+      build: () => AuthenticationBloc(
+        authenticationRepository: authenticationRepository,
+      ),
+      act: (bloc) =>
+          bloc.add(const AuthenticationAccountSwitchRequested('account-b')),
+      expect: () => <AuthenticationState>[
+        AuthenticationAuthenticated(
+          AuthenticationSnapshot.authenticated(
+            accounts: const [_account],
+            activeAccount: _account,
+          ),
+          accountSwitchFailureCount: 1,
+          accountSwitchFailureMessage: '服务暂不可用',
+          accountSwitchFailureReason: AccountSwitchFailureReason.generic,
+        ),
+      ],
+      errors: () => [isA<AuthenticationApiFailure>()],
+    );
+
+    blocTest<AuthenticationBloc, AuthenticationState>(
+      'emits unavailable switch failure reason when target account expired',
+      setUp: () {
+        when(() => authenticationRepository.switchAccount('account-b'))
+            .thenThrow(const AccountUnavailableFailure(accountId: 'account-b'));
+      },
+      seed: () => AuthenticationAuthenticated(
+        AuthenticationSnapshot.authenticated(
+          accounts: const [_account],
+          activeAccount: _account,
+        ),
+      ),
+      build: () => AuthenticationBloc(
+        authenticationRepository: authenticationRepository,
+      ),
+      act: (bloc) =>
+          bloc.add(const AuthenticationAccountSwitchRequested('account-b')),
+      expect: () => <AuthenticationState>[
+        AuthenticationAuthenticated(
+          AuthenticationSnapshot.authenticated(
+            accounts: const [_account],
+            activeAccount: _account,
+          ),
+          accountSwitchFailureCount: 1,
+          accountSwitchFailureReason: AccountSwitchFailureReason.unavailable,
+        ),
+      ],
+      errors: () => [isA<AccountUnavailableFailure>()],
+    );
+
+    blocTest<AuthenticationBloc, AuthenticationState>(
       'restores accounts again when retry is requested after a failure',
       setUp: () {
         var attempts = 0;
