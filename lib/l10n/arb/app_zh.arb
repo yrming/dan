@@ -2,7 +2,7 @@
     "@@locale": "zh",
     "authenticationLoadingLabel": "正在加载你的账号信息",
     "retryButtonLabel": "重试",
-    "retryPageMessage": "很抱歉，出错了，请重试。",
+    "retryPageMessage": "Have you tried turning it off and on again?",
     "loginTagline": "看看饭否上发生了什么",
     "loginBrandLogoLabel": "旦",
     "loginOAuthButtonLabel": "使用饭否授权登录",
