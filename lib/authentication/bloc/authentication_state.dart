@@ -20,16 +20,44 @@ final class AuthenticationLoadInProgress extends AuthenticationState {
   const new();
 }
 
+/// Categorized reason for a failed account switch.
+enum AccountSwitchFailureReason {
+  /// A network, API, or storage failure prevented switching accounts.
+  generic,
+
+  /// The selected account's stored credentials are no longer valid.
+  unavailable,
+}
+
 /// One account is verified and active.
 final class AuthenticationAuthenticated extends AuthenticationState {
   /// Creates an authenticated state from [snapshot].
-  const new(this.snapshot);
+  const new(
+    this.snapshot, {
+    this.accountSwitchFailureCount = 0,
+    this.accountSwitchFailureMessage,
+    this.accountSwitchFailureReason,
+  });
 
   /// Current accounts and active account.
   final AuthenticationSnapshot snapshot;
 
+  /// Monotonically incremented whenever an account-switch attempt fails.
+  final int accountSwitchFailureCount;
+
+  /// Optional server-provided error text from the latest failed switch.
+  final String? accountSwitchFailureMessage;
+
+  /// Categorized reason for the latest failed switch, when applicable.
+  final AccountSwitchFailureReason? accountSwitchFailureReason;
+
   @override
-  List<Object?> get props => [snapshot];
+  List<Object?> get props => [
+    snapshot,
+    accountSwitchFailureCount,
+    accountSwitchFailureMessage,
+    accountSwitchFailureReason,
+  ];
 }
 
 /// No verified account is currently active.

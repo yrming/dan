@@ -25,18 +25,24 @@ final Expando<_AppToastHandle> _activeHandles = Expando<_AppToastHandle>();
 /// Shows a short centered toast with [message] above all routes.
 ///
 /// A new toast replaces the visible one with a cross-fade, never queues, and
-/// does not block input. Does nothing when no root overlay is available.
-void showAppToast(BuildContext context, String message) {
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return;
-  _activeHandles[overlay]?.dismiss();
+/// does not block input. Pass [overlay] when calling from a [BuildContext]
+/// above the root [Overlay], such as a root [Navigator]'s own context. Does
+/// nothing when no overlay is available.
+void showAppToast(
+  BuildContext context,
+  String message, {
+  OverlayState? overlay,
+}) {
+  final targetOverlay = overlay ?? Overlay.maybeOf(context, rootOverlay: true);
+  if (targetOverlay == null) return;
+  _activeHandles[targetOverlay]?.dismiss();
   final handle = _AppToastHandle();
-  _activeHandles[overlay] = handle;
+  _activeHandles[targetOverlay] = handle;
   final entry = OverlayEntry(
     builder: (_) => _AppToast(message: message, handle: handle),
   );
   handle.entry = entry;
-  overlay.insert(entry);
+  targetOverlay.insert(entry);
 }
 
 /// Links a showing toast with its overlay entry and dismissal callback.

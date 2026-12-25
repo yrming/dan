@@ -20,6 +20,7 @@ class AuthenticationBloc
   }
 
   final AuthenticationRepository _authenticationRepository;
+  int _accountSwitchFailureCount = 0;
 
   Future<void> _onSignOutRequested(
     AuthenticationSignOutRequested event,
@@ -50,6 +51,22 @@ class AuthenticationBloc
       await _authenticationRepository.switchAccount(event.accountId);
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone) return;
+      final current = state;
+      if (current is! AuthenticationAuthenticated) return;
+      _accountSwitchFailureCount += 1;
+      final reason = error is AccountUnavailableFailure
+          ? AccountSwitchFailureReason.unavailable
+          : AccountSwitchFailureReason.generic;
+      final message = error is AuthenticationApiFailure ? error.message : null;
+      emit(
+        AuthenticationAuthenticated(
+          current.snapshot,
+          accountSwitchFailureCount: _accountSwitchFailureCount,
+          accountSwitchFailureMessage: message,
+          accountSwitchFailureReason: reason,
+        ),
+      );
     }
   }
 
