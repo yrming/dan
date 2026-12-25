@@ -5,7 +5,7 @@ import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/blacklist/cubit/blacklist_cubit.dart';
 import 'package:dan/l10n/l10n.dart';
-import 'package:dan/profile/widgets/follow_list_skeleton.dart';
+import 'package:dan/profile/profile.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -212,7 +212,6 @@ class _BlacklistViewState extends State<BlacklistView> {
         label: context.l10n.blacklistRemoveDialogConfirmLabel,
         color: context.appColors.destructiveAction,
         onSubmit: () => context.read<BlacklistCubit>().remove(userId),
-        failureLabel: context.l10n.blacklistActionFailure,
         onPressed: () {},
       ),
     );

@@ -160,16 +160,6 @@ class _StatusPhotoState extends State<StatusPhoto> {
           );
           _imageError = null;
         });
-        // Pre-cache the full-resolution image so the Hero animation to the
-        // image viewer works on the first tap. Without this, only the
-        // memCacheHeight-scaled version is in ImageCache, and the viewer
-        // requests a different cache key (full-resolution), causing the
-        // first Hero transition to fail.
-        if (widget.heroTag.trim().isNotEmpty && widget.onTap != null) {
-          unawaited(
-            precacheImage(CachedNetworkImageProvider(widget.imageUrl), context),
-          );
-        }
       },
       onError: (error, _) {
         if (!mounted) return;
@@ -201,10 +191,7 @@ class _StatusPhotoState extends State<StatusPhoto> {
         widget.imageUrl,
         maxHeight: cacheHeight,
       ).evict(),
-      CachedNetworkImageProvider(
-        '${widget.imageUrl}1',
-        maxHeight: cacheHeight,
-      ).evict(),
+      CachedNetworkImageProvider(widget.imageUrl).evict(),
     ]);
     if (!mounted) return;
 

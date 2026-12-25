@@ -59,9 +59,8 @@ temporary request token, and verifier are validated before an access token is
 accepted. An unfinished request-token secret remains in memory only and is
 discarded when authorization completes, is cancelled, or is restarted.
 
-OAuth is an additional login method. The existing username/password form still
-uses Fanfou XAuth and follows the same account persistence path after tokens are
-issued.
+Sign-in uses browser-based OAuth 1.0a only; the app does not collect or store
+Fanfou passwords.
 
 ## Authentication persistence
 

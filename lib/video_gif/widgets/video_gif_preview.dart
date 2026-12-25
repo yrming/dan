@@ -113,18 +113,34 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
     _controller = controller;
     try {
       await controller.initialize();
-      await controller.setVolume(0);
-      await controller.seekTo(widget.start);
-      controller.addListener(_handleControllerUpdate);
-      if (!mounted) {
+      if (!mounted || !identical(_controller, controller)) {
         await controller.dispose();
         return;
       }
+      await controller.setVolume(0);
+      if (!mounted || !identical(_controller, controller)) {
+        await controller.dispose();
+        return;
+      }
+      await controller.seekTo(widget.start);
+      if (!mounted || !identical(_controller, controller)) {
+        await controller.dispose();
+        return;
+      }
+      controller.addListener(_handleControllerUpdate);
       setState(() => _initialized = true);
       if (widget.isPlaying && !widget.isScrubbing) {
         await controller.play();
       }
     } on Object {
+      if (identical(_controller, controller)) {
+        _controller = null;
+      }
+      try {
+        await controller.dispose();
+      } on Object {
+        // Best-effort cleanup after initialization error.
+      }
       if (mounted) {
         setState(() => _failed = true);
       }
@@ -162,7 +178,9 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
     if (controller == null || !_initialized) return;
     _seeking = true;
     try {
-      while (_pendingSeekTarget != null && mounted) {
+      while (_pendingSeekTarget != null &&
+          mounted &&
+          identical(_controller, controller)) {
         final next = _pendingSeekTarget!;
         _pendingSeekTarget = null;
         await controller.seekTo(next);
@@ -170,12 +188,15 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
       final shouldPlay = _pendingPlayAfterSeek;
       _pendingPlayAfterSeek = false;
       if (mounted &&
+          identical(_controller, controller) &&
           shouldPlay &&
           widget.isPlaying &&
           !widget.isScrubbing &&
           !widget.isExporting) {
         await controller.play();
       }
+    } on Object {
+      // Ignore seek/play errors if controller was disposed concurrently.
     } finally {
       _seeking = false;
     }

@@ -139,7 +139,7 @@ final _tagPattern = RegExp(
 );
 
 final _atPattern = RegExp(
-  r'@<a href="(?:http|https)://[\d\-.a-z]*fanfou.com/(?<id>[^"]*)"[^>]*>(?<at>.*?)</a>',
+  r'@<a href="(?:http|https)://(?:[a-z0-9-]+\.)*fanfou\.com/(?<id>[^"]*)"[^>]*>(?<at>.*?)</a>',
   caseSensitive: false,
 );
 

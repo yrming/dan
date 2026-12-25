@@ -16,9 +16,15 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
   Future<void> shareRequested(String imageUrl) async {
     if (_shouldIgnoreRequest(imageUrl)) return;
 
+    if (state.action == StatusImageViewerAction.share &&
+        state.status == StatusImageViewerActionStatus.failure) {
+      emit(const StatusImageViewerState());
+    }
+
     try {
       await _imageActionsService.share(imageUrl);
     } on Object {
+      if (isClosed) return;
       emit(
         state.copyWith(
           action: StatusImageViewerAction.share,
@@ -40,6 +46,7 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
     );
     try {
       await _imageActionsService.saveToGallery(imageUrl);
+      if (isClosed) return;
       emit(
         state.copyWith(
           action: StatusImageViewerAction.save,
@@ -47,6 +54,7 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
         ),
       );
     } on Object {
+      if (isClosed) return;
       emit(
         state.copyWith(
           action: StatusImageViewerAction.save,

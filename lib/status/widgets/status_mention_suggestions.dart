@@ -50,6 +50,14 @@ class _StatusMentionSuggestionsState extends State<StatusMentionSuggestions> {
   @override
   void didUpdateWidget(StatusMentionSuggestions oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_schedule);
+      widget.controller.addListener(_schedule);
+    }
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode.removeListener(_schedule);
+      widget.focusNode.addListener(_schedule);
+    }
     _schedule();
   }
 
@@ -130,7 +138,12 @@ class _StatusMentionSuggestionsState extends State<StatusMentionSuggestions> {
     final range = widget.controller.activeMention;
     final editable = _editor;
     final target = _target.currentContext?.findRenderObject() as RenderBox?;
-    if (range == null || editable == null || target == null || _cubit == null) {
+    if (range == null ||
+        editable == null ||
+        !editable.attached ||
+        target == null ||
+        !target.attached ||
+        _cubit == null) {
       return const SizedBox.shrink();
     }
     final media = MediaQuery.of(context);
@@ -139,10 +152,13 @@ class _StatusMentionSuggestionsState extends State<StatusMentionSuggestions> {
     );
     final global = editable.localToGlobal(caret.bottomLeft);
     final left = target.localToGlobal(Offset.zero).dx;
-    final double width = math.min(340, media.size.width - left - 16);
+    final double width = math.max(
+      0,
+      math.min(340, media.size.width - left - 16),
+    );
     final bottom = media.size.height - media.viewInsets.bottom - 64;
     final double available = math.max(0, bottom - global.dy - 4);
-    if (available < 48) return const SizedBox.shrink();
+    if (width < 48 || available < 48) return const SizedBox.shrink();
     final offset = target.globalToLocal(Offset(left, global.dy + 4));
     return Positioned(
       width: width,

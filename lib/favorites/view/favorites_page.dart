@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart';
 
 /// Favorite statuses page.
-class FavoritesPage extends StatelessWidget {
+class FavoritesPage extends StatefulWidget {
   /// Creates a favorites page.
   const new({required this.userId, this.profileItemCount, super.key});
 
@@ -18,6 +18,13 @@ class FavoritesPage extends StatelessWidget {
 
   /// Count shown on the profile entry used to open this list.
   final int? profileItemCount;
+
+  @override
+  State<FavoritesPage> createState() => _FavoritesPageState();
+}
+
+class _FavoritesPageState extends State<FavoritesPage> {
+  final ScrollToTopController _scrollToTopController = ScrollToTopController();
 
   @override
   Widget build(BuildContext context) {
@@ -31,20 +38,20 @@ class FavoritesPage extends StatelessWidget {
     if (accountId == null) return const SizedBox.shrink();
 
     return ScrollToTopScope(
-      controller: ScrollToTopController(),
+      controller: _scrollToTopController,
       child: Scaffold(
         appBar: AppSubpageAppBar(
           title: context.l10n.favoritesPageTitle,
           toolbarHeight: context.appSizing.appBarToolbarHeight,
         ),
         body: BlocProvider(
-          key: ValueKey((StatusFeed.favorites, accountId, userId)),
+          key: ValueKey((StatusFeed.favorites, accountId, widget.userId)),
           create: (context) => StatusListBloc(
             statusRepository: context.read<StatusRepository>(),
             feed: StatusFeed.favorites,
             accountId: accountId,
-            userId: userId,
-            profileItemCount: profileItemCount,
+            userId: widget.userId,
+            profileItemCount: widget.profileItemCount,
           )..add(const StatusListInitialLoadRequested()),
           child: const StatusList(),
         ),

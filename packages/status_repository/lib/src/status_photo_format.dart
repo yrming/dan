@@ -14,7 +14,11 @@ enum StatusPhotoFormat {
   /// Validates the extension and file signature rather than MIME metadata.
   static StatusPhotoFormat detect(String path, List<int> header) {
     final name = path.split(RegExp(r'[/\\]')).last.toLowerCase();
-    final extension = name.split('.').last;
+    final dotIndex = name.lastIndexOf('.');
+    if (dotIndex <= 0 || dotIndex == name.length - 1) {
+      throw const StatusRepositoryPhotoFormatFailure();
+    }
+    final extension = name.substring(dotIndex + 1);
     bool startsWith(List<int> signature) =>
         header.length >= signature.length &&
         Iterable<int>.generate(

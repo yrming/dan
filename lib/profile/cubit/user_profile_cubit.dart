@@ -66,7 +66,8 @@ class UserProfileCubit extends Cubit<UserProfileState> {
         _activeAccountId == null ||
         _activeAccountId == _userId ||
         current is! UserProfileLoadSuccess ||
-        current.isFollowingUpdating) {
+        current.isFollowingUpdating ||
+        current.isBlockActionInProgress) {
       return;
     }
     final following = current.profile!.following != true;
@@ -77,20 +78,24 @@ class UserProfileCubit extends Cubit<UserProfileState> {
         following: following,
       );
       if (isClosed) return;
+      final latest = state;
+      if (latest is! UserProfileLoadSuccess) return;
       emit(
-        current.copyWith(
-          profile: current.profile!.copyWithFollowing(following: confirmed),
+        latest.copyWith(
+          profile: latest.profile!.copyWithFollowing(following: confirmed),
           isFollowingUpdating: false,
           requestSentCount:
-              current.requestSentCount + (following && !confirmed ? 1 : 0),
+              latest.requestSentCount + (following && !confirmed ? 1 : 0),
         ),
       );
     } on Object catch (error) {
       if (isClosed) return;
+      final latest = state;
+      if (latest is! UserProfileLoadSuccess) return;
       emit(
-        current.copyWith(
+        latest.copyWith(
           isFollowingUpdating: false,
-          actionFailureCount: current.actionFailureCount + 1,
+          actionFailureCount: latest.actionFailureCount + 1,
           actionFailureMessage: error is FollowActionFailure
               ? error.message
               : null,
@@ -142,16 +147,18 @@ class UserProfileCubit extends Cubit<UserProfileState> {
     try {
       final blocked = await _userRepository.isBlocked(_userId);
       if (isClosed) return;
-      emit(
-        current.copyWith(isBlocked: blocked, isBlockActionInProgress: false),
-      );
+      final latest = state;
+      if (latest is! UserProfileLoadSuccess) return;
+      emit(latest.copyWith(isBlocked: blocked, isBlockActionInProgress: false));
       return;
     } on Object catch (error) {
       if (isClosed) return;
+      final latest = state;
+      if (latest is! UserProfileLoadSuccess) return;
       emit(
-        current.copyWith(
+        latest.copyWith(
           isBlockActionInProgress: false,
-          blockActionFailureCount: current.blockActionFailureCount + 1,
+          blockActionFailureCount: latest.blockActionFailureCount + 1,
           blockActionFailed: true,
           blockActionMessage: error is BlockActionFailure
               ? error.message
@@ -188,25 +195,29 @@ class UserProfileCubit extends Cubit<UserProfileState> {
       final following = relationship[0];
       final followedBy = relationship[1];
       if (isClosed) return;
+      final latest = state;
+      if (latest is! UserProfileLoadSuccess) return;
       final profile = following == null
-          ? current.profile!
-          : current.profile!.copyWithFollowing(following: following);
+          ? latest.profile!
+          : latest.profile!.copyWithFollowing(following: following);
       emit(
-        current.copyWith(
+        latest.copyWith(
           profile: profile,
-          followedBy: followedBy ?? current.followedBy,
+          followedBy: followedBy ?? latest.followedBy,
           isBlocked: confirmed,
           isBlockActionInProgress: false,
-          blockActionCount: current.blockActionCount + 1,
+          blockActionCount: latest.blockActionCount + 1,
           blockActionFailed: false,
         ),
       );
     } on Object catch (error) {
       if (isClosed) return;
+      final latest = state;
+      if (latest is! UserProfileLoadSuccess) return;
       emit(
-        current.copyWith(
+        latest.copyWith(
           isBlockActionInProgress: false,
-          blockActionFailureCount: current.blockActionFailureCount + 1,
+          blockActionFailureCount: latest.blockActionFailureCount + 1,
           blockActionFailed: true,
           blockActionMessage: error is BlockActionFailure
               ? error.message

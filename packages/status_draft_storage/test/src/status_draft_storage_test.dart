@@ -66,6 +66,31 @@ void main() {
         expect(await storage.read('../first'), isNull);
         expect((await storage.read('second'))!.content, '乙');
       });
+
+      test('rejects empty accountId without deleting other accounts', () async {
+        await storage.write('keep', const StoredStatusDraft(content: '保留'));
+        await expectLater(storage.delete(''), throwsArgumentError);
+        await expectLater(storage.read('   '), throwsArgumentError);
+        await expectLater(
+          storage.write('', const StoredStatusDraft(content: 'bad')),
+          throwsArgumentError,
+        );
+        expect((await storage.read('keep'))!.content, '保留');
+      });
+
+      test('rejects unsupported draft photo extensions on write', () async {
+        await expectLater(
+          storage.write(
+            'author',
+            StoredStatusDraft(
+              content: 'heic',
+              photoPath: '/tmp/photo.heic',
+              photoBytes: Uint8List.fromList([1, 2, 3]),
+            ),
+          ),
+          throwsFormatException,
+        );
+      });
     });
   });
 }

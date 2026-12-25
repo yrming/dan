@@ -31,6 +31,20 @@ class AuthenticationRepository {
   AuthenticationSnapshot _currentAuthentication =
       AuthenticationSnapshot.unknown();
   _PendingOAuthAuthorization? _pendingOAuthAuthorization;
+  int _oauthGeneration = 0;
+  Future<void> _mutationQueue = Future<void>.value();
+
+  Future<T> _enqueueMutation<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _mutationQueue = _mutationQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
 
   /// Emits changes to stored accounts and the active account.
   Stream<AuthenticationSnapshot> get authentication =>
@@ -71,7 +85,10 @@ class AuthenticationRepository {
   /// Rejected or malformed sessions are removed one at a time. If the previous
   /// active account is unavailable, the next stored account is attempted.
   /// Temporary API failures preserve all remaining accounts for a later retry.
-  Future<AuthenticationSnapshot> restoreAccounts() async {
+  Future<AuthenticationSnapshot> restoreAccounts() =>
+      _enqueueMutation(_restoreAccounts);
+
+  Future<AuthenticationSnapshot> _restoreAccounts() async {
     final List<AuthenticatedAccount> storedAccounts;
     final String? activeAccountId;
     try {
@@ -102,6 +119,13 @@ class AuthenticationRepository {
   ///
   /// A failed login never removes or changes another stored account.
   Future<AuthenticatedAccount> addAccount({
+    required String username,
+    required String password,
+  }) => _enqueueMutation(
+    () => _addAccount(username: username, password: password),
+  );
+
+  Future<AuthenticatedAccount> _addAccount({
     required String username,
     required String password,
   }) async {
@@ -158,11 +182,16 @@ class AuthenticationRepository {
     }
 
     cancelOAuthAuthorization();
+    final generation = _oauthGeneration;
     final client = _clientFactory();
     try {
       final tokenData = await client.oauth.getRequestToken(
         callbackUrl: callbackUri.toString(),
       );
+      if (generation != _oauthGeneration) {
+        client.close();
+        throw const OAuthAuthorizationNotStartedFailure();
+      }
       final requestToken = tokenData['oauth_token'];
       final requestTokenSecret = tokenData['oauth_token_secret'];
       if (requestToken == null ||
@@ -249,10 +278,12 @@ class AuthenticationRepository {
         throw const MalformedAuthenticationResponseFailure();
       }
 
-      return await _verifyAndPersistAccount(
-        client: pending.client,
-        token: token,
-        tokenSecret: tokenSecret,
+      return await _enqueueMutation(
+        () => _verifyAndPersistAccount(
+          client: pending.client,
+          token: token,
+          tokenSecret: tokenSecret,
+        ),
       );
     } on AuthenticationFailure {
       rethrow;
@@ -270,12 +301,16 @@ class AuthenticationRepository {
 
   /// Invalidates and releases an unfinished OAuth authorization.
   void cancelOAuthAuthorization() {
+    _oauthGeneration += 1;
     _pendingOAuthAuthorization?.client.close();
     _pendingOAuthAuthorization = null;
   }
 
   /// Verifies and activates a stored account.
-  Future<AuthenticatedAccount> switchAccount(String accountId) async {
+  Future<AuthenticatedAccount> switchAccount(String accountId) =>
+      _enqueueMutation(() => _switchAccount(accountId));
+
+  Future<AuthenticatedAccount> _switchAccount(String accountId) async {
     final target = _accountById(_currentAuthentication.accounts, accountId);
     if (target == null) {
       throw AccountNotFoundFailure(accountId: accountId);
@@ -326,7 +361,10 @@ class AuthenticationRepository {
   /// Removes one account without affecting other stored accounts.
   ///
   /// Removing the active account attempts to activate the next available one.
-  Future<void> removeAccount(String accountId) async {
+  Future<void> removeAccount(String accountId) =>
+      _enqueueMutation(() => _removeAccount(accountId));
+
+  Future<void> _removeAccount(String accountId) async {
     final account = _accountById(_currentAuthentication.accounts, accountId);
     if (account == null) {
       throw AccountNotFoundFailure(accountId: accountId);
@@ -367,7 +405,9 @@ class AuthenticationRepository {
   }
 
   /// Removes every account and OAuth session.
-  Future<void> removeAllAccounts() async {
+  Future<void> removeAllAccounts() => _enqueueMutation(_removeAllAccounts);
+
+  Future<void> _removeAllAccounts() async {
     try {
       await _sessionStorage.clear();
     } on Object catch (_) {
@@ -380,7 +420,10 @@ class AuthenticationRepository {
   ///
   /// This is used when a profile refresh returns newer public account data.
   /// OAuth credentials are read from storage and kept unchanged.
-  Future<AuthenticatedAccount> updateAccount(
+  Future<AuthenticatedAccount> updateAccount(AuthenticatedAccount account) =>
+      _enqueueMutation(() => _updateAccount(account));
+
+  Future<AuthenticatedAccount> _updateAccount(
     AuthenticatedAccount account,
   ) async {
     final existingAccount = _accountById(
@@ -425,10 +468,11 @@ class AuthenticationRepository {
           activeAccount: activeAccount,
         ),
       );
+    } else if (_currentAuthentication.status ==
+        AuthenticationStatus.unauthenticated) {
+      _emit(AuthenticationSnapshot.unauthenticated(accounts: accounts));
     } else {
-      _currentAuthentication = AuthenticationSnapshot.unknown(
-        accounts: accounts,
-      );
+      _emit(AuthenticationSnapshot.unknown(accounts: accounts));
     }
     return account;
   }
@@ -447,6 +491,9 @@ class AuthenticationRepository {
     final account = _mapAccount(
       await client.account.verifyCredentials(format: 'html'),
     );
+    if (account.id.trim().isEmpty) {
+      throw const MalformedAuthenticationResponseFailure();
+    }
     final session = AuthenticationSession(
       accountId: account.id,
       token: token,
@@ -648,8 +695,7 @@ class AuthenticationRepository {
     return null;
   }
 
-  bool _isUnauthorized(int statusCode) =>
-      statusCode == 401 || statusCode == 403;
+  bool _isUnauthorized(int statusCode) => statusCode == 401;
 
   bool _isValidCallbackTarget(Uri callbackUri) {
     return callbackUri.scheme.isNotEmpty &&
@@ -669,7 +715,9 @@ class AuthenticationRepository {
 
   AuthenticationSnapshot _emit(AuthenticationSnapshot snapshot) {
     _currentAuthentication = snapshot;
-    _authenticationController.add(snapshot);
+    if (!_authenticationController.isClosed) {
+      _authenticationController.add(snapshot);
+    }
     return snapshot;
   }
 }

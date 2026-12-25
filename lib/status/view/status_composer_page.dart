@@ -174,90 +174,118 @@ class _StatusComposerViewState extends State<StatusComposerView> {
   @override
   Widget build(BuildContext context) {
     final sizing = context.appSizing;
-    return BlocListener<StatusComposerCubit, StatusComposerState>(
-      listenWhen: (previous, current) =>
-          (previous.photoSelectionStatus ==
-                  StatusPhotoSelectionStatus.picking &&
-              current.photoSelectionStatus !=
-                  StatusPhotoSelectionStatus.picking) ||
-          (previous.videoSelectionStatus ==
-                  StatusVideoSelectionStatus.picking &&
-              current.videoSelectionStatus ==
-                  StatusVideoSelectionStatus.idle) ||
-          previous.draftStatus == StatusDraftStatus.loading &&
-              current.draftStatus != StatusDraftStatus.loading,
-      listener: (context, state) {
-        if (!state.isBusy && ModalRoute.of(context)?.isCurrent == true) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-              _textFocusNode.requestFocus();
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<StatusComposerCubit, StatusComposerState>(
+          listenWhen: (previous, current) =>
+              (previous.photoSelectionStatus ==
+                      StatusPhotoSelectionStatus.picking &&
+                  current.photoSelectionStatus !=
+                      StatusPhotoSelectionStatus.picking) ||
+              (previous.videoSelectionStatus ==
+                      StatusVideoSelectionStatus.picking &&
+                  current.videoSelectionStatus ==
+                      StatusVideoSelectionStatus.idle) ||
+              previous.draftStatus == StatusDraftStatus.loading &&
+                  current.draftStatus != StatusDraftStatus.loading,
+          listener: (context, state) {
+            if (!state.isBusy && ModalRoute.of(context)?.isCurrent == true) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+                  _textFocusNode.requestFocus();
+                }
+              });
             }
-          });
-        }
-      },
-      child: BlocConsumer<StatusComposerCubit, StatusComposerState>(
-        listenWhen: (previous, current) =>
-            previous.draftStatus != current.draftStatus ||
-            previous.submissionStatus != current.submissionStatus ||
-            previous.photoSelectionStatus != current.photoSelectionStatus ||
-            previous.videoSelectionStatus != current.videoSelectionStatus ||
-            previous.pendingVideoPath != current.pendingVideoPath ||
-            previous.failureMessage != current.failureMessage,
-        listener: (context, state) {
-          if (state.draftStatus == StatusDraftStatus.restored &&
-              _controller.text != state.content) {
-            _controller.value = TextEditingValue(
-              text: state.content,
-              selection: TextSelection.collapsed(offset: state.content.length),
-            );
-          }
-          if (state.draftStatus == StatusDraftStatus.failure) {
-            showAppToast(context, context.l10n.statusComposerDraftLoadFailure);
-          }
-          if (state.photoSelectionStatus ==
-              StatusPhotoSelectionStatus.unsupportedFormat) {
-            showAppToast(
-              context,
-              context.l10n.statusComposerPhotoFormatFailure,
-            );
-            return;
-          }
-          if (state.photoSelectionStatus ==
-              StatusPhotoSelectionStatus.failure) {
-            showAppToast(context, context.l10n.statusComposerPhotoPickFailure);
-            return;
-          }
-          if (state.videoSelectionStatus ==
-              StatusVideoSelectionStatus.failure) {
-            showAppToast(context, context.l10n.statusComposerVideoPickFailure);
-            return;
-          }
-          if (state.videoSelectionStatus ==
-                  StatusVideoSelectionStatus.selected &&
-              state.pendingVideoPath != null) {
-            final videoPath = state.pendingVideoPath!;
-            context.read<StatusComposerCubit>().consumePendingVideo();
-            unawaited(_openVideoGifEditor(videoPath));
-            return;
-          }
-          switch (state.submissionStatus) {
-            case StatusComposerSubmissionStatus.unsupportedPhotoFormat:
+          },
+        ),
+        BlocListener<StatusComposerCubit, StatusComposerState>(
+          listenWhen: (previous, current) =>
+              previous.draftStatus != current.draftStatus,
+          listener: (context, state) {
+            if (state.draftStatus == StatusDraftStatus.restored &&
+                _controller.text != state.content) {
+              _controller.value = TextEditingValue(
+                text: state.content,
+                selection: TextSelection.collapsed(
+                  offset: state.content.length,
+                ),
+              );
+            }
+            if (state.draftStatus == StatusDraftStatus.failure) {
+              showAppToast(
+                context,
+                context.l10n.statusComposerDraftLoadFailure,
+              );
+            }
+          },
+        ),
+        BlocListener<StatusComposerCubit, StatusComposerState>(
+          listenWhen: (previous, current) =>
+              previous.photoSelectionStatus != current.photoSelectionStatus,
+          listener: (context, state) {
+            if (state.photoSelectionStatus ==
+                StatusPhotoSelectionStatus.unsupportedFormat) {
               showAppToast(
                 context,
                 context.l10n.statusComposerPhotoFormatFailure,
               );
-            case StatusComposerSubmissionStatus.success:
-              context.pop();
-            case StatusComposerSubmissionStatus.failure:
+            } else if (state.photoSelectionStatus ==
+                StatusPhotoSelectionStatus.failure) {
               showAppToast(
                 context,
-                state.failureMessage ?? context.l10n.statusComposerFailure,
+                context.l10n.statusComposerPhotoPickFailure,
               );
-            case StatusComposerSubmissionStatus.initial ||
-                StatusComposerSubmissionStatus.inProgress:
-              break;
-          }
-        },
+            }
+          },
+        ),
+        BlocListener<StatusComposerCubit, StatusComposerState>(
+          listenWhen: (previous, current) =>
+              previous.videoSelectionStatus != current.videoSelectionStatus ||
+              previous.pendingVideoPath != current.pendingVideoPath,
+          listener: (context, state) {
+            if (state.videoSelectionStatus ==
+                StatusVideoSelectionStatus.failure) {
+              showAppToast(
+                context,
+                context.l10n.statusComposerVideoPickFailure,
+              );
+              return;
+            }
+            if (state.videoSelectionStatus ==
+                    StatusVideoSelectionStatus.selected &&
+                state.pendingVideoPath != null) {
+              final videoPath = state.pendingVideoPath!;
+              context.read<StatusComposerCubit>().consumePendingVideo();
+              unawaited(_openVideoGifEditor(videoPath));
+            }
+          },
+        ),
+        BlocListener<StatusComposerCubit, StatusComposerState>(
+          listenWhen: (previous, current) =>
+              previous.submissionStatus != current.submissionStatus ||
+              previous.failureMessage != current.failureMessage,
+          listener: (context, state) {
+            switch (state.submissionStatus) {
+              case StatusComposerSubmissionStatus.unsupportedPhotoFormat:
+                showAppToast(
+                  context,
+                  context.l10n.statusComposerPhotoFormatFailure,
+                );
+              case StatusComposerSubmissionStatus.success:
+                context.pop();
+              case StatusComposerSubmissionStatus.failure:
+                showAppToast(
+                  context,
+                  state.failureMessage ?? context.l10n.statusComposerFailure,
+                );
+              case StatusComposerSubmissionStatus.initial ||
+                  StatusComposerSubmissionStatus.inProgress:
+                break;
+            }
+          },
+        ),
+      ],
+      child: BlocBuilder<StatusComposerCubit, StatusComposerState>(
         builder: (context, state) {
           final sourcePhotoUrl = widget.sourcePhotoUrl?.trim() ?? '';
           final isPublishing =

@@ -275,7 +275,7 @@ private final class MacVideoMediaChannelHandler {
           srcIdx += 4
           dstIdx += 3
         }
-        fileHandle.write(Data(rgbBuffer))
+        try fileHandle.write(contentsOf: Data(rgbBuffer))
         extractedTimestamps.append(requestedMs)
       }
     }

@@ -20,26 +20,26 @@ class NotificationCountsCubit extends Cubit<NotificationCountsState> {
     emit(const NotificationCountsLoadInProgress());
     try {
       final counts = await _userRepository.getNotificationCounts();
-      if (requestVersion != _requestVersion) return;
+      if (isClosed || requestVersion != _requestVersion) return;
       emit(NotificationCountsLoadSuccess(counts: counts));
     } on Object {
-      if (requestVersion != _requestVersion) return;
+      if (isClosed || requestVersion != _requestVersion) return;
       emit(const NotificationCountsLoadFailure());
     }
   }
 
   /// Refreshes counters for the current authenticated account.
   Future<void> refresh() async {
-    if (_activeAccountId == null) return;
+    if (_activeAccountId == null || isClosed) return;
     final requestVersion = ++_requestVersion;
     final currentCounts = state.counts;
     emit(NotificationCountsLoadInProgress(counts: currentCounts));
     try {
       final counts = await _userRepository.getNotificationCounts();
-      if (requestVersion != _requestVersion) return;
+      if (isClosed || requestVersion != _requestVersion) return;
       emit(NotificationCountsLoadSuccess(counts: counts));
     } on Object {
-      if (requestVersion != _requestVersion) return;
+      if (isClosed || requestVersion != _requestVersion) return;
       emit(NotificationCountsLoadFailure(counts: currentCounts));
     }
   }

@@ -83,6 +83,7 @@ class _ConversationListViewState extends State<ConversationListView> {
         .firstWhere(
           (state) =>
               state.refreshStatus != ConversationRefreshStatus.inProgress,
+          orElse: () => bloc.state,
         );
     bloc.add(const ConversationListRefreshRequested());
     await Future.wait<Object?>([minimumDisplayElapsed, refreshCompleted]);

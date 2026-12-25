@@ -29,6 +29,15 @@ final class StatusRepositoryApiFailure extends StatusRepositoryFailure {
   final String? message;
 }
 
+/// Thrown when a local status draft cannot be read, saved, or deleted.
+final class StatusRepositoryDraftFailure extends StatusRepositoryFailure {
+  /// Creates a sanitized draft storage failure.
+  const StatusRepositoryDraftFailure({this.cause});
+
+  /// Original storage error for debugging, when available.
+  final Object? cause;
+}
+
 /// Thrown when a status API call fails for an unexpected reason.
 final class StatusRepositoryUnknownFailure extends StatusRepositoryFailure {
   /// Creates an unknown failure.

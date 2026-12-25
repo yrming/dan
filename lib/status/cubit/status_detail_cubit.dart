@@ -40,6 +40,7 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
   final String _statusId;
   Status? _selectedStatus;
   bool _isLoading = false;
+  bool _isUpdatingFavorite = false;
 
   /// Loads the selected status and resolves context only for a reply.
   Future<void> load() async {
@@ -216,7 +217,8 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
   /// Toggles the favorite state of the displayed status.
   Future<void> toggleFavorite() async {
     final status = state.statusDetail;
-    if (status == null) return;
+    if (status == null || _isUpdatingFavorite || isClosed) return;
+    _isUpdatingFavorite = true;
     emit(
       state.copyWith(favoriteActionStatus: StatusFavoriteActionStatus.initial),
     );
@@ -231,7 +233,9 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
               currentStatus: status,
             );
       if (isClosed) return;
-      _selectedStatus = updated;
+      if (_selectedStatus?.id == updated.id) {
+        _selectedStatus = updated;
+      }
       emit(
         state.copyWith(
           statusDetail: updated,
@@ -251,6 +255,8 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
               : null,
         ),
       );
+    } finally {
+      _isUpdatingFavorite = false;
     }
   }
 

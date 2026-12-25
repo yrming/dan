@@ -1,7 +1,10 @@
+import 'dart:collection';
+
 import 'package:user_api_client/user_api_client.dart';
 import 'package:user_repository/src/exceptions/block_action_failure.dart';
 import 'package:user_repository/src/exceptions/follow_action_failure.dart';
 import 'package:user_repository/src/exceptions/user_repository_api_failure.dart';
+import 'package:user_repository/src/exceptions/user_repository_unknown_failure.dart';
 import 'package:user_repository/src/models/models.dart';
 
 /// Repository for loading and temporarily caching Fanfou user profiles.
@@ -16,84 +19,123 @@ class UserRepository {
   /// Number of users in a full following or followers page.
   static const int relationPageSize = UserApiClient.relationPageSize;
 
+  static const int _maxCacheEntries = 200;
+
   final UserApiClient _userApiClient;
-  final Map<String, UserProfile> _cache = {};
+  final LinkedHashMap<String, UserProfile> _cache =
+      LinkedHashMap<String, UserProfile>();
+
+  /// Clears all cached user profiles (e.g. when switching or signing out of an
+  /// account so viewer-relative fields are never leaked across accounts).
+  void clearCache() => _cache.clear();
 
   /// Loads unread notification counters for the active account.
   Future<UserNotificationCounts> getNotificationCounts() async {
-    final response = await _userApiClient.getNotificationCounts();
-    return UserNotificationCounts(
-      mentions: response.mentions,
-      directMessages: response.directMessages,
-      friendRequests: response.friendRequests,
-    );
+    try {
+      final response = await _userApiClient.getNotificationCounts();
+      return UserNotificationCounts(
+        mentions: response.mentions,
+        directMessages: response.directMessages,
+        friendRequests: response.friendRequests,
+      );
+    } on UserApiClientApiFailure catch (error) {
+      throw UserRepositoryApiFailure(
+        statusCode: error.statusCode,
+        message: error.message,
+      );
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
+    }
   }
 
   /// Returns the latest cached profile for [userId], when available.
-  UserProfile? getCachedUser(String userId) => _cache[userId];
+  UserProfile? getCachedUser(String userId) {
+    final existing = _cache.remove(userId);
+    if (existing != null) {
+      _cache[userId] = existing;
+    }
+    return existing;
+  }
 
   /// Stores a profile summary so navigation can render it immediately.
   ///
   /// Existing non-null profile fields are retained when a later summary does
   /// not include them.
   void cacheUser(UserProfile user) {
-    final cached = _cache[user.id];
+    final cached = _cache.remove(user.id);
     if (cached == null) {
-      _cache[user.id] = user;
+      _putCache(user);
       return;
     }
-    _cache[user.id] = UserProfile(
-      id: user.id,
-      name: user.name.isEmpty ? cached.name : user.name,
-      screenName: user.screenName.isEmpty ? cached.screenName : user.screenName,
-      avatarUrl: user.avatarUrl ?? cached.avatarUrl,
-      description: user.description ?? cached.description,
-      location: user.location ?? cached.location,
-      url: user.url ?? cached.url,
-      protected: user.protected ?? cached.protected,
-      following: user.following ?? cached.following,
-      followersCount: user.followersCount ?? cached.followersCount,
-      friendsCount: user.friendsCount ?? cached.friendsCount,
-      favoritesCount: user.favoritesCount ?? cached.favoritesCount,
-      statusesCount: user.statusesCount ?? cached.statusesCount,
-      gender: user.gender ?? cached.gender,
-      photoCount: user.photoCount ?? cached.photoCount,
-      createdAt: user.createdAt ?? cached.createdAt,
-      birthday: user.birthday ?? cached.birthday,
+    _putCache(
+      UserProfile(
+        id: user.id,
+        name: user.name.isEmpty ? cached.name : user.name,
+        screenName: user.screenName.isEmpty
+            ? cached.screenName
+            : user.screenName,
+        avatarUrl: user.avatarUrl ?? cached.avatarUrl,
+        description: user.description ?? cached.description,
+        location: user.location ?? cached.location,
+        url: user.url ?? cached.url,
+        protected: user.protected ?? cached.protected,
+        following: user.following ?? cached.following,
+        followersCount: user.followersCount ?? cached.followersCount,
+        friendsCount: user.friendsCount ?? cached.friendsCount,
+        favoritesCount: user.favoritesCount ?? cached.favoritesCount,
+        statusesCount: user.statusesCount ?? cached.statusesCount,
+        gender: user.gender ?? cached.gender,
+        photoCount: user.photoCount ?? cached.photoCount,
+        createdAt: user.createdAt ?? cached.createdAt,
+        birthday: user.birthday ?? cached.birthday,
+      ),
     );
+  }
+
+  void _putCache(UserProfile user) {
+    _cache[user.id] = user;
+    while (_cache.length > _maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
   }
 
   /// Loads a complete user profile and refreshes the cache.
   Future<UserProfile> getUser(String userId) async {
-    final response = await _userApiClient.getUser(userId);
-    final user = UserProfile(
-      id: response.id,
-      name: response.name,
-      screenName: response.screenName,
-      avatarUrl: response.avatarUrl,
-      description: response.description,
-      location: response.location,
-      url: response.url,
-      protected: response.protected,
-      following: response.following,
-      followersCount: response.followersCount,
-      friendsCount: response.friendsCount,
-      favoritesCount: response.favoritesCount,
-      statusesCount: response.statusesCount,
-      gender: response.gender,
-      photoCount: response.photoCount,
-      createdAt: response.createdAt,
-      birthday: response.birthday,
-    );
-    _cache[user.id] = user;
-    return user;
+    try {
+      final response = await _userApiClient.getUser(userId);
+      final user = _mapUser(response);
+      _cache.remove(user.id);
+      _putCache(user);
+      return user;
+    } on UserApiClientApiFailure catch (error) {
+      throw UserRepositoryApiFailure(
+        statusCode: error.statusCode,
+        message: error.message,
+      );
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
+    }
   }
 
   /// Whether [userId] follows [targetUserId].
   Future<bool> isFollowing({
     required String userId,
     required String targetUserId,
-  }) => _userApiClient.isFollowing(userId: userId, targetUserId: targetUserId);
+  }) async {
+    try {
+      return await _userApiClient.isFollowing(
+        userId: userId,
+        targetUserId: targetUserId,
+      );
+    } on UserApiClientApiFailure catch (error) {
+      throw UserRepositoryApiFailure(
+        statusCode: error.statusCode,
+        message: error.message,
+      );
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
+    }
+  }
 
   /// Whether the active account has blocked [userId].
   Future<bool> isBlocked(String userId) async {
@@ -101,6 +143,8 @@ class UserRepository {
       return await _userApiClient.isBlocked(userId);
     } on UserApiClientApiFailure catch (error) {
       throw BlockActionFailure(message: error.message);
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 
@@ -108,10 +152,12 @@ class UserRepository {
   Future<bool> setBlocked(String userId, {required bool blocked}) async {
     try {
       final result = await _userApiClient.setBlocked(userId, blocked: blocked);
-      _cache.remove(userId);
+      _cache.clear();
       return result;
     } on UserApiClientApiFailure catch (error) {
       throw BlockActionFailure(message: error.message);
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 
@@ -129,6 +175,8 @@ class UserRepository {
       throw FollowActionFailure(
         message: message == null || message.isEmpty ? null : message,
       );
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 
@@ -140,10 +188,12 @@ class UserRepository {
   Future<UserProfile> removeBlockedUser(String userId) async {
     try {
       final profile = _mapUser(await _userApiClient.removeBlockedUser(userId));
-      _cache.remove(userId);
+      _cache.clear();
       return profile;
     } on UserApiClientApiFailure catch (error) {
-      throw FollowActionFailure(message: error.message);
+      throw BlockActionFailure(message: error.message);
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 
@@ -160,6 +210,8 @@ class UserRepository {
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw FollowActionFailure(message: error.message);
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 
@@ -172,6 +224,8 @@ class UserRepository {
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw FollowActionFailure(message: error.message);
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 
@@ -193,6 +247,8 @@ class UserRepository {
         statusCode: error.statusCode,
         message: error.message,
       );
+    } on UserApiClientUnknownFailure catch (error) {
+      throw UserRepositoryUnknownFailure(cause: error);
     }
   }
 

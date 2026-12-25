@@ -41,11 +41,15 @@ class ConversationView extends StatelessWidget {
           final historyFailed =
               current.historyLoadStatus ==
               ConversationHistoryLoadStatus.failure;
+          final sendFailed =
+              current.sendStatus == ConversationSendStatus.failure;
           final deletionFailed =
               current.deletionStatus == ConversationDeletionStatus.failure;
           return (historyFailed &&
                   previousSuccess.historyLoadStatus !=
                       current.historyLoadStatus) ||
+              (sendFailed &&
+                  previousSuccess.sendStatus != current.sendStatus) ||
               (deletionFailed &&
                   previousSuccess.deletionStatus != current.deletionStatus);
         }
@@ -53,6 +57,7 @@ class ConversationView extends StatelessWidget {
         // already carried over, such as a seeded or restored state.
         return current.historyLoadStatus ==
                 ConversationHistoryLoadStatus.failure ||
+            current.sendStatus == ConversationSendStatus.failure ||
             current.deletionStatus == ConversationDeletionStatus.failure;
       },
       listener: (context, state) {

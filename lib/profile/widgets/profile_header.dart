@@ -156,9 +156,13 @@ class ProfileHeader extends StatelessWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          displayName,
-                          style: context.appTypography.accountName,
+                        Flexible(
+                          child: Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.appTypography.accountName,
+                          ),
                         ),
                         if (genderIcon != null) ...[
                           SizedBox(width: sizing.scaled(AppSpacing.xxs)),

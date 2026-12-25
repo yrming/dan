@@ -88,7 +88,7 @@ final class AppColors extends ThemeExtension<AppColors> {
   static const directMessageLightLink = Color(0xFF44677E);
 
   /// Direct-message link color for dark mode.
-  static const directMessageDarkLink = Color(0xFF375082);
+  static const directMessageDarkLink = Color(0xFF93B8FF);
 
   /// Fully transparent color.
   static const transparent = Color(0x00000000);

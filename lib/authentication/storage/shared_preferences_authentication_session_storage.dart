@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authentication_repository/authentication_repository.dart';
@@ -19,37 +20,51 @@ final class SharedPreferencesAuthenticationSessionStorage
   static const _stateKey = 'dan.authentication.accounts';
 
   final SharedPreferencesAsync _preferences;
+  Future<void> _operationQueue = Future<void>.value();
+
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _operationQueue = _operationQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    return completer.future;
+  }
 
   @override
-  Future<List<AuthenticatedAccount>> readAccounts() async {
+  Future<List<AuthenticatedAccount>> readAccounts() => _enqueue(() async {
     final state = await _readState();
     return List<AuthenticatedAccount>.unmodifiable(
       state.accounts.map((storedAccount) => storedAccount.account),
     );
-  }
+  });
 
   @override
-  Future<String?> readActiveAccountId() async {
+  Future<String?> readActiveAccountId() => _enqueue(() async {
     return (await _readState()).activeAccountId;
-  }
+  });
 
   @override
-  Future<AuthenticationSession?> readSession(String accountId) async {
-    _validateAccountId(accountId);
-    final state = await _readState();
-    for (final storedAccount in state.accounts) {
-      if (storedAccount.account.id == accountId) {
-        return storedAccount.session;
-      }
-    }
-    return null;
-  }
+  Future<AuthenticationSession?> readSession(String accountId) =>
+      _enqueue(() async {
+        _validateAccountId(accountId);
+        final state = await _readState();
+        for (final storedAccount in state.accounts) {
+          if (storedAccount.account.id == accountId) {
+            return storedAccount.session;
+          }
+        }
+        return null;
+      });
 
   @override
   Future<void> upsertAccount({
     required AuthenticatedAccount account,
     required AuthenticationSession session,
-  }) async {
+  }) => _enqueue(() async {
     if (!_isValidAccount(account)) {
       throw ArgumentError('Account metadata is incomplete.');
     }
@@ -75,10 +90,10 @@ final class SharedPreferencesAuthenticationSessionStorage
         accounts: accounts,
       ),
     );
-  }
+  });
 
   @override
-  Future<void> setActiveAccountId(String? accountId) async {
+  Future<void> setActiveAccountId(String? accountId) => _enqueue(() async {
     final state = await _readState();
     if (accountId != null) {
       _validateAccountId(accountId);
@@ -96,10 +111,10 @@ final class SharedPreferencesAuthenticationSessionStorage
         accounts: state.accounts,
       ),
     );
-  }
+  });
 
   @override
-  Future<void> deleteAccount(String accountId) async {
+  Future<void> deleteAccount(String accountId) => _enqueue(() async {
     _validateAccountId(accountId);
     final state = await _readState();
     final accounts = state.accounts
@@ -113,10 +128,10 @@ final class SharedPreferencesAuthenticationSessionStorage
         accounts: accounts,
       ),
     );
-  }
+  });
 
   @override
-  Future<void> clear() => _preferences.remove(_stateKey);
+  Future<void> clear() => _enqueue(() => _preferences.remove(_stateKey));
 
   Future<_StoredAuthenticationState> _readState() async {
     final source = await _preferences.getString(_stateKey);

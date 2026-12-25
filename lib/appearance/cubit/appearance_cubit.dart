@@ -34,10 +34,12 @@ class AppearanceCubit extends Cubit<AppearanceState> {
     try {
       final settings = await _appearanceRepository.load();
       _persistedSettings = settings;
+      if (isClosed) return;
       emit(
         AppearanceState(status: AppearanceStatus.success, settings: settings),
       );
     } on Object {
+      if (isClosed) return;
       emit(state.copyWith(status: AppearanceStatus.failure));
     }
   }
@@ -79,14 +81,14 @@ class AppearanceCubit extends Cubit<AppearanceState> {
     try {
       await operation;
       _persistedSettings = settings;
-      if (revision != _saveRevision) {
+      if (isClosed || revision != _saveRevision) {
         return;
       }
       emit(
         AppearanceState(status: AppearanceStatus.success, settings: settings),
       );
     } on Object {
-      if (revision != _saveRevision) {
+      if (isClosed || revision != _saveRevision) {
         return;
       }
       emit(
