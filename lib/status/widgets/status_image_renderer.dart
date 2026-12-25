@@ -117,6 +117,9 @@ class StatusImageCard extends StatelessWidget {
     final colors = context.appColors;
     final avatarSize = context.appSizing.statusAvatarSize;
     final photoImage = photo;
+    final photoBorderRadius = BorderRadius.circular(
+      statusPhotoBorderRadiusFor(photoStyle),
+    );
 
     return WeChatStatusListItem(
       status: status,
@@ -145,11 +148,15 @@ class StatusImageCard extends StatelessWidget {
             ),
       exportPhoto: photoImage == null
           ? null
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(
-                photoStyle == StatusPhotoStyle.x
-                    ? xStatusPhotoBorderRadius
-                    : wechatStatusPhotoBorderRadius,
+          : Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: colors.groupedBackground,
+                borderRadius: photoBorderRadius,
+              ),
+              foregroundDecoration: BoxDecoration(
+                border: Border.all(color: colors.divider, width: 0.5),
+                borderRadius: photoBorderRadius,
               ),
               child: AspectRatio(
                 aspectRatio: photoImage.width / photoImage.height,

@@ -77,6 +77,18 @@ void main() {
                       pixels[offset + 2] == 0;
                 }
 
+                bool isDividerBorder(int x, int y) {
+                  final offset = (y * image.width + x) * 4;
+                  final r = pixels[offset];
+                  final g = pixels[offset + 1];
+                  final b = pixels[offset + 2];
+                  // 0.5 logical px divider border (#E5E5E5) anti-aliases
+                  // slightly against the white background or red photo edge.
+                  return (r - 0xE5).abs() <= 20 &&
+                      (g - 0xE5).abs() <= 20 &&
+                      (b - 0xE5).abs() <= 20;
+                }
+
                 for (var y = 0; y < image.height; y++) {
                   for (var x = 0; x < image.width; x++) {
                     if (isRed(x, y)) {
@@ -89,22 +101,34 @@ void main() {
                 }
                 expect(right, greaterThan(left));
                 expect(bottom, greaterThan(top));
+
+                // Account for the 0.5 logical px (1.5 physical px) divider
+                // border painted on all four edges of the photo container.
+                final borderPx = (0.5 * StatusImageRenderer.pixelRatio).ceil();
+                final outerLeft = left - borderPx;
+                final outerRight = right + borderPx;
+                final outerTop = top - borderPx;
+                final outerBottom = bottom + borderPx;
                 expect(
-                  (right - left + 1) / (bottom - top + 1),
+                  (outerRight - outerLeft + 1) / (outerBottom - outerTop + 1),
                   closeTo(width / height, 0.15),
                 );
-                final centerX = (left + right) ~/ 2;
-                final centerY = (top + bottom) ~/ 2;
+                final centerX = (outerLeft + outerRight) ~/ 2;
+                final centerY = (outerTop + outerBottom) ~/ 2;
                 expect(isRed(centerX, top + 1), isTrue);
                 expect(isRed(centerX, bottom - 1), isTrue);
                 expect(isRed(left + 1, centerY), isTrue);
                 expect(isRed(right - 1, centerY), isTrue);
+                expect(isDividerBorder(centerX, outerTop), isTrue);
+                expect(isDividerBorder(centerX, outerBottom), isTrue);
+                expect(isDividerBorder(outerLeft, centerY), isTrue);
+                expect(isDividerBorder(outerRight, centerY), isTrue);
                 final cornerOffset =
                     (style == StatusPhotoStyle.x ? 16 : 8) *
                     StatusImageRenderer.pixelRatio *
                     0.25;
-                final cornerX = left + cornerOffset.round();
-                final cornerY = top + cornerOffset.round();
+                final cornerX = outerLeft + cornerOffset.round();
+                final cornerY = outerTop + cornerOffset.round();
                 expect(isRed(cornerX, cornerY), isFalse);
                 final cornerPixel = (cornerY * image.width + cornerX) * 4;
                 expect(
@@ -280,6 +304,63 @@ void main() {
       expect(find.byType(StatusActionButton), findsNothing);
       expect(find.text(_status.text), findsOneWidget);
     });
+
+    for (final style in StatusPhotoStyle.values) {
+      testWidgets('draws the divider border around an exported ${style.name} '
+          'photo', (tester) async {
+        final photo = await tester.runAsync(() async {
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder)
+              .drawColor(const Color(0xFFFFFFFF), ui.BlendMode.src);
+          final picture = recorder.endRecording();
+          try {
+            return await picture.toImage(400, 300);
+          } finally {
+            picture.dispose();
+          }
+        });
+        addTearDown(() => photo?.dispose());
+
+        await tester.pumpApp(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: StatusImageRenderer.width,
+              child: StatusImageCard(
+                status: _status.copyWith(
+                  photo: const repository.StatusPhotoUrls(largeUrl: 'photo'),
+                ),
+                authorName: '作者',
+                photoStyle: style,
+                photo: photo,
+              ),
+            ),
+          ),
+          theme: AppTheme.light(
+            appearance: AppearanceSettings(statusPhotoStyle: style),
+          ),
+          themeMode: ThemeMode.light,
+        );
+
+        final photoContainer = tester.widget<Container>(
+          find.ancestor(
+            of: find.byType(RawImage),
+            matching: find.byType(Container),
+          ),
+        );
+        final foreground =
+            photoContainer.foregroundDecoration! as BoxDecoration;
+        final expectedRadius = BorderRadius.circular(
+          style == StatusPhotoStyle.x ? 16 : 8,
+        );
+        expect(
+          foreground.border,
+          Border.all(color: AppColors.danLight.divider, width: 0.5),
+        );
+        expect(foreground.borderRadius, expectedRadius);
+        expect(photoContainer.clipBehavior, Clip.antiAlias);
+      });
+    }
   });
 }
 
