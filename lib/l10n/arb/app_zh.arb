@@ -43,6 +43,33 @@
     "statusComposerRemovePhotoLabel": "移除图片",
     "statusComposerPhotoPickFailure": "无法选择图片，请重试或检查相册权限。",
     "statusComposerPhotoFormatFailure": "文件格式错误，仅支持 JPG、JPEG、GIF、PNG 格式的图片。",
+    "statusComposerAddGifLabel": "添加动图",
+    "statusComposerReplaceGifLabel": "更换动图",
+    "statusComposerVideoPickFailure": "无法选择视频，请重试或检查相册权限。",
+    "statusComposerGifBadge": "GIF",
+    "videoGifEditorTitle": "制作动图",
+    "videoGifEditorCloseLabel": "取消制作动图",
+    "videoGifEditorConfirmLabel": "完成",
+    "videoGifEditorLoadingLabel": "正在加载视频",
+    "videoGifEditorLoadFailure": "无法读取该视频，请换一个重试。",
+    "videoGifEditorExportingLabel": "正在生成动图...",
+    "videoGifEditorExportFailure": "生成动图失败，请重试。",
+    "videoGifEditorSizeLimitFailure": "动图体积超出饭否限制，请缩短选段后重试。",
+    "videoGifEditorSelectedDuration": "已选 {seconds} 秒",
+    "@videoGifEditorSelectedDuration": {
+        "description": "视频动图剪辑页中当前选中片段的时长",
+        "placeholders": {
+            "seconds": {
+                "type": "String"
+            }
+        }
+    },
+    "videoGifEditorMaxDurationHint": "最多 5 秒",
+    "videoGifEditorPlayLabel": "播放预览",
+    "videoGifEditorPauseLabel": "暂停预览",
+    "videoGifEditorTrimStartHandleLabel": "调整起始位置",
+    "videoGifEditorTrimEndHandleLabel": "调整结束位置",
+    "videoGifEditorMoveSelectionLabel": "拖动选段",
     "@statusComposerAddPhotoLabel": {
         "description": "发布页面添加图片区域的无障碍标签"
     },

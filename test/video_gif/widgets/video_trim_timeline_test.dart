@@ -1,0 +1,112 @@
+import 'package:dan/video_gif/widgets/video_trim_timeline.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/helpers.dart';
+
+void main() {
+  group(VideoTrimTimeline, () {
+    testWidgets('updates start and end when dragging trim handles', (
+      tester,
+    ) async {
+      Duration? lastStart;
+      Duration? lastEnd;
+      var scrubEnded = false;
+
+      await tester.pumpApp(
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 332,
+              child: VideoTrimTimeline(
+                totalDuration: const Duration(seconds: 10),
+                minSelectionDuration: const Duration(milliseconds: 500),
+                maxSelectionDuration: const Duration(seconds: 5),
+                start: const Duration(seconds: 1),
+                end: const Duration(seconds: 5),
+                playhead: const Duration(seconds: 1),
+                thumbnails: const [],
+                thumbnailsLoading: false,
+                enabled: true,
+                startHandleLabel: 'start',
+                endHandleLabel: 'end',
+                moveSelectionLabel: 'move',
+                onRangeChanged:
+                    ({
+                      required start,
+                      required end,
+                      required scrubPosition,
+                      required isScrubbing,
+                    }) {
+                      lastStart = start;
+                      lastEnd = end;
+                    },
+                onScrubEnd: () => scrubEnded = true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Inner width is 332 - 32 = 300px for 10s -> 30px per second.
+      await tester.drag(
+        find.byKey(const Key('video-trim-start-handle')),
+        const Offset(30, 0),
+      );
+      await tester.pump();
+
+      expect(lastStart, isNotNull);
+      expect(lastStart!.inMilliseconds, greaterThan(1500));
+      expect(lastEnd, equals(const Duration(seconds: 5)));
+      expect(scrubEnded, isTrue);
+
+      scrubEnded = false;
+      await tester.drag(
+        find.byKey(const Key('video-trim-end-handle')),
+        const Offset(30, 0),
+      );
+      await tester.pump();
+
+      expect(lastEnd, isNotNull);
+      expect(lastEnd!.inMilliseconds, greaterThan(5500));
+      expect(scrubEnded, isTrue);
+    });
+
+    testWidgets('shows overview bar for videos longer than visible window', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 332,
+              child: VideoTrimTimeline(
+                totalDuration: const Duration(seconds: 25),
+                minSelectionDuration: const Duration(milliseconds: 500),
+                maxSelectionDuration: const Duration(seconds: 5),
+                start: Duration.zero,
+                end: const Duration(seconds: 5),
+                playhead: Duration.zero,
+                thumbnails: const [],
+                thumbnailsLoading: false,
+                enabled: true,
+                startHandleLabel: 'start',
+                endHandleLabel: 'end',
+                moveSelectionLabel: 'move',
+                onRangeChanged: ({
+                  required start,
+                  required end,
+                  required scrubPosition,
+                  required isScrubbing,
+                }) {},
+                onScrubEnd: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('video-trim-overview-bar')), findsOneWidget);
+    });
+  });
+}

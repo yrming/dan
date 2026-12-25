@@ -84,6 +84,9 @@ abstract final class AppRouteName {
   /// Status composer route.
   static const statusComposer = 'status-composer';
 
+  /// Video-to-GIF trimmer editor route.
+  static const videoGifEditor = 'video-gif-editor';
+
   /// Direct message conversation list route.
   static const directMessageList = 'direct-messages';
 
@@ -176,6 +179,9 @@ abstract final class AppRoutePath {
 
   /// Status composer path.
   static const statusComposer = '/status/compose';
+
+  /// Video-to-GIF trimmer editor path.
+  static const videoGifEditor = '/status/compose/video-gif';
 
   /// Direct message conversation list path.
   static const directMessageList = '/direct-messages';

@@ -3,6 +3,9 @@ part of 'status_composer_cubit.dart';
 /// Lifecycle of the system photo picker.
 enum StatusPhotoSelectionStatus { idle, picking, failure, unsupportedFormat }
 
+/// Lifecycle of selecting a video to trim into an animated GIF.
+enum StatusVideoSelectionStatus { idle, picking, selected, failure }
+
 /// Lifecycle of local draft operations.
 enum StatusDraftStatus { idle, loading, restored, saving, failure }
 
@@ -33,6 +36,8 @@ final class StatusComposerState extends Equatable {
     this.submissionStatus = StatusComposerSubmissionStatus.initial,
     this.photo,
     this.photoSelectionStatus = StatusPhotoSelectionStatus.idle,
+    this.videoSelectionStatus = StatusVideoSelectionStatus.idle,
+    this.pendingVideoPath,
     this.failureMessage,
   });
 
@@ -58,8 +63,14 @@ final class StatusComposerState extends Equatable {
   /// Optional attachment for a new status.
   final StatusComposerPhoto? photo;
 
-  /// Whether selection is running or has failed.
+  /// Whether photo selection is running or has failed.
   final StatusPhotoSelectionStatus photoSelectionStatus;
+
+  /// Whether video selection for GIF creation is running or has completed.
+  final StatusVideoSelectionStatus videoSelectionStatus;
+
+  /// Local video path awaiting navigation into the GIF trimmer.
+  final String? pendingVideoPath;
 
   final String? failureMessage;
 
@@ -68,6 +79,7 @@ final class StatusComposerState extends Equatable {
       draftStatus == StatusDraftStatus.loading ||
       draftStatus == StatusDraftStatus.saving ||
       photoSelectionStatus == StatusPhotoSelectionStatus.picking ||
+      videoSelectionStatus == StatusVideoSelectionStatus.picking ||
       submissionStatus == StatusComposerSubmissionStatus.inProgress;
 
   /// Whether the draft can be submitted now.
@@ -84,6 +96,8 @@ final class StatusComposerState extends Equatable {
     StatusComposerPhoto? photo,
     bool clearPhoto = false,
     StatusPhotoSelectionStatus? photoSelectionStatus,
+    StatusVideoSelectionStatus? videoSelectionStatus,
+    Object? pendingVideoPath = _unset,
     Object? failureMessage = _unset,
   }) {
     return StatusComposerState(
@@ -92,6 +106,10 @@ final class StatusComposerState extends Equatable {
       submissionStatus: submissionStatus ?? this.submissionStatus,
       photo: clearPhoto ? null : photo ?? this.photo,
       photoSelectionStatus: photoSelectionStatus ?? this.photoSelectionStatus,
+      videoSelectionStatus: videoSelectionStatus ?? this.videoSelectionStatus,
+      pendingVideoPath: pendingVideoPath == _unset
+          ? this.pendingVideoPath
+          : pendingVideoPath as String?,
       failureMessage: failureMessage == _unset
           ? this.failureMessage
           : failureMessage as String?,
@@ -105,6 +123,8 @@ final class StatusComposerState extends Equatable {
     submissionStatus,
     photo,
     photoSelectionStatus,
+    videoSelectionStatus,
+    pendingVideoPath,
     failureMessage,
   ];
 }

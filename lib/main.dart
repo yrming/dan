@@ -7,6 +7,7 @@ import 'package:dan/appearance/appearance.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/bootstrap.dart';
 import 'package:dan/status/status.dart';
+import 'package:dan/video_gif/video_gif.dart';
 import 'package:direct_message_repository/direct_message_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:status_repository/status_repository.dart';
 import 'package:user_api_client/user_api_client.dart';
 import 'package:user_repository/user_repository.dart';
+import 'package:video_gif_repository/video_gif_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +47,12 @@ Future<void> main() async {
   );
   final oauthAuthorizationService = FlutterWebOAuthAuthorizationService();
   final statusImageActionsService = DefaultStatusImageActionsService();
-  final statusPhotoPicker = DefaultStatusPhotoPicker(ImagePicker());
+  final imagePicker = ImagePicker();
+  final statusPhotoPicker = DefaultStatusPhotoPicker(imagePicker);
+  final statusVideoPicker = DefaultStatusVideoPicker(imagePicker);
+  const videoGifRepository = VideoGifRepository(
+    mediaClient: MethodChannelVideoMediaClient(),
+  );
   final appearanceRepository = AppearanceRepository(
     storage: SharedPreferencesAppearanceSettingsStorage(),
   );
@@ -70,6 +77,8 @@ Future<void> main() async {
       oauthAuthorizationService: oauthAuthorizationService,
       statusImageActionsService: statusImageActionsService,
       statusPhotoPicker: statusPhotoPicker,
+      statusVideoPicker: statusVideoPicker,
+      videoGifRepository: videoGifRepository,
       statusRepository: statusRepository,
       statusDraftRepository: StatusDraftRepository.local(
         directory: getApplicationSupportDirectory,

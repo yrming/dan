@@ -15,20 +15,25 @@ class _MockDraftRepository extends Mock
 
 class _MockStatusPhotoPicker extends Mock implements StatusPhotoPicker;
 
+class _MockStatusVideoPicker extends Mock implements StatusVideoPicker;
+
 void main() {
   group(StatusComposerCubit, () {
     late status_repository.StatusRepository statusRepository;
     late StatusPhotoPicker photoPicker;
+    late StatusVideoPicker videoPicker;
 
     setUp(() {
       statusRepository = _MockStatusRepository();
       photoPicker = _MockStatusPhotoPicker();
+      videoPicker = _MockStatusVideoPicker();
     });
 
     StatusComposerCubit buildSubject() {
       return StatusComposerCubit(
         statusRepository: statusRepository,
         photoPicker: photoPicker,
+        videoPicker: videoPicker,
       );
     }
 
@@ -751,6 +756,73 @@ void main() {
         verify: (_) {
           verifyNever(() => statusRepository.createStatus(any()));
         },
+      );
+    });
+
+    group('pickVideo and attachPhoto', () {
+      final generatedGif = StatusComposerPhoto(
+        path: '/tmp/clip.gif',
+        bytes: Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'emits [picking, selected] when a video is chosen',
+        setUp: () {
+          when(() => videoPicker.pickVideo())
+              .thenAnswer((_) async => '/tmp/source.mp4');
+        },
+        build: buildSubject,
+        act: (cubit) => cubit.pickVideo(),
+        expect: () => const [
+          StatusComposerState(
+            videoSelectionStatus: StatusVideoSelectionStatus.picking,
+          ),
+          StatusComposerState(
+            videoSelectionStatus: StatusVideoSelectionStatus.selected,
+            pendingVideoPath: '/tmp/source.mp4',
+          ),
+        ],
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'returns to idle when video selection is cancelled',
+        setUp: () {
+          when(() => videoPicker.pickVideo()).thenAnswer((_) async => null);
+        },
+        build: buildSubject,
+        act: (cubit) => cubit.pickVideo(),
+        expect: () => const [
+          StatusComposerState(
+            videoSelectionStatus: StatusVideoSelectionStatus.picking,
+          ),
+          StatusComposerState(),
+        ],
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'emits failure when video picker throws',
+        setUp: () {
+          when(() => videoPicker.pickVideo())
+              .thenThrow(const StatusVideoPickFailure());
+        },
+        build: buildSubject,
+        act: (cubit) => cubit.pickVideo(),
+        expect: () => const [
+          StatusComposerState(
+            videoSelectionStatus: StatusVideoSelectionStatus.picking,
+          ),
+          StatusComposerState(
+            videoSelectionStatus: StatusVideoSelectionStatus.failure,
+          ),
+        ],
+        errors: () => [isA<StatusVideoPickFailure>()],
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'attaches a generated GIF photo and enables publishing',
+        build: buildSubject,
+        act: (cubit) => cubit.attachPhoto(generatedGif),
+        expect: () => [StatusComposerState(photo: generatedGif)],
       );
     });
   });

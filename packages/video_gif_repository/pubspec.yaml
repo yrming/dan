@@ -1,0 +1,18 @@
+name: video_gif_repository
+description: Repository and high-quality adaptive GIF encoder for trimming videos into Fanfou-compatible GIFs.
+version: 0.1.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  equatable: ^3.0.0
+  video_media_client:
+    path: ../video_media_client
+
+dev_dependencies:
+  image: ^4.13.1
+  mocktail: ^1.0.5
+  test: ^1.33.0
+  very_good_analysis: ^11.0.0

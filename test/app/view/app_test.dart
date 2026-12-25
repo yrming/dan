@@ -46,6 +46,7 @@ import 'package:photo_view/photo_view.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
 import 'package:user_repository/user_repository.dart';
+import 'package:video_gif_repository/video_gif_repository.dart';
 
 class _MockAuthenticationBloc
     extends MockBloc<AuthenticationEvent, AuthenticationState>
@@ -81,6 +82,10 @@ class _MockUserRepository extends Mock implements UserRepository;
 
 class _MockStatusPhotoPicker extends Mock implements StatusPhotoPicker;
 
+class _MockStatusVideoPicker extends Mock implements StatusVideoPicker;
+
+class _MockVideoGifRepository extends Mock implements VideoGifRepository;
+
 void main() {
   group(AppView, () {
     late AuthenticationBloc authenticationBloc;
@@ -91,6 +96,8 @@ void main() {
     late OAuthAuthorizationService oauthAuthorizationService;
     late StatusImageActionsService statusImageActionsService;
     late StatusPhotoPicker statusPhotoPicker;
+    late StatusVideoPicker statusVideoPicker;
+    late VideoGifRepository videoGifRepository;
     late status_repository.StatusRepository statusRepository;
     late status_repository.StatusDraftRepository draftRepository;
     late direct_message_repository.DirectMessageRepository
@@ -110,6 +117,8 @@ void main() {
       oauthAuthorizationService = _MockOAuthAuthorizationService();
       statusImageActionsService = _MockStatusImageActionsService();
       statusPhotoPicker = _MockStatusPhotoPicker();
+      statusVideoPicker = _MockStatusVideoPicker();
+      videoGifRepository = _MockVideoGifRepository();
       statusRepository = _MockStatusRepository();
       draftRepository = _MockStatusDraftRepository();
       when(() => draftRepository.load(any())).thenAnswer((_) async => null);
@@ -191,6 +200,8 @@ void main() {
             RepositoryProvider.value(value: oauthAuthorizationService),
             RepositoryProvider.value(value: statusImageActionsService),
             RepositoryProvider.value(value: statusPhotoPicker),
+            RepositoryProvider.value(value: statusVideoPicker),
+            RepositoryProvider.value(value: videoGifRepository),
             RepositoryProvider.value(value: statusRepository),
             RepositoryProvider.value(value: draftRepository),
             RepositoryProvider.value(value: directMessageRepository),

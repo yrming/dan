@@ -228,6 +228,22 @@ void main() {
           expect(tester.takeException(), isNull);
         },
       );
+
+      testWidgets('displays a GIF badge for animated GIF attachments', (
+        tester,
+      ) async {
+        final photo = await createPhoto(tester, 400, 300);
+        await pumpPhoto(
+          tester,
+          StatusComposerPhoto(path: '/clip.gif', bytes: photo.bytes),
+        );
+
+        expect(
+          find.byKey(const Key('status-composer-gif-badge')),
+          findsOneWidget,
+        );
+        expect(find.text('GIF'), findsOneWidget);
+      });
     });
   });
 }

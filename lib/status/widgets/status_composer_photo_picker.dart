@@ -138,6 +138,33 @@ class _StatusComposerPhotoPickerState extends State<StatusComposerPhotoPicker> {
               ),
             ),
           ),
+          if (photo.isGif)
+            PositionedDirectional(
+              bottom: 8,
+              start: 8,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const Key('status-composer-gif-badge'),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      context.l10n.statusComposerGifBadge,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           PositionedDirectional(
             top: 8,
             end: 8,

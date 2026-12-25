@@ -17,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart';
 import 'package:user_repository/user_repository.dart';
+import 'package:video_gif_repository/video_gif_repository.dart';
 
 class App extends StatelessWidget {
   const new({
@@ -26,6 +27,8 @@ class App extends StatelessWidget {
     required this.oauthAuthorizationService,
     required this.statusImageActionsService,
     required this.statusPhotoPicker,
+    required this.statusVideoPicker,
+    required this.videoGifRepository,
     required this.statusRepository,
     required this.statusDraftRepository,
     required this.directMessageRepository,
@@ -40,6 +43,8 @@ class App extends StatelessWidget {
   final OAuthAuthorizationService oauthAuthorizationService;
   final StatusImageActionsService statusImageActionsService;
   final StatusPhotoPicker statusPhotoPicker;
+  final StatusVideoPicker statusVideoPicker;
+  final VideoGifRepository videoGifRepository;
   final StatusRepository statusRepository;
   final StatusDraftRepository statusDraftRepository;
   final DirectMessageRepository directMessageRepository;
@@ -56,6 +61,8 @@ class App extends StatelessWidget {
         RepositoryProvider.value(value: oauthAuthorizationService),
         RepositoryProvider.value(value: statusImageActionsService),
         RepositoryProvider.value(value: statusPhotoPicker),
+        RepositoryProvider.value(value: statusVideoPicker),
+        RepositoryProvider.value(value: videoGifRepository),
         RepositoryProvider.value(value: statusRepository),
         RepositoryProvider.value(value: statusDraftRepository),
         RepositoryProvider.value(value: directMessageRepository),

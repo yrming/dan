@@ -19,6 +19,7 @@ import 'package:dan/settings/settings.dart';
 import 'package:dan/status/status.dart';
 import 'package:dan/user_photos/user_photos.dart';
 import 'package:dan/user_statuses/user_statuses.dart';
+import 'package:dan/video_gif/video_gif.dart';
 import 'package:direct_message_repository/direct_message_repository.dart'
     as conversation_repository;
 import 'package:go_router/go_router.dart';
@@ -125,6 +126,21 @@ GoRouter createAppRouter(AuthenticationBloc authenticationBloc) {
               sourceAuthor: state.uri.queryParameters['sourceAuthor'],
               sourceText: state.uri.queryParameters['sourceText'],
               sourcePhotoUrl: state.uri.queryParameters['sourcePhotoUrl'],
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        name: AppRouteName.videoGifEditor,
+        path: AppRoutePath.videoGifEditor,
+        pageBuilder: (context, state) => CupertinoPage<StatusComposerPhoto?>(
+          key: state.pageKey,
+          fullscreenDialog: true,
+          child: _buildLoggedPage(
+            routeName: AppRouteName.videoGifEditor,
+            state: state,
+            child: VideoGifEditorPage(
+              videoPath: state.uri.queryParameters['path'] ?? '',
             ),
           ),
         ),
