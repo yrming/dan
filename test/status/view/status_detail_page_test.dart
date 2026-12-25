@@ -90,7 +90,7 @@ void main() {
             PaintingBinding.instance.imageCache.putIfAbsent(
               CachedNetworkImageProvider(status.photo!.viewerUrl),
               () => OneFrameImageStreamCompleter(
-                Future.value(ImageInfo(image: image!)),
+                Future.syncValue(ImageInfo(image: image!)),
               ),
             );
             when(() => cubit.state).thenReturn(
