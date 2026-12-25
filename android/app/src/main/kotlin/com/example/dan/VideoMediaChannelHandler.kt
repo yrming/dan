@@ -1,0 +1,312 @@
+package dev.yrm.dan
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+class VideoMediaChannelHandler(private val context: Context) {
+  private val executor = Executors.newSingleThreadExecutor()
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private var channel: MethodChannel? = null
+
+  fun register(messenger: BinaryMessenger) {
+    val methodChannel = MethodChannel(messenger, "dev.yrm.dan/video_media")
+    methodChannel.setMethodCallHandler { call, result -> handle(call, result) }
+    channel = methodChannel
+  }
+
+  fun dispose() {
+    channel?.setMethodCallHandler(null)
+    channel = null
+    executor.shutdown()
+  }
+
+  private fun handle(call: MethodCall, result: MethodChannel.Result) {
+    when (call.method) {
+      "getMetadata" -> {
+        val path = call.argument<String>("path")
+        if (path == null) {
+          result.error("invalid_args", "Missing video path.", null)
+          return
+        }
+        executor.execute {
+          try {
+            val payload = readMetadata(path)
+            mainHandler.post { result.success(payload) }
+          } catch (e: Throwable) {
+            mainHandler.post { result.error("metadata_error", e.message, null) }
+          }
+        }
+      }
+
+      "extractThumbnails" -> {
+        val path = call.argument<String>("path")
+        val timestamps = call.argument<List<Number>>("timestampsMs")?.map { it.toInt() }
+        val maxHeight = call.argument<Number>("maxHeight")?.toInt()
+        if (path == null || timestamps == null || maxHeight == null) {
+          result.error("invalid_args", "Invalid thumbnail arguments.", null)
+          return
+        }
+        executor.execute {
+          try {
+            val payload = extractThumbnails(path, timestamps, maxHeight)
+            mainHandler.post { result.success(payload) }
+          } catch (e: Throwable) {
+            mainHandler.post { result.error("thumbnail_error", e.message, null) }
+          }
+        }
+      }
+
+      "extractRgbFrames" -> {
+        val path = call.argument<String>("path")
+        val startMs = call.argument<Number>("startMs")?.toInt()
+        val endMs = call.argument<Number>("endMs")?.toInt()
+        val fps = call.argument<Number>("fps")?.toInt()
+        val maxDimension = call.argument<Number>("maxDimension")?.toInt()
+        if (path == null || startMs == null || endMs == null || fps == null || maxDimension == null) {
+          result.error("invalid_args", "Invalid frame extraction arguments.", null)
+          return
+        }
+        executor.execute {
+          try {
+            val payload = extractRgbFrames(path, startMs, endMs, fps, maxDimension)
+            mainHandler.post { result.success(payload) }
+          } catch (e: Throwable) {
+            mainHandler.post { result.error("frame_error", e.message, null) }
+          }
+        }
+      }
+
+      else -> result.notImplemented()
+    }
+  }
+
+  private fun readMetadata(path: String): Map<String, Any?> {
+    val retriever = MediaMetadataRetriever()
+    try {
+      retriever.setDataSource(path)
+      val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: 0
+      val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+      val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+      val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+      val frameRate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull()
+
+      val swap = rotation == 90 || rotation == 270
+      val width = if (swap) rawH else rawW
+      val height = if (swap) rawW else rawH
+      if (durationMs <= 0 || width <= 0 || height <= 0) {
+        throw IllegalStateException("Invalid video metadata.")
+      }
+
+      val payload = mutableMapOf<String, Any?>(
+        "durationMs" to durationMs,
+        "width" to width,
+        "height" to height,
+      )
+      if (frameRate != null && frameRate > 0) {
+        payload["frameRate"] = frameRate
+      }
+      return payload
+    } finally {
+      retriever.release()
+    }
+  }
+
+  private fun extractThumbnails(
+    path: String,
+    timestampsMs: List<Int>,
+    maxHeight: Int,
+  ): List<Map<String, Any>> {
+    val retriever = MediaMetadataRetriever()
+    try {
+      retriever.setDataSource(path)
+      val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+      val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+      val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+      val swap = rotation == 90 || rotation == 270
+      val displayW = if (swap) rawH else rawW
+      val displayH = if (swap) rawW else rawH
+
+      val targetH = max(24, maxHeight)
+      val targetW = if (displayW > 0 && displayH > 0) {
+        max(24, (targetH.toDouble() * displayW / displayH).roundToInt())
+      } else {
+        targetH * 2
+      }
+
+      val results = ArrayList<Map<String, Any>>(timestampsMs.size)
+      for (ts in timestampsMs) {
+        val timeUs = max(0, ts).toLong() * 1000L
+        val bitmap = decodeScaledFrame(
+          retriever = retriever,
+          timeUs = timeUs,
+          option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+          dstW = targetW,
+          dstH = targetH,
+        ) ?: continue
+        try {
+          val stream = ByteArrayOutputStream()
+          bitmap.compress(Bitmap.CompressFormat.JPEG, 72, stream)
+          results.add(
+            mapOf(
+              "timestampMs" to ts,
+              "bytes" to stream.toByteArray(),
+            ),
+          )
+        } finally {
+          bitmap.recycle()
+        }
+      }
+      return results
+    } finally {
+      retriever.release()
+    }
+  }
+
+  private fun extractRgbFrames(
+    path: String,
+    startMs: Int,
+    endMs: Int,
+    fps: Int,
+    maxDimension: Int,
+  ): Map<String, Any> {
+    val retriever = MediaMetadataRetriever()
+    val outputFile = File(context.cacheDir, "dan_video_rgb_${UUID.randomUUID()}.rgb")
+    var succeeded = false
+    try {
+      retriever.setDataSource(path)
+      val durationTotalMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: endMs
+      val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+      val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+      val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+      val swap = rotation == 90 || rotation == 270
+      val displayW = if (swap) rawH else rawW
+      val displayH = if (swap) rawW else rawH
+      if (displayW <= 0 || displayH <= 0) {
+        throw IllegalStateException("Invalid video dimensions.")
+      }
+
+      val (targetW, targetH) = scaledEvenDimensions(displayW, displayH, max(32, maxDimension))
+      val durationMs = max(1, endMs - startMs)
+      val safeFps = max(1, fps)
+      val stepMs = 1000.0 / safeFps.toDouble()
+      val frameCount = max(1, (durationMs.toDouble() / stepMs).roundToInt())
+      val maxTimeMs = max(startMs, min(endMs - 1, durationTotalMs - 1))
+
+      val canvasBitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(canvasBitmap)
+      val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+      val dstRect = Rect(0, 0, targetW, targetH)
+      val pixels = IntArray(targetW * targetH)
+      val rgbBuffer = ByteArray(targetW * targetH * 3)
+      val extractedTimestamps = ArrayList<Int>(frameCount)
+
+      try {
+        BufferedOutputStream(FileOutputStream(outputFile)).use { out ->
+          for (i in 0 until frameCount) {
+            val requestedMs = min(maxTimeMs, startMs + (i * stepMs).roundToInt())
+            val timeUs = max(0, requestedMs).toLong() * 1000L
+            val decoded = decodeScaledFrame(
+              retriever = retriever,
+              timeUs = timeUs,
+              option = MediaMetadataRetriever.OPTION_CLOSEST,
+              dstW = targetW,
+              dstH = targetH,
+            ) ?: decodeScaledFrame(
+              retriever = retriever,
+              timeUs = timeUs,
+              option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+              dstW = targetW,
+              dstH = targetH,
+            ) ?: continue
+
+            try {
+              canvas.drawBitmap(decoded, null, dstRect, paint)
+            } finally {
+              decoded.recycle()
+            }
+
+            canvasBitmap.getPixels(pixels, 0, targetW, 0, 0, targetW, targetH)
+            var dstIdx = 0
+            for (pixel in pixels) {
+              rgbBuffer[dstIdx++] = ((pixel shr 16) and 0xFF).toByte()
+              rgbBuffer[dstIdx++] = ((pixel shr 8) and 0xFF).toByte()
+              rgbBuffer[dstIdx++] = (pixel and 0xFF).toByte()
+            }
+            out.write(rgbBuffer)
+            extractedTimestamps.add(requestedMs)
+          }
+          out.flush()
+        }
+      } finally {
+        canvasBitmap.recycle()
+      }
+
+      if (extractedTimestamps.isEmpty()) {
+        throw IllegalStateException("No frames could be extracted from video.")
+      }
+
+      succeeded = true
+      return mapOf(
+        "width" to targetW,
+        "height" to targetH,
+        "timestampsMs" to extractedTimestamps,
+        "framesFilePath" to outputFile.absolutePath,
+      )
+    } finally {
+      retriever.release()
+      if (!succeeded && outputFile.exists()) {
+        outputFile.delete()
+      }
+    }
+  }
+
+  private fun decodeScaledFrame(
+    retriever: MediaMetadataRetriever,
+    timeUs: Long,
+    option: Int,
+    dstW: Int,
+    dstH: Int,
+  ): Bitmap? {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+      retriever.getScaledFrameAtTime(timeUs, option, dstW, dstH)
+    } else {
+      val raw = retriever.getFrameAtTime(timeUs, option) ?: return null
+      if (raw.width == dstW && raw.height == dstH) {
+        raw
+      } else {
+        val scaled = Bitmap.createScaledBitmap(raw, dstW, dstH, true)
+        if (scaled != raw) raw.recycle()
+        scaled
+      }
+    }
+  }
+
+  private fun scaledEvenDimensions(width: Int, height: Int, maxDimension: Int): Pair<Int, Int> {
+    val longest = max(width, height)
+    val scale = if (longest > maxDimension) maxDimension.toDouble() / longest.toDouble() else 1.0
+    var w = max(2, (width * scale).roundToInt())
+    var h = max(2, (height * scale).roundToInt())
+    if (w > 2 && w % 2 != 0) w -= 1
+    if (h > 2 && h % 2 != 0) h -= 1
+    return Pair(w, h)
+  }
+}

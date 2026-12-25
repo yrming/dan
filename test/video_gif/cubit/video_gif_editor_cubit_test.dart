@@ -1,0 +1,274 @@
+import 'dart:typed_data';
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:dan/video_gif/cubit/video_gif_editor_cubit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:video_gif_repository/video_gif_repository.dart';
+
+class _MockVideoGifRepository extends Mock implements VideoGifRepository;
+
+void main() {
+  group(VideoGifEditorCubit, () {
+    late VideoGifRepository repository;
+
+    const longClip = VideoClipInfo(
+      path: '/clip.mp4',
+      duration: Duration(seconds: 12),
+      width: 1080,
+      height: 1920,
+      frameRate: 30,
+    );
+
+    const shortClip = VideoClipInfo(
+      path: '/short.mp4',
+      duration: Duration(seconds: 3),
+      width: 720,
+      height: 720,
+      frameRate: 24,
+    );
+
+    final sampleThumbnails = [
+      VideoTimelineThumbnail(
+        timestamp: const Duration(milliseconds: 500),
+        bytes: Uint8List.fromList([1, 2, 3]),
+      ),
+    ];
+
+    setUpAll(() {
+      registerFallbackValue(longClip);
+      registerFallbackValue(Duration.zero);
+    });
+
+    setUp(() {
+      repository = _MockVideoGifRepository();
+      when(
+        () => repository.loadThumbnails(
+          videoPath: any(named: 'videoPath'),
+          duration: any(named: 'duration'),
+          count: any(named: 'count'),
+          maxHeight: any(named: 'maxHeight'),
+        ),
+      ).thenAnswer((_) async => sampleThumbnails);
+    });
+
+    VideoGifEditorCubit buildSubject({String path = '/clip.mp4'}) {
+      return VideoGifEditorCubit(
+        videoGifRepository: repository,
+        videoPath: path,
+      );
+    }
+
+    group('load', () {
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'caps initial selection to 5 seconds for longer videos and loads '
+        'thumbnails',
+        setUp: () {
+          when(() => repository.loadVideoInfo('/clip.mp4'))
+              .thenAnswer((_) async => longClip);
+        },
+        build: buildSubject,
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          VideoGifEditorState(status: VideoGifEditorStatus.loading),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            thumbnailsLoading: true,
+            end: const Duration(seconds: 5),
+            isPlaying: true,
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            thumbnails: sampleThumbnails,
+            end: const Duration(seconds: 5),
+            isPlaying: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'selects entire video when duration is shorter than 5 seconds',
+        setUp: () {
+          when(() => repository.loadVideoInfo('/short.mp4'))
+              .thenAnswer((_) async => shortClip);
+        },
+        build: () => buildSubject(path: '/short.mp4'),
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          VideoGifEditorState(status: VideoGifEditorStatus.loading),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: shortClip,
+            thumbnailsLoading: true,
+            end: const Duration(seconds: 3),
+            isPlaying: true,
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: shortClip,
+            thumbnails: sampleThumbnails,
+            end: const Duration(seconds: 3),
+            isPlaying: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'emits failure when metadata loading fails',
+        setUp: () {
+          when(() => repository.loadVideoInfo('/clip.mp4'))
+              .thenThrow(const VideoGifLoadFailure('corrupt'));
+        },
+        build: buildSubject,
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          VideoGifEditorState(status: VideoGifEditorStatus.loading),
+          VideoGifEditorState(status: VideoGifEditorStatus.failure),
+        ],
+        errors: () => [isA<VideoGifLoadFailure>()],
+      );
+    });
+
+    group('updateRange', () {
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'clamps range to at most 5 seconds and pauses while scrubbing',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isPlaying: true,
+        ),
+        act: (cubit) => cubit.updateRange(
+          start: const Duration(seconds: 2),
+          end: const Duration(seconds: 9),
+          scrubPosition: const Duration(seconds: 7),
+          isScrubbing: true,
+        ),
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            start: const Duration(seconds: 2),
+            end: const Duration(seconds: 7),
+            playhead: const Duration(seconds: 7),
+            isScrubbing: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'enforces minimum segment duration of 500ms',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isPlaying: true,
+        ),
+        act: (cubit) => cubit.updateRange(
+          start: const Duration(seconds: 3),
+          end: const Duration(milliseconds: 3100),
+          isScrubbing: true,
+        ),
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            start: const Duration(seconds: 3),
+            end: const Duration(milliseconds: 3500),
+            playhead: const Duration(seconds: 3),
+            isScrubbing: true,
+          ),
+        ],
+      );
+    });
+
+    group('exportGif', () {
+      final result = VideoGifResult(
+        filePath: '/tmp/out.gif',
+        bytes: Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+        width: 480,
+        height: 270,
+        frameCount: 45,
+        duration: const Duration(seconds: 3),
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'emits [exporting, success] with generated $VideoGifResult',
+        setUp: () {
+          when(
+            () => repository.generateGif(
+              videoInfo: longClip,
+              start: const Duration(seconds: 1),
+              end: const Duration(seconds: 4),
+            ),
+          ).thenAnswer((_) async => result);
+        },
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          start: const Duration(seconds: 1),
+          end: const Duration(seconds: 4),
+          isPlaying: true,
+        ),
+        act: (cubit) => cubit.exportGif(),
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            start: const Duration(seconds: 1),
+            end: const Duration(seconds: 4),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.success,
+            videoInfo: longClip,
+            start: const Duration(seconds: 1),
+            end: const Duration(seconds: 4),
+            generatedGif: result,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'emits sizeLimitExceeded when GIF exceeds Fanfou limit',
+        setUp: () {
+          when(
+            () => repository.generateGif(
+              videoInfo: longClip,
+              start: Duration.zero,
+              end: const Duration(seconds: 5),
+            ),
+          ).thenThrow(const VideoGifSizeLimitExceededFailure());
+        },
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+        ),
+        act: (cubit) => cubit.exportGif(),
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.sizeLimitExceeded,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+        ],
+        errors: () => [isA<VideoGifSizeLimitExceededFailure>()],
+      );
+    });
+  });
+}

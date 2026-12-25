@@ -49,6 +49,11 @@ dependencies:
     path: packages/user_api_client
   user_repository:
     path: packages/user_repository
+  video_gif_repository:
+    path: packages/video_gif_repository
+  video_media_client:
+    path: packages/video_media_client
+  video_player: ^2.14.1
 dev_dependencies:
   bloc_lint: ^0.4.4
   bloc_test: ^10.0.0

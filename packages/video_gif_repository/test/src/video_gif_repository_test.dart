@@ -1,0 +1,231 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:image/image.dart' as img;
+import 'package:mocktail/mocktail.dart';
+import 'package:test/test.dart';
+import 'package:video_gif_repository/video_gif_repository.dart';
+import 'package:video_media_client/video_media_client.dart';
+
+class _MockVideoMediaClient extends Mock implements VideoMediaClient {}
+
+void main() {
+  group(VideoGifRepository, () {
+    late VideoMediaClient mediaClient;
+    late Directory tempDir;
+    late VideoGifRepository subject;
+
+    setUp(() async {
+      mediaClient = _MockVideoMediaClient();
+      tempDir = await Directory.systemTemp.createTemp('video-gif-repo-test-');
+      subject = VideoGifRepository(
+        mediaClient: mediaClient,
+        temporaryDirectoryProvider: () async => tempDir,
+      );
+    });
+
+    tearDown(() async {
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    group('loadVideoInfo', () {
+      test('transforms $VideoMetadata into $VideoClipInfo', () async {
+        when(() => mediaClient.getMetadata('/video.mp4')).thenAnswer(
+          (_) async => const VideoMetadata(
+            durationMs: 12000,
+            width: 1080,
+            height: 1920,
+            frameRate: 30,
+          ),
+        );
+
+        final info = await subject.loadVideoInfo('/video.mp4');
+
+        expect(
+          info,
+          equals(
+            const VideoClipInfo(
+              path: '/video.mp4',
+              duration: Duration(seconds: 12),
+              width: 1080,
+              height: 1920,
+              frameRate: 30,
+            ),
+          ),
+        );
+        verify(() => mediaClient.getMetadata('/video.mp4')).called(1);
+      });
+
+      test('throws $VideoGifLoadFailure when metadata is invalid', () {
+        when(() => mediaClient.getMetadata('/bad.mp4')).thenAnswer(
+          (_) async =>
+              const VideoMetadata(durationMs: 0, width: 1080, height: 1920),
+        );
+
+        expect(
+          () => subject.loadVideoInfo('/bad.mp4'),
+          throwsA(isA<VideoGifLoadFailure>()),
+        );
+      });
+    });
+
+    group('loadThumbnails', () {
+      test('requests evenly spaced timestamps and maps thumbnails', () async {
+        when(
+          () => mediaClient.extractThumbnails(
+            videoPath: '/video.mp4',
+            timestampsMs: any(named: 'timestampsMs'),
+            maxHeight: 120,
+          ),
+        ).thenAnswer(
+          (_) async => [
+            VideoThumbnail(
+              timestampMs: 1250,
+              bytes: Uint8List.fromList([1, 2]),
+            ),
+            VideoThumbnail(
+              timestampMs: 3750,
+              bytes: Uint8List.fromList([3, 4]),
+            ),
+          ],
+        );
+
+        final thumbnails = await subject.loadThumbnails(
+          videoPath: '/video.mp4',
+          duration: const Duration(seconds: 5),
+          count: 2,
+        );
+
+        expect(thumbnails, hasLength(2));
+        expect(thumbnails.first.timestamp, const Duration(milliseconds: 1250));
+        verify(
+          () => mediaClient.extractThumbnails(
+            videoPath: '/video.mp4',
+            timestampsMs: [1250, 3750],
+            maxHeight: 120,
+          ),
+        ).called(1);
+      });
+    });
+
+    group('generateGif', () {
+      const clipInfo = VideoClipInfo(
+        path: '/clip.mp4',
+        duration: Duration(seconds: 10),
+        width: 1280,
+        height: 720,
+        frameRate: 30,
+      );
+
+      test('throws $VideoGifInvalidRangeFailure when range exceeds 5s', () {
+        expect(
+          () => subject.generateGif(
+            videoInfo: clipInfo,
+            start: Duration.zero,
+            end: const Duration(seconds: 6),
+          ),
+          throwsA(isA<VideoGifInvalidRangeFailure>()),
+        );
+      });
+
+      test('encodes GIF within budget and deletes temp RGB file', () async {
+        final rawFile = File('${tempDir.path}/raw.rgb');
+        const width = 160;
+        const height = 90;
+        const frameCount = 10;
+        final random = math.Random(7);
+        final rgb = Uint8List(frameCount * width * height * 3);
+        for (var i = 0; i < rgb.length; i++) {
+          rgb[i] = random.nextInt(256);
+        }
+        await rawFile.writeAsBytes(rgb, flush: true);
+
+        when(
+          () => mediaClient.extractRgbFrames(
+            videoPath: '/clip.mp4',
+            startMs: 1000,
+            endMs: 3000,
+            fps: 15,
+            maxDimension: 720,
+          ),
+        ).thenAnswer(
+          (_) async => ExtractedVideoFrames(
+            width: width,
+            height: height,
+            timestampsMs: List<int>.generate(frameCount, (i) => 1000 + i * 200),
+            framesFilePath: rawFile.path,
+          ),
+        );
+
+        // Constrain budget tightly so adaptive Lanczos scaling + binary
+        // refinement must engage.
+        const tightBudget = 60000;
+        final result = await subject.generateGif(
+          videoInfo: clipInfo,
+          start: const Duration(seconds: 1),
+          end: const Duration(seconds: 3),
+          maxBytes: tightBudget,
+        );
+
+        expect(result.bytes.length, lessThanOrEqualTo(tightBudget));
+        expect(result.filePath.endsWith('.gif'), isTrue);
+        expect(File(result.filePath).existsSync(), isTrue);
+        expect(rawFile.existsSync(), isFalse);
+
+        final decoded = img.decodeGif(result.bytes);
+        expect(decoded, isNotNull);
+        expect(decoded!.width, equals(result.width));
+        expect(decoded.height, equals(result.height));
+      });
+
+      test('uses 640px extraction ceiling for 5-second clips', () async {
+        final rawFile = File('${tempDir.path}/five_sec.rgb');
+        const width = 64;
+        const height = 36;
+        const frameCount = 5;
+        await rawFile.writeAsBytes(
+          Uint8List(frameCount * width * height * 3),
+          flush: true,
+        );
+
+        when(
+          () => mediaClient.extractRgbFrames(
+            videoPath: '/clip.mp4',
+            startMs: 0,
+            endMs: 5000,
+            fps: 15,
+            maxDimension: 640,
+          ),
+        ).thenAnswer(
+          (_) async => ExtractedVideoFrames(
+            width: width,
+            height: height,
+            timestampsMs: const [0, 1000, 2000, 3000, 4000],
+            framesFilePath: rawFile.path,
+          ),
+        );
+
+        final result = await subject.generateGif(
+          videoInfo: clipInfo,
+          start: Duration.zero,
+          end: const Duration(seconds: 5),
+        );
+
+        expect(result.width, equals(width));
+        expect(result.height, equals(height));
+        verify(
+          () => mediaClient.extractRgbFrames(
+            videoPath: '/clip.mp4',
+            startMs: 0,
+            endMs: 5000,
+            fps: 15,
+            maxDimension: 640,
+          ),
+        ).called(1);
+      });
+    });
+  });
+}

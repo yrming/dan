@@ -29,6 +29,7 @@ void main() {
     setUp(() {
       statusComposerCubit = _MockStatusComposerCubit();
       when(() => statusComposerCubit.pickPhoto()).thenAnswer((_) async {});
+      when(() => statusComposerCubit.pickVideo()).thenAnswer((_) async {});
       when(() => statusComposerCubit.publish()).thenAnswer((_) async {});
     });
 
@@ -714,6 +715,51 @@ void main() {
       final context = tester.element(find.byType(StatusComposerView));
 
       expect(find.text(context.l10n.statusComposerFailure), findsOneWidget);
+    });
+
+    testWidgets('shows GIF button in compose mode and triggers pickVideo', (
+      tester,
+    ) async {
+      await pumpView(tester);
+      final context = tester.element(find.byType(StatusComposerView));
+
+      expect(
+        find.byTooltip(context.l10n.statusComposerAddGifLabel),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('status-composer-add-gif')));
+      await tester.pump();
+
+      verify(() => statusComposerCubit.pickVideo()).called(1);
+    });
+
+    testWidgets('hides GIF button in reply and repost modes', (tester) async {
+      await pumpView(tester, mode: StatusComposerMode.reply);
+      expect(find.byKey(const Key('status-composer-add-gif')), findsNothing);
+
+      await pumpView(tester, mode: StatusComposerMode.repost);
+      expect(find.byKey(const Key('status-composer-add-gif')), findsNothing);
+    });
+
+    testWidgets('shows a localized toast when video selection fails', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        states: Stream.value(
+          const StatusComposerState(
+            videoSelectionStatus: StatusVideoSelectionStatus.failure,
+          ),
+        ),
+      );
+      await tester.pump();
+      final context = tester.element(find.byType(StatusComposerView));
+
+      expect(
+        find.text(context.l10n.statusComposerVideoPickFailure),
+        findsOneWidget,
+      );
     });
   });
 }

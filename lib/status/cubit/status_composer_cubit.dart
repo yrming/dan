@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:characters/characters.dart';
 import 'package:dan/status/models/status_composer_photo.dart';
 import 'package:dan/status/services/status_photo_picker.dart';
+import 'package:dan/status/services/status_video_picker.dart';
 import 'package:equatable/equatable.dart';
 import 'package:status_repository/status_repository.dart';
 
@@ -13,6 +14,7 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
   factory({
     required StatusRepository statusRepository,
     required StatusPhotoPicker photoPicker,
+    StatusVideoPicker? videoPicker,
     String initialContent = '',
     StatusDraftRepository? draftRepository,
     String? accountId,
@@ -22,6 +24,7 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
     return StatusComposerCubit._(
       statusRepository,
       photoPicker,
+      videoPicker,
       initialContent,
       inReplyToStatusId,
       repostStatusId,
@@ -33,6 +36,7 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
   new _(
     this._statusRepository,
     this._photoPicker,
+    this._videoPicker,
     String initialContent,
     this._inReplyToStatusId,
     this._repostStatusId,
@@ -42,6 +46,7 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
 
   final StatusRepository _statusRepository;
   final StatusPhotoPicker _photoPicker;
+  final StatusVideoPicker? _videoPicker;
   final String? _inReplyToStatusId;
   final String? _repostStatusId;
   final StatusDraftRepository? _draftRepository;
@@ -127,6 +132,10 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
                     StatusPhotoSelectionStatus.unsupportedFormat
             ? StatusPhotoSelectionStatus.idle
             : state.photoSelectionStatus,
+        videoSelectionStatus:
+            state.videoSelectionStatus == StatusVideoSelectionStatus.failure
+            ? StatusVideoSelectionStatus.idle
+            : state.videoSelectionStatus,
       ),
     );
   }
@@ -165,6 +174,82 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
     }
   }
 
+  /// Selects a local video so the presentation layer can open the GIF trimmer.
+  Future<void> pickVideo() async {
+    final videoPicker = _videoPicker;
+    if (videoPicker == null ||
+        _inReplyToStatusId != null ||
+        _repostStatusId != null ||
+        state.isBusy) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        videoSelectionStatus: StatusVideoSelectionStatus.picking,
+        pendingVideoPath: null,
+        submissionStatus: StatusComposerSubmissionStatus.initial,
+      ),
+    );
+    try {
+      final path = await videoPicker.pickVideo();
+      if (isClosed) return;
+      if (path == null) {
+        emit(
+          state.copyWith(
+            videoSelectionStatus: StatusVideoSelectionStatus.idle,
+            pendingVideoPath: null,
+          ),
+        );
+        return;
+      }
+      emit(
+        state.copyWith(
+          videoSelectionStatus: StatusVideoSelectionStatus.selected,
+          pendingVideoPath: path,
+        ),
+      );
+    } on Object catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(error, stackTrace);
+      emit(
+        state.copyWith(
+          videoSelectionStatus: StatusVideoSelectionStatus.failure,
+          pendingVideoPath: null,
+        ),
+      );
+    }
+  }
+
+  /// Clears a consumed pending video path after opening the GIF trimmer.
+  void consumePendingVideo() {
+    if (state.videoSelectionStatus != StatusVideoSelectionStatus.selected &&
+        state.pendingVideoPath == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        videoSelectionStatus: StatusVideoSelectionStatus.idle,
+        pendingVideoPath: null,
+      ),
+    );
+  }
+
+  /// Attaches a generated GIF or local photo to the current draft.
+  void attachPhoto(StatusComposerPhoto photo) {
+    if (_inReplyToStatusId != null || _repostStatusId != null || state.isBusy) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        photo: photo,
+        photoSelectionStatus: StatusPhotoSelectionStatus.idle,
+        videoSelectionStatus: StatusVideoSelectionStatus.idle,
+        pendingVideoPath: null,
+        submissionStatus: StatusComposerSubmissionStatus.initial,
+      ),
+    );
+  }
+
   /// Removes the attachment without discarding the draft text.
   void removePhoto() {
     if (state.isBusy) return;
@@ -172,6 +257,8 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
       state.copyWith(
         clearPhoto: true,
         photoSelectionStatus: StatusPhotoSelectionStatus.idle,
+        videoSelectionStatus: StatusVideoSelectionStatus.idle,
+        pendingVideoPath: null,
         submissionStatus: StatusComposerSubmissionStatus.initial,
       ),
     );

@@ -9,8 +9,10 @@ import 'package:dan/authentication/authentication.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/cubit/status_composer_cubit.dart';
 import 'package:dan/status/models/status_composer_mode.dart';
+import 'package:dan/status/models/status_composer_photo.dart';
 import 'package:dan/status/models/status_text.dart';
 import 'package:dan/status/services/status_photo_picker.dart';
+import 'package:dan/status/services/status_video_picker.dart';
 import 'package:dan/status/widgets/status_composer_photo_picker.dart';
 import 'package:dan/status/widgets/status_composer_text_controller.dart';
 import 'package:dan/status/widgets/status_mention_suggestions.dart';
@@ -73,6 +75,7 @@ class StatusComposerPage extends StatelessWidget {
         final cubit = StatusComposerCubit(
           statusRepository: context.read<StatusRepository>(),
           photoPicker: context.read<StatusPhotoPicker>(),
+          videoPicker: context.read<StatusVideoPicker>(),
           draftRepository: mode == StatusComposerMode.compose
               ? context.read<StatusDraftRepository>()
               : null,
@@ -177,6 +180,10 @@ class _StatusComposerViewState extends State<StatusComposerView> {
                   StatusPhotoSelectionStatus.picking &&
               current.photoSelectionStatus !=
                   StatusPhotoSelectionStatus.picking) ||
+          (previous.videoSelectionStatus ==
+                  StatusVideoSelectionStatus.picking &&
+              current.videoSelectionStatus ==
+                  StatusVideoSelectionStatus.idle) ||
           previous.draftStatus == StatusDraftStatus.loading &&
               current.draftStatus != StatusDraftStatus.loading,
       listener: (context, state) {
@@ -193,6 +200,8 @@ class _StatusComposerViewState extends State<StatusComposerView> {
             previous.draftStatus != current.draftStatus ||
             previous.submissionStatus != current.submissionStatus ||
             previous.photoSelectionStatus != current.photoSelectionStatus ||
+            previous.videoSelectionStatus != current.videoSelectionStatus ||
+            previous.pendingVideoPath != current.pendingVideoPath ||
             previous.failureMessage != current.failureMessage,
         listener: (context, state) {
           if (state.draftStatus == StatusDraftStatus.restored &&
@@ -216,6 +225,19 @@ class _StatusComposerViewState extends State<StatusComposerView> {
           if (state.photoSelectionStatus ==
               StatusPhotoSelectionStatus.failure) {
             showAppToast(context, context.l10n.statusComposerPhotoPickFailure);
+            return;
+          }
+          if (state.videoSelectionStatus ==
+              StatusVideoSelectionStatus.failure) {
+            showAppToast(context, context.l10n.statusComposerVideoPickFailure);
+            return;
+          }
+          if (state.videoSelectionStatus ==
+                  StatusVideoSelectionStatus.selected &&
+              state.pendingVideoPath != null) {
+            final videoPath = state.pendingVideoPath!;
+            context.read<StatusComposerCubit>().consumePendingVideo();
+            unawaited(_openVideoGifEditor(videoPath));
             return;
           }
           switch (state.submissionStatus) {
@@ -417,15 +439,21 @@ class _StatusComposerViewState extends State<StatusComposerView> {
                     ),
                     _ComposerToolbar(
                       isBusy: state.isBusy,
-                      isPicking:
+                      isPickingPhoto:
                           state.photoSelectionStatus ==
                           StatusPhotoSelectionStatus.picking,
+                      isPickingVideo:
+                          state.videoSelectionStatus ==
+                          StatusVideoSelectionStatus.picking,
                       hasPhoto: state.photo != null,
                       onMention: _pickMention,
                       onHashtag: _pickHashtag,
                       remainingCharacters: state.remainingCharacters,
-                      onPick: widget.mode == StatusComposerMode.compose
+                      onPickPhoto: widget.mode == StatusComposerMode.compose
                           ? _pickPhoto
+                          : null,
+                      onPickGif: widget.mode == StatusComposerMode.compose
+                          ? _pickGif
                           : null,
                     ),
                   ],
@@ -505,6 +533,28 @@ class _StatusComposerViewState extends State<StatusComposerView> {
     unawaited(context.read<StatusComposerCubit>().pickPhoto());
   }
 
+  void _pickGif() {
+    FocusScope.of(context).unfocus();
+    unawaited(context.read<StatusComposerCubit>().pickVideo());
+  }
+
+  Future<void> _openVideoGifEditor(String videoPath) async {
+    _textFocusNode.unfocus();
+    final photo = await context.pushNamed<StatusComposerPhoto>(
+      AppRouteName.videoGifEditor,
+      queryParameters: {'path': videoPath},
+    );
+    if (!mounted) return;
+    if (photo != null) {
+      context.read<StatusComposerCubit>().attachPhoto(photo);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _textFocusNode.requestFocus();
+      }
+    });
+  }
+
   void _previewSourcePhoto(String imageUrl) {
     _textFocusNode.unfocus();
     unawaited(
@@ -527,18 +577,22 @@ const _publishIndicatorSize = 16.0;
 class _ComposerToolbar extends StatelessWidget {
   const new({
     required this.isBusy,
-    required this.isPicking,
+    required this.isPickingPhoto,
+    required this.isPickingVideo,
     required this.hasPhoto,
-    required this.onPick,
+    required this.onPickPhoto,
+    required this.onPickGif,
     required this.onMention,
     required this.onHashtag,
     required this.remainingCharacters,
   });
 
   final bool isBusy;
-  final bool isPicking;
+  final bool isPickingPhoto;
+  final bool isPickingVideo;
   final bool hasPhoto;
-  final VoidCallback? onPick;
+  final VoidCallback? onPickPhoto;
+  final VoidCallback? onPickGif;
   final VoidCallback onMention;
   final VoidCallback onHashtag;
   final int remainingCharacters;
@@ -562,15 +616,15 @@ class _ComposerToolbar extends StatelessWidget {
           constraints: BoxConstraints(minHeight: sizing.scaled(48)),
           child: Row(
             children: [
-              if (onPick != null)
+              if (onPickPhoto != null)
                 IconButton(
                   key: const Key('status-composer-add-photo'),
                   tooltip: hasPhoto
                       ? context.l10n.statusComposerReplacePhotoLabel
                       : context.l10n.statusComposerAddPhotoLabel,
                   color: Theme.of(context).colorScheme.primary,
-                  onPressed: isBusy ? null : onPick,
-                  icon: isPicking
+                  onPressed: isBusy ? null : onPickPhoto,
+                  icon: isPickingPhoto
                       ? SizedBox.square(
                           dimension: sizing.scaled(24),
                           child: const CircularProgressIndicator(
@@ -578,6 +632,23 @@ class _ComposerToolbar extends StatelessWidget {
                           ),
                         )
                       : Icon(RemixIcons.image_line, size: sizing.scaled(24)),
+                ),
+              if (onPickGif != null)
+                IconButton(
+                  key: const Key('status-composer-add-gif'),
+                  tooltip: hasPhoto
+                      ? context.l10n.statusComposerReplaceGifLabel
+                      : context.l10n.statusComposerAddGifLabel,
+                  color: Theme.of(context).colorScheme.primary,
+                  onPressed: isBusy ? null : onPickGif,
+                  icon: isPickingVideo
+                      ? SizedBox.square(
+                          dimension: sizing.scaled(24),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(RemixIcons.file_gif_line, size: sizing.scaled(24)),
                 ),
               IconButton(
                 key: const Key('status-composer-mention'),
