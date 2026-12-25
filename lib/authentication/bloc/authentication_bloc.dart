@@ -30,14 +30,27 @@ class AuthenticationBloc
     if (accountId == null) {
       return;
     }
-    await _authenticationRepository.removeAccount(accountId);
+    try {
+      await _authenticationRepository.removeAccount(accountId);
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+      if (emit.isDone) return;
+      final current = _authenticationRepository.currentAuthentication;
+      if (current.activeAccount == null && current.accounts.isNotEmpty) {
+        emit(const AuthenticationRestoreFailure());
+      }
+    }
   }
 
   Future<void> _onAccountSwitchRequested(
     AuthenticationAccountSwitchRequested event,
     Emitter<AuthenticationState> emit,
   ) async {
-    await _authenticationRepository.switchAccount(event.accountId);
+    try {
+      await _authenticationRepository.switchAccount(event.accountId);
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
   }
 
   Future<void> _onSubscriptionRequested(

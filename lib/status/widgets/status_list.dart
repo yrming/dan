@@ -135,6 +135,7 @@ class _StatusListState extends State<StatusList> {
         )
         .firstWhere(
           (state) => state.refreshStatus != StatusRefreshStatus.inProgress,
+          orElse: () => bloc.state,
         );
     bloc.add(const StatusListRefreshRequested());
     await Future.wait<Object?>([minimumDisplayElapsed, refreshCompleted]);
@@ -278,12 +279,14 @@ class _StatusListView extends StatelessWidget {
                     : statuses[index - 1].createdAt,
                 onStatusDelete: () async {
                   final bloc = context.read<StatusListBloc>();
+                  if (bloc.state.deletingStatusIds.contains(status.id)) return;
                   final completed = bloc.stream
                       .skipWhile(
                         (state) => !state.deletingStatusIds.contains(status.id),
                       )
                       .firstWhere(
                         (state) => !state.deletingStatusIds.contains(status.id),
+                        orElse: () => bloc.state,
                       );
                   bloc.add(StatusListStatusDeletionRequested(status.id));
                   final result = await completed;

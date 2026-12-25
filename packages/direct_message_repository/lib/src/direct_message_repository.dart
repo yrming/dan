@@ -43,6 +43,12 @@ class DirectMessageRepository {
     required int limit,
     required int page,
   }) async {
+    if (limit < 1) {
+      throw ArgumentError.value(limit, 'limit', 'Must be positive.');
+    }
+    if (page < 1) {
+      throw ArgumentError.value(page, 'page', 'Must be at least 1.');
+    }
     final response = await _withClient(
       (client) =>
           client.directMessages.conversationList(count: limit, page: page),
@@ -66,6 +72,12 @@ class DirectMessageRepository {
   }) async {
     if (userId.trim().isEmpty) {
       throw ArgumentError.value(userId, 'userId', 'Must not be empty.');
+    }
+    if (limit < 1) {
+      throw ArgumentError.value(limit, 'limit', 'Must be positive.');
+    }
+    if (page < 1) {
+      throw ArgumentError.value(page, 'page', 'Must be at least 1.');
     }
 
     final response = await _withClient(
@@ -102,9 +114,11 @@ class DirectMessageRepository {
       throw ArgumentError.value(messageId, 'messageId', 'Must not be empty.');
     }
 
-    await _withClient((client) => client.directMessages.destroy(messageId));
     final accountId = _activeAccountIdProvider();
-    if (accountId != null && accountId.isNotEmpty) {
+    await _withClient((client) => client.directMessages.destroy(messageId));
+    if (accountId != null &&
+        accountId.isNotEmpty &&
+        !_messageChangesController.isClosed) {
       _messageChangesController.add(
         DirectMessageDeleted(accountId: accountId, messageId: messageId),
       );

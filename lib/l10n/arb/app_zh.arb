@@ -23,6 +23,14 @@
             }
         }
     },
+    "mineNavigationLabelWithUnreadCount": "我的，{count} 条未读",
+    "@mineNavigationLabelWithUnreadCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
     "createStatusLabel": "发布新消息",
     "statusComposerPageTitle": "发布消息",
     "statusComposerKeepDraftTitle": "保留当前内容？",

@@ -13,8 +13,10 @@ class StatusPhotoUploadPreparer {
   const StatusPhotoUploadPreparer({
     this.maxBytes = 4194304,
     this.maxGifBytes = 3145728,
+    this.maxInputBytes = 52428800,
   }) : assert(maxBytes > 0, 'The upload limit must be positive.'),
-       assert(maxGifBytes > 0, 'The GIF upload limit must be positive.');
+       assert(maxGifBytes > 0, 'The GIF upload limit must be positive.'),
+       assert(maxInputBytes > 0, 'The input byte limit must be positive.');
 
   /// Maximum number of bytes sent to the photo endpoint.
   final int maxBytes;
@@ -22,12 +24,17 @@ class StatusPhotoUploadPreparer {
   /// Maximum encoded GIF size, in bytes.
   final int maxGifBytes;
 
+  /// Maximum raw input file size allowed before decoding into memory.
+  final int maxInputBytes;
+
   /// Keeps small files intact and compresses larger files off the main isolate.
   Future<PreparedStatusPhoto> prepare(File source) async {
     Directory? temporaryDirectory;
     try {
       final length = await source.length();
-      if (length == 0) throw const StatusRepositoryPhotoPreparationFailure();
+      if (length == 0 || length > maxInputBytes) {
+        throw const StatusRepositoryPhotoPreparationFailure();
+      }
       final handle = await source.open();
       final StatusPhotoFormat format;
       try {

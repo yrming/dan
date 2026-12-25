@@ -126,7 +126,7 @@ void main() {
         ).thenThrow(const UserApiClientUnknownFailure());
         await expectLater(
           subject.getFriends('owner', page: 2),
-          throwsA(isA<UserApiClientUnknownFailure>()),
+          throwsA(isA<UserRepositoryUnknownFailure>()),
         );
       });
     });
@@ -153,7 +153,7 @@ void main() {
         ).thenThrow(const UserApiClientUnknownFailure());
         await expectLater(
           subject.getFollowers('owner', page: 2),
-          throwsA(isA<UserApiClientUnknownFailure>()),
+          throwsA(isA<UserRepositoryUnknownFailure>()),
         );
       });
     });
@@ -215,7 +215,7 @@ void main() {
         ).thenThrow(const UserApiClientUnknownFailure());
         await expectLater(
           subject.setFollowing('peer', following: true),
-          throwsA(isA<UserApiClientUnknownFailure>()),
+          throwsA(isA<UserRepositoryUnknownFailure>()),
         );
         expect(subject.getCachedUser(_profile.id), _profile);
       });
@@ -227,6 +227,34 @@ void main() {
 
         expect(subject.getCachedUser(_summary.id), _summary);
       });
+
+      test('clearCache removes all cached profiles', () {
+        subject
+          ..cacheUser(_profile)
+          ..clearCache();
+
+        expect(subject.getCachedUser(_profile.id), isNull);
+      });
+
+      test(
+        'removeBlockedUser maps API errors to $BlockActionFailure',
+        () async {
+          when(() => userApiClient.removeBlockedUser('peer')).thenThrow(
+            const UserApiClientApiFailure(statusCode: 403, message: 'denied'),
+          );
+
+          await expectLater(
+            subject.removeBlockedUser('peer'),
+            throwsA(
+              isA<BlockActionFailure>().having(
+                (e) => e.message,
+                'message',
+                'denied',
+              ),
+            ),
+          );
+        },
+      );
 
       test(
         'retains existing profile fields when a later summary omits them',

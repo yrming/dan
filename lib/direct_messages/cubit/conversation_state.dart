@@ -110,7 +110,9 @@ final class ConversationLoadSuccess extends ConversationState {
     Object? failureMessage = _unset,
   }) {
     return ConversationLoadSuccess(
-      messages: messages ?? this.messages,
+      messages: messages == null
+          ? this.messages
+          : List<DirectMessage>.unmodifiable(messages),
       peerScreenName: peerScreenName ?? this.peerScreenName,
       hasMore: hasMore ?? this.hasMore,
       nextPage: nextPage == _unset ? this.nextPage : nextPage as int?,

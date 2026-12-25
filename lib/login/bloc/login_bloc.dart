@@ -1,6 +1,6 @@
 import 'package:authentication_repository/authentication_repository.dart';
 import 'package:bloc/bloc.dart';
-import 'package:dan/authentication/oauth/oauth_authorization_service.dart';
+import 'package:dan/authentication/authentication.dart';
 import 'package:equatable/equatable.dart';
 
 part 'login_event.dart';

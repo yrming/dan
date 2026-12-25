@@ -71,22 +71,24 @@ class _AccountSwitcherSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: AppSpacing.md,
-      children: [
-        _AccountSwitcherGroup(
-          children: [
-            for (final account in accounts)
-              _AccountSwitcherAccountItem(
-                account: account,
-                selected: account.id == activeAccountId,
-                onPressed: () => onAccountSelected(account.id),
-              ),
-            _AccountSwitcherAddItem(onPressed: onAddAccountPressed),
-          ],
-        ),
-      ],
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpacing.md,
+        children: [
+          _AccountSwitcherGroup(
+            children: [
+              for (final account in accounts)
+                _AccountSwitcherAccountItem(
+                  account: account,
+                  selected: account.id == activeAccountId,
+                  onPressed: () => onAccountSelected(account.id),
+                ),
+              _AccountSwitcherAddItem(onPressed: onAddAccountPressed),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

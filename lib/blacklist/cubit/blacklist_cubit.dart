@@ -39,12 +39,14 @@ final class BlacklistState extends Equatable {
     String? actionFailureMessage,
   }) => BlacklistState(
     status: status ?? this.status,
-    users: users ?? this.users,
+    users: users == null ? this.users : List<UserProfile>.unmodifiable(users),
     loadingMore: loadingMore ?? this.loadingMore,
     loadMoreError: loadMoreError ?? this.loadMoreError,
     requestFailureMessage: requestFailureMessage,
     hasMore: hasMore ?? this.hasMore,
-    removingIds: removingIds ?? this.removingIds,
+    removingIds: removingIds == null
+        ? this.removingIds
+        : Set<String>.unmodifiable(removingIds),
     actionFailureCount: actionFailureCount ?? this.actionFailureCount,
     actionFailureMessage: actionFailureMessage,
   );
@@ -94,7 +96,7 @@ class BlacklistCubit extends Cubit<BlacklistState> {
         state.copyWith(
           removingIds: {...state.removingIds}..remove(userId),
           actionFailureCount: state.actionFailureCount + 1,
-          actionFailureMessage: error is FollowActionFailure
+          actionFailureMessage: error is BlockActionFailure
               ? error.message
               : null,
         ),

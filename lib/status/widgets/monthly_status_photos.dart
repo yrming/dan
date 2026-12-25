@@ -27,18 +27,20 @@ class MonthlyStatusPhotos extends StatelessWidget {
       final date = tryParseFanfouCreatedAt(status.createdAt);
       groups.putIfAbsent((date?.year, date?.month), () => []).add(status);
     }
-    final rows = <Widget>[];
+    final rows = <_MonthlyPhotoRowData>[];
     final gallery = StatusImageGallery(
       statuses: groups.values.expand((photos) => photos),
     );
+    final currentYear = DateTime.now().year;
     int? previousYear;
     for (final entry in groups.entries) {
       final (year, month) = entry.key;
       final photos = entry.value;
       for (var offset = 0; offset < photos.length; offset += 3) {
+        final end = offset + 3 > photos.length ? photos.length : offset + 3;
         rows.add(
-          MonthlyPhotoRow(
-            key: ValueKey(photos[offset].id),
+          _MonthlyPhotoRowData(
+            firstStatusId: photos[offset].id,
             monthLabel: offset == 0
                 ? month == null
                       ? '—'
@@ -47,15 +49,12 @@ class MonthlyStatusPhotos extends StatelessWidget {
             yearLabel:
                 offset == 0 &&
                     year != null &&
-                    year != (previousYear ?? DateTime.now().year)
+                    year != (previousYear ?? currentYear)
                 ? '$year年'
                 : null,
             startsMonth: offset == 0,
-            endsMonth: offset + 3 >= photos.length,
-            children: [
-              for (final status in photos.skip(offset).take(3))
-                _Photo(status: status, gallery: gallery),
-            ],
+            endsMonth: end >= photos.length,
+            statuses: photos.sublist(offset, end),
           ),
         );
       }
@@ -63,9 +62,40 @@ class MonthlyStatusPhotos extends StatelessWidget {
     }
     return SliverList.builder(
       itemCount: rows.length,
-      itemBuilder: (context, index) => rows[index],
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        return MonthlyPhotoRow(
+          key: ValueKey(row.firstStatusId),
+          monthLabel: row.monthLabel,
+          yearLabel: row.yearLabel,
+          startsMonth: row.startsMonth,
+          endsMonth: row.endsMonth,
+          children: [
+            for (final status in row.statuses)
+              _Photo(status: status, gallery: gallery),
+          ],
+        );
+      },
     );
   }
+}
+
+final class _MonthlyPhotoRowData {
+  const new({
+    required this.firstStatusId,
+    required this.monthLabel,
+    required this.yearLabel,
+    required this.startsMonth,
+    required this.endsMonth,
+    required this.statuses,
+  });
+
+  final String firstStatusId;
+  final String? monthLabel;
+  final String? yearLabel;
+  final bool startsMonth;
+  final bool endsMonth;
+  final List<status_repository.Status> statuses;
 }
 
 /// Shared geometry for album rows and their loading placeholders.

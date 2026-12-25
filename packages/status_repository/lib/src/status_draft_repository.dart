@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 import 'package:status_draft_storage/status_draft_storage.dart';
+import 'package:status_repository/src/exceptions/exceptions.dart';
 
 /// A saved original status, including an optional photo.
 final class StatusDraft extends Equatable {
@@ -41,27 +42,61 @@ class StatusDraftRepository {
 
   final StatusDraftStorage _storage;
 
+  void _validateAccountId(String accountId) {
+    if (accountId.trim().isEmpty) {
+      throw ArgumentError.value(accountId, 'accountId', 'Must not be empty.');
+    }
+  }
+
   /// Loads a draft belonging to one account.
   Future<StatusDraft?> load(String accountId) async {
-    final draft = await _storage.read(accountId);
-    if (draft == null) return null;
-    return StatusDraft(
-      content: draft.content,
-      photoPath: draft.photoPath,
-      photoBytes: draft.photoBytes,
-    );
+    _validateAccountId(accountId);
+    try {
+      final draft = await _storage.read(accountId);
+      if (draft == null) return null;
+      return StatusDraft(
+        content: draft.content,
+        photoPath: draft.photoPath,
+        photoBytes: draft.photoBytes,
+      );
+    } on Exception catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        StatusRepositoryDraftFailure(cause: error),
+        stackTrace,
+      );
+    }
   }
 
   /// Saves text and a durable copy of the selected photo.
-  Future<void> save(String accountId, StatusDraft draft) => _storage.write(
-    accountId,
-    StoredStatusDraft(
-      content: draft.content,
-      photoPath: draft.photoPath,
-      photoBytes: draft.photoBytes,
-    ),
-  );
+  Future<void> save(String accountId, StatusDraft draft) async {
+    _validateAccountId(accountId);
+    try {
+      await _storage.write(
+        accountId,
+        StoredStatusDraft(
+          content: draft.content,
+          photoPath: draft.photoPath,
+          photoBytes: draft.photoBytes,
+        ),
+      );
+    } on Exception catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        StatusRepositoryDraftFailure(cause: error),
+        stackTrace,
+      );
+    }
+  }
 
   /// Clears a discarded or published draft.
-  Future<void> clear(String accountId) => _storage.delete(accountId);
+  Future<void> clear(String accountId) async {
+    _validateAccountId(accountId);
+    try {
+      await _storage.delete(accountId);
+    } on Exception catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        StatusRepositoryDraftFailure(cause: error),
+        stackTrace,
+      );
+    }
+  }
 }

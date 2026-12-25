@@ -49,9 +49,8 @@ class DirectMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final colorScheme = Theme.of(context).colorScheme;
     final bubbleColor = isSentByActiveAccount
-        ? colorScheme.primary
+        ? colors.directMessageOutgoingBubble
         : colors.directMessageIncomingBubble;
     final textColor = colors.textBase;
     final screenWidth = MediaQuery.sizeOf(context).width;

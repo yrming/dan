@@ -27,10 +27,14 @@ import 'package:material_ui/material_ui.dart' show Durations, Easing;
 import 'package:status_repository/status_repository.dart' as status_repository;
 
 /// Creates the application router.
-GoRouter createAppRouter(AuthenticationBloc authenticationBloc) {
+GoRouter createAppRouter(
+  AuthenticationBloc authenticationBloc, {
+  Listenable? refreshListenable,
+}) {
   return GoRouter(
     initialLocation: AppRoutePath.home,
-    refreshListenable: GoRouterRefreshStream(authenticationBloc.stream),
+    refreshListenable:
+        refreshListenable ?? GoRouterRefreshStream(authenticationBloc.stream),
     redirect: (context, state) {
       final authenticationState = authenticationBloc.state;
       final path = state.uri.path;
@@ -221,7 +225,11 @@ GoRouter createAppRouter(AuthenticationBloc authenticationBloc) {
       ),
       StatefulShellRoute.indexedStack(
         pageBuilder: (context, state, navigationShell) {
-          final activeAccountId = _activeAccount(authenticationBloc.state)!.id;
+          final activeAccount = _activeAccount(authenticationBloc.state);
+          if (activeAccount == null) {
+            return _buildNoTransitionPage(state, const SizedBox.shrink());
+          }
+          final activeAccountId = activeAccount.id;
           return CupertinoPage<void>(
             key: ValueKey((state.pageKey, activeAccountId)),
             child: AppShell(
@@ -290,16 +298,25 @@ GoRouter createAppRouter(AuthenticationBloc authenticationBloc) {
               GoRoute(
                 name: AppRouteName.mine,
                 path: AppRoutePath.mine,
-                pageBuilder: (context, state) => _buildNoTransitionPage(
-                  state,
-                  _buildLoggedPage(
-                    routeName: AppRouteName.mine,
-                    state: state,
-                    child: MinePage(
-                      activeAccount: _activeAccount(authenticationBloc.state)!,
+                pageBuilder: (context, state) {
+                  final activeAccount = _activeAccount(
+                    authenticationBloc.state,
+                  );
+                  if (activeAccount == null) {
+                    return _buildNoTransitionPage(
+                      state,
+                      const SizedBox.shrink(),
+                    );
+                  }
+                  return _buildNoTransitionPage(
+                    state,
+                    _buildLoggedPage(
+                      routeName: AppRouteName.mine,
+                      state: state,
+                      child: MinePage(activeAccount: activeAccount),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
           ),

@@ -344,7 +344,8 @@ class _ProfileContent extends StatelessWidget {
         confirmAction: AppDialogAction(
           label: followLabel,
           color: context.appColors.wechatLinkText!,
-          onPressed: () {},
+          onPressed: () =>
+              unawaited(context.read<UserProfileCubit>().toggleFollowing()),
         ),
       ),
     );

@@ -30,7 +30,7 @@ class DefaultStatusImageActionsService implements StatusImageActionsService {
   Future<void> share(String imageUrl) async {
     try {
       final file = await _cacheManager.getSingleFile(imageUrl);
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+      await _shareImage(ShareParams(files: [XFile(file.path)]));
     } on Object {
       throw const StatusImageShareFailure();
     }

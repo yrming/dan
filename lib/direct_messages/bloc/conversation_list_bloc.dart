@@ -103,8 +103,9 @@ class ConversationListBloc
     );
     try {
       final page = await _fetchPage(page: 1);
+      if (emit.isDone) return;
       final conversations = page.conversations.isEmpty
-          ? state.conversations
+          ? const <DirectMessageConversation>[]
           : _mergeConversations(page.conversations, state.conversations);
       emit(
         state.copyWith(
@@ -119,6 +120,7 @@ class ConversationListBloc
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           refreshStatus: ConversationRefreshStatus.failure,
@@ -143,12 +145,12 @@ class ConversationListBloc
     }
 
     final requestPage = state.nextPage!;
-    final previousConversations = state.conversations;
     emit(state.copyWith(loadMoreStatus: ConversationLoadMoreStatus.inProgress));
     try {
       final page = await _fetchPage(page: requestPage);
+      if (emit.isDone) return;
       final conversations = _mergeConversations(
-        previousConversations,
+        state.conversations,
         page.conversations,
       );
       final nextPage = page.nextPage;
@@ -164,6 +166,7 @@ class ConversationListBloc
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           loadMoreStatus: ConversationLoadMoreStatus.failure,
@@ -185,6 +188,7 @@ class ConversationListBloc
     if (state.status != ConversationListStatus.success) return;
     try {
       final page = await _fetchPage(page: 1);
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           conversations: _mergeConversations(
@@ -214,7 +218,9 @@ class ConversationListBloc
       status: page.conversations.isEmpty
           ? ConversationListStatus.empty
           : ConversationListStatus.success,
-      conversations: page.conversations,
+      conversations: List<DirectMessageConversation>.unmodifiable(
+        page.conversations,
+      ),
       hasMore: page.hasMore,
       nextPage: page.nextPage,
     );
@@ -234,6 +240,8 @@ class ConversationListBloc
         () => conversation,
       );
     }
-    return conversationsByUserId.values.toList();
+    return List<DirectMessageConversation>.unmodifiable(
+      conversationsByUserId.values,
+    );
   }
 }

@@ -101,13 +101,20 @@ class AppView extends StatefulWidget {
 
 class _AppViewState extends State<AppView> {
   late GoRouter _router;
+  late final GoRouterRefreshStream _routerRefreshStream;
   late final AppLifecycleListener _lifecycleListener;
   String? _lastActiveAccountId;
 
   @override
   void initState() {
     super.initState();
-    _router = createAppRouter(context.read<AuthenticationBloc>());
+    final authenticationBloc = context.read<AuthenticationBloc>();
+    _lastActiveAccountId = _activeAccountId(authenticationBloc.state);
+    _routerRefreshStream = GoRouterRefreshStream(authenticationBloc.stream);
+    _router = createAppRouter(
+      authenticationBloc,
+      refreshListenable: _routerRefreshStream,
+    );
     _lifecycleListener = AppLifecycleListener(onResume: _handleAppResumed);
   }
 
@@ -118,17 +125,23 @@ class _AppViewState extends State<AppView> {
   void _replaceRouter() {
     final authenticationBloc = context.read<AuthenticationBloc>();
     final previousRouter = _router;
-    final nextRouter = createAppRouter(authenticationBloc);
+    final nextRouter = createAppRouter(
+      authenticationBloc,
+      refreshListenable: _routerRefreshStream,
+    );
     setState(() {
       _router = nextRouter;
     });
-    previousRouter.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      previousRouter.dispose();
+    });
   }
 
   @override
   void dispose() {
     _lifecycleListener.dispose();
     _router.dispose();
+    _routerRefreshStream.dispose();
     super.dispose();
   }
 
@@ -139,15 +152,19 @@ class _AppViewState extends State<AppView> {
           _activeAccountId(previous) != _activeAccountId(current),
       listener: (context, state) {
         final notificationCountsCubit = context.read<NotificationCountsCubit>();
+        final userRepository = context.read<UserRepository>();
         final accountId = _activeAccountId(state);
         final previousAccountId = _lastActiveAccountId;
         _lastActiveAccountId = accountId;
+        userRepository.clearCache();
         if (accountId == null) {
           notificationCountsCubit.reset();
         } else {
           unawaited(notificationCountsCubit.accountChanged(accountId));
         }
-        if (accountId != null && accountId != previousAccountId) {
+        if (accountId != null &&
+            previousAccountId != null &&
+            accountId != previousAccountId) {
           _replaceRouter();
           _router.go(AppRoutePath.home);
         }

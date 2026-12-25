@@ -34,6 +34,18 @@ class VideoGifEditorView extends StatelessWidget {
     return BlocConsumer<VideoGifEditorCubit, VideoGifEditorState>(
       listenWhen: (previous, current) =>
           previous.exportStatus != current.exportStatus,
+      buildWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.videoInfo != current.videoInfo ||
+          previous.start != current.start ||
+          previous.end != current.end ||
+          previous.isPlaying != current.isPlaying ||
+          previous.isScrubbing != current.isScrubbing ||
+          previous.thumbnailsBySlot != current.thumbnailsBySlot ||
+          previous.thumbnailsLoading != current.thumbnailsLoading ||
+          previous.exportStatus != current.exportStatus ||
+          previous.generatedGif != current.generatedGif ||
+          (current.isScrubbing && previous.playhead != current.playhead),
       listener: (context, state) {
         switch (state.exportStatus) {
           case VideoGifExportStatus.success:
@@ -278,51 +290,58 @@ class _ReadyEditorBody extends StatelessWidget {
                     ),
                   ],
                 ),
-                VideoTrimTimeline(
-                  totalDuration: videoInfo.duration,
-                  minSelectionDuration: state.minSelectionDuration,
-                  maxSelectionDuration: state.maxSelectionDuration,
-                  start: state.start,
-                  end: state.end,
-                  playhead: state.playhead,
-                  aspectRatio: videoInfo.aspectRatio,
-                  thumbnailsBySlot: state.thumbnailsBySlot,
-                  thumbnailsLoading: state.thumbnailsLoading,
-                  enabled: !state.isExporting,
-                  startHandleLabel: l10n.videoGifEditorTrimStartHandleLabel,
-                  endHandleLabel: l10n.videoGifEditorTrimEndHandleLabel,
-                  moveSelectionLabel: l10n.videoGifEditorMoveSelectionLabel,
-                  loadingLabel: l10n.videoGifEditorLoadingLabel,
-                  onVisibleSlotsChanged:
-                      ({
-                        required totalSlots,
-                        required firstSlot,
-                        required lastSlot,
-                        required maxHeight,
-                      }) => unawaited(
-                        context
-                            .read<VideoGifEditorCubit>()
-                            .ensureThumbnailsLoaded(
-                              totalSlots: totalSlots,
-                              firstSlot: firstSlot,
-                              lastSlot: lastSlot,
-                              maxHeight: maxHeight,
-                            ),
-                      ),
-                  onRangeChanged:
-                      ({
-                        required start,
-                        required end,
-                        required scrubPosition,
-                        required isScrubbing,
-                      }) => context.read<VideoGifEditorCubit>().updateRange(
-                        start: start,
-                        end: end,
-                        scrubPosition: scrubPosition,
-                        isScrubbing: isScrubbing,
-                      ),
-                  onScrubEnd: () =>
-                      context.read<VideoGifEditorCubit>().finishScrubbing(),
+                BlocSelector<
+                  VideoGifEditorCubit,
+                  VideoGifEditorState,
+                  Duration
+                >(
+                  selector: (current) => current.playhead,
+                  builder: (context, playhead) => VideoTrimTimeline(
+                    totalDuration: videoInfo.duration,
+                    minSelectionDuration: state.minSelectionDuration,
+                    maxSelectionDuration: state.maxSelectionDuration,
+                    start: state.start,
+                    end: state.end,
+                    playhead: playhead,
+                    aspectRatio: videoInfo.aspectRatio,
+                    thumbnailsBySlot: state.thumbnailsBySlot,
+                    thumbnailsLoading: state.thumbnailsLoading,
+                    enabled: !state.isExporting,
+                    startHandleLabel: l10n.videoGifEditorTrimStartHandleLabel,
+                    endHandleLabel: l10n.videoGifEditorTrimEndHandleLabel,
+                    moveSelectionLabel: l10n.videoGifEditorMoveSelectionLabel,
+                    loadingLabel: l10n.videoGifEditorLoadingLabel,
+                    onVisibleSlotsChanged:
+                        ({
+                          required totalSlots,
+                          required firstSlot,
+                          required lastSlot,
+                          required maxHeight,
+                        }) => unawaited(
+                          context
+                              .read<VideoGifEditorCubit>()
+                              .ensureThumbnailsLoaded(
+                                totalSlots: totalSlots,
+                                firstSlot: firstSlot,
+                                lastSlot: lastSlot,
+                                maxHeight: maxHeight,
+                              ),
+                        ),
+                    onRangeChanged:
+                        ({
+                          required start,
+                          required end,
+                          required scrubPosition,
+                          required isScrubbing,
+                        }) => context.read<VideoGifEditorCubit>().updateRange(
+                          start: start,
+                          end: end,
+                          scrubPosition: scrubPosition,
+                          isScrubbing: isScrubbing,
+                        ),
+                    onScrubEnd: () =>
+                        context.read<VideoGifEditorCubit>().finishScrubbing(),
+                  ),
                 ),
               ],
             ),

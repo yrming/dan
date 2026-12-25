@@ -44,8 +44,18 @@ class VideoMediaChannelHandler(private val context: Context) {
 
   private fun postSuccess(result: MethodChannel.Result, payload: Any?) {
     mainHandler.post {
-      if (!disposed) result.success(payload)
+      if (!disposed) {
+        result.success(payload)
+      } else {
+        cleanupOrphanedFramesFile(payload)
+      }
     }
+  }
+
+  private fun cleanupOrphanedFramesFile(payload: Any?) {
+    val map = payload as? Map<*, *> ?: return
+    val path = map["framesFilePath"] as? String ?: return
+    runCatching { File(path).delete() }
   }
 
   private fun postError(result: MethodChannel.Result, code: String, message: String?) {
@@ -238,6 +248,9 @@ class VideoMediaChannelHandler(private val context: Context) {
       try {
         BufferedOutputStream(FileOutputStream(outputFile)).use { out ->
           for (i in 0 until frameCount) {
+            if (disposed) {
+              throw IllegalStateException("Video media handler disposed during frame extraction.")
+            }
             val requestedMs = min(maxTimeMs, startMs + (i * stepMs).roundToInt())
             val timeUs = max(0, requestedMs).toLong() * 1000L
             val decoded = decodeScaledFrame(

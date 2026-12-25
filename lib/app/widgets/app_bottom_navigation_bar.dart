@@ -89,7 +89,11 @@ class AppBottomNavigationBar extends StatelessWidget {
               ),
               _BottomNavigationItem(
                 label: context.l10n.userProfileTabLabel,
-                semanticLabel: context.l10n.userProfilePageTitle,
+                semanticLabel: (mineBadgeCount ?? 0) > 0
+                    ? context.l10n.mineNavigationLabelWithUnreadCount(
+                        mineBadgeCount!,
+                      )
+                    : context.l10n.userProfilePageTitle,
                 tab: AppShellTab.mine,
                 selectedTab: selectedTab,
                 onTap: onTabSelected,

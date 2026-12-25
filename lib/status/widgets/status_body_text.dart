@@ -74,7 +74,8 @@ class _StatusBodyTextState extends State<StatusBodyText> {
   void didUpdateWidget(covariant StatusBodyText oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.text != oldWidget.text ||
-        widget.externalLinkLauncher != oldWidget.externalLinkLauncher) {
+        widget.externalLinkLauncher != oldWidget.externalLinkLauncher ||
+        widget.onHashtagTap != oldWidget.onHashtagTap) {
       _configureParts();
     }
   }

@@ -315,42 +315,51 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                             }
                             return false;
                           },
-                          child: ListView.builder(
-                            key: const Key('video-trim-filmstrip-scroll'),
-                            controller: _scrollController,
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: handleW,
-                            ),
-                            physics: widget.enabled && isScrollable
-                                ? const ClampingScrollPhysics()
-                                : const NeverScrollableScrollPhysics(),
-                            itemExtent: tileWidth,
-                            itemCount: slotCount,
-                            itemBuilder: (context, index) {
-                              final thumbnail = widget.thumbnailsBySlot[index];
-                              if (thumbnail == null) {
-                                if (widget.thumbnailsLoading) {
-                                  return AppShimmer(
-                                    semanticLabel: widget.loadingLabel,
-                                    child: const SizedBox.expand(
-                                      child: ColoredBox(color: Colors.white),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (widget.thumbnailsLoading &&
+                                  widget.thumbnailsBySlot.length < slotCount)
+                                AppShimmer(
+                                  semanticLabel: widget.loadingLabel,
+                                  child: const SizedBox.expand(
+                                    child: ColoredBox(color: Colors.white),
+                                  ),
+                                ),
+                              ListView.builder(
+                                key: const Key('video-trim-filmstrip-scroll'),
+                                controller: _scrollController,
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: handleW,
+                                ),
+                                physics: widget.enabled && isScrollable
+                                    ? const ClampingScrollPhysics()
+                                    : const NeverScrollableScrollPhysics(),
+                                itemExtent: tileWidth,
+                                itemCount: slotCount,
+                                itemBuilder: (context, index) {
+                                  final thumbnail =
+                                      widget.thumbnailsBySlot[index];
+                                  if (thumbnail == null) {
+                                    return widget.thumbnailsLoading
+                                        ? const SizedBox.expand()
+                                        : ColoredBox(
+                                            color: colors.groupedBackground,
+                                          );
+                                  }
+                                  return Image.memory(
+                                    thumbnail.bytes,
+                                    fit: BoxFit.cover,
+                                    gaplessPlayback: true,
+                                    excludeFromSemantics: true,
+                                    errorBuilder: (_, _, _) => ColoredBox(
+                                      color: colors.groupedBackground,
                                     ),
                                   );
-                                }
-                                return ColoredBox(
-                                  color: colors.groupedBackground,
-                                );
-                              }
-                              return Image.memory(
-                                thumbnail.bytes,
-                                fit: BoxFit.cover,
-                                gaplessPlayback: true,
-                                excludeFromSemantics: true,
-                                errorBuilder: (_, _, _) =>
-                                    ColoredBox(color: colors.groupedBackground),
-                              );
-                            },
+                                },
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -764,7 +773,10 @@ class _TimelineOverviewBar extends StatelessWidget {
                   child: ColoredBox(color: colors.groupedBackground),
                 ),
                 Positioned(
-                  left: windowLeft.clamp(0.0, width - windowWidth),
+                  left: windowLeft.clamp(
+                    0.0,
+                    math.max<double>(0, width - windowWidth),
+                  ),
                   top: 0,
                   bottom: 0,
                   width: windowWidth.clamp(0.0, width),
@@ -776,7 +788,10 @@ class _TimelineOverviewBar extends StatelessWidget {
                   ),
                 ),
                 Positioned(
-                  left: selLeft.clamp(0.0, width - selWidth),
+                  left: selLeft.clamp(
+                    0.0,
+                    math.max<double>(0, width - selWidth),
+                  ),
                   top: 0,
                   bottom: 0,
                   width: selWidth.clamp(0.0, width),

@@ -55,7 +55,7 @@ void main() {
         const Color(0xFF099B4B),
       );
       expect(AppColors.danDark.wechatLinkText, const Color(0xFF7D90A9));
-      expect(AppColors.danDark.directMessageLinkText, const Color(0xFF375082));
+      expect(AppColors.danDark.directMessageLinkText, const Color(0xFF93B8FF));
       expect(
         AppColors.danDark.wechatStatusActionBackground,
         const Color(0xFF202020),

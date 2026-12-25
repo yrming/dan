@@ -188,12 +188,11 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
 
     final requestVersion = _requestVersion;
     final cursor = state.nextCursor;
-    final previousStatuses = state.statuses;
     emit(state.copyWith(loadMoreStatus: StatusLoadMoreStatus.inProgress));
     try {
       final page = await _fetchPage(maxId: cursor);
       if (emit.isDone || requestVersion != _requestVersion) return;
-      final statuses = _mergeStatuses(previousStatuses, page.statuses);
+      final statuses = _mergeStatuses(state.statuses, page.statuses);
       final nextCursor = page.nextCursor;
       final hasMore =
           page.hasMore && nextCursor != null && nextCursor != cursor;
@@ -263,6 +262,7 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
     );
     try {
       await _statusRepository.deleteStatus(event.statusId);
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           deletingStatusIds: state.deletingStatusIds.difference({
@@ -272,6 +272,7 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           deletingStatusIds: state.deletingStatusIds.difference({
@@ -316,6 +317,7 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
           currentStatus: status,
         );
       }
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           updatingFavoriteStatusIds: state.updatingFavoriteStatusIds.difference(
@@ -329,6 +331,7 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           updatingFavoriteStatusIds: state.updatingFavoriteStatusIds.difference(

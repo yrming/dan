@@ -488,6 +488,7 @@ void main() {
         protected: true,
         following: false,
       );
+      when(() => userProfileCubit.toggleFollowing()).thenAnswer((_) async {});
       await pumpView(tester, const UserProfileLoadSuccess(profile: profile));
       final context = tester.element(find.text(profile.name));
       final l10n = context.l10n;
@@ -529,6 +530,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l10n.userProfileProtectedDialogTitle), findsNothing);
       }
+      verify(() => userProfileCubit.toggleFollowing()).called(3);
     });
 
     for (final gender in const ['男', '女', null]) {

@@ -87,7 +87,9 @@ final class ConversationListState extends Equatable {
   }) {
     return ConversationListState(
       status: status ?? this.status,
-      conversations: conversations ?? this.conversations,
+      conversations: conversations == null
+          ? this.conversations
+          : List<DirectMessageConversation>.unmodifiable(conversations),
       hasMore: hasMore ?? this.hasMore,
       nextPage: nextPage == _unset ? this.nextPage : nextPage as int?,
       loadMoreStatus: loadMoreStatus ?? this.loadMoreStatus,

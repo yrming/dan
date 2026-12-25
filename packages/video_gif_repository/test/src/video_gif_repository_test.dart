@@ -262,11 +262,14 @@ void main() {
       test(
         'prunes stale generated GIF files and preserves portrait ratio',
         () async {
-          // Seed 4 old GIF files to verify pruning trims stale outputs.
+          // Seed 4 old generated GIF files plus 1 unrelated GIF to verify
+          // pruning trims only stale video_*.gif outputs.
           for (var i = 0; i < 4; i++) {
-            final stale = File('${tempDir.path}/old_$i.gif');
+            final stale = File('${tempDir.path}/video_old_$i.gif');
             await stale.writeAsBytes([1, 2, 3], flush: true);
           }
+          final unrelated = File('${tempDir.path}/keep.gif');
+          await unrelated.writeAsBytes([4, 5, 6], flush: true);
 
           const portraitClip = VideoClipInfo(
             path: '/portrait.mp4',
@@ -312,13 +315,67 @@ void main() {
 
           expect(result.bytes.length, lessThanOrEqualTo(45000));
           expect(result.width / result.height, closeTo(width / height, 0.08));
-          final remainingGifs = tempDir
+          final remainingGeneratedGifs = tempDir
               .listSync()
               .whereType<File>()
-              .where((f) => f.path.endsWith('.gif'))
+              .where((f) {
+                final name = f.path.split(RegExp(r'[/\\]')).last;
+                return name.startsWith('video_') && name.endsWith('.gif');
+              })
               .toList();
           // 3 retained stale + 1 newly written = 4 max.
-          expect(remainingGifs.length, lessThanOrEqualTo(4));
+          expect(remainingGeneratedGifs.length, lessThanOrEqualTo(4));
+          expect(unrelated.existsSync(), isTrue);
+        },
+      );
+
+      test(
+        'handles tiny source videos smaller than 64px without error',
+        () async {
+          const tinyClip = VideoClipInfo(
+            path: '/tiny.mp4',
+            duration: Duration(seconds: 2),
+            width: 48,
+            height: 36,
+            frameRate: 10,
+          );
+          final rawFile = File('${tempDir.path}/tiny.rgb');
+          const width = 48;
+          const height = 36;
+          const frameCount = 6;
+          final random = math.Random(17);
+          final rgb = Uint8List(frameCount * width * height * 3);
+          for (var i = 0; i < rgb.length; i++) {
+            rgb[i] = random.nextInt(256);
+          }
+          await rawFile.writeAsBytes(rgb, flush: true);
+
+          when(
+            () => mediaClient.extractRgbFrames(
+              videoPath: '/tiny.mp4',
+              startMs: 0,
+              endMs: 2000,
+              fps: 10,
+              maxDimension: 48,
+            ),
+          ).thenAnswer(
+            (_) async => ExtractedVideoFrames(
+              width: width,
+              height: height,
+              timestampsMs: List<int>.generate(frameCount, (i) => i * 200),
+              framesFilePath: rawFile.path,
+            ),
+          );
+
+          final result = await subject.generateGif(
+            videoInfo: tinyClip,
+            start: Duration.zero,
+            end: const Duration(seconds: 2),
+            maxBytes: 12000,
+          );
+
+          expect(result.bytes.length, lessThanOrEqualTo(12000));
+          expect(result.width, lessThanOrEqualTo(48));
         },
       );
     });

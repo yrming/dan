@@ -106,6 +106,9 @@ class StatusRepository {
     if (keyword.isEmpty) {
       throw ArgumentError.value(query, 'query', 'Must not be empty.');
     }
+    if (userId != null) {
+      _validateUserId(userId);
+    }
     return await _searchStatuses(
       keyword,
       limit: limit,
@@ -260,6 +263,7 @@ class StatusRepository {
 
   /// Returns one status by [statusId].
   Future<Status> getStatus(String statusId) async {
+    _validateStatusId(statusId);
     final status = await _withClient(
       (client) => client.statuses.show(statusId, format: _statusResponseFormat),
     );
@@ -268,6 +272,7 @@ class StatusRepository {
 
   /// Returns the recent conversation around [statusId].
   Future<List<Status>> getContextTimeline(String statusId) async {
+    _validateStatusId(statusId);
     final statuses = await _withClient(
       (client) => client.statuses.contextTimeline(
         statusId,
@@ -297,9 +302,7 @@ class StatusRepository {
       ),
     );
     final status = _mapStatus(response);
-    _statusChangesController.add(
-      StatusCreated(accountId: accountId, status: status),
-    );
+    _emitChange(StatusCreated(accountId: accountId, status: status));
     return status;
   }
 
@@ -311,6 +314,11 @@ class StatusRepository {
     final accountId = _requireActiveAccountId();
     final photo = await _photoUploadPreparer.prepare(File(photoPath));
     try {
+      if (_activeAccountIdProvider() != accountId) {
+        throw const StatusRepositoryUnknownFailure(
+          cause: 'Active account changed during photo preparation.',
+        );
+      }
       final response = await _withClient(
         (client) => client.photos.upload(
           photo.file,
@@ -319,9 +327,7 @@ class StatusRepository {
         ),
       );
       final status = _mapStatus(response);
-      _statusChangesController.add(
-        StatusCreated(accountId: accountId, status: status),
-      );
+      _emitChange(StatusCreated(accountId: accountId, status: status));
       return status;
     } finally {
       await photo.dispose();
@@ -330,14 +336,13 @@ class StatusRepository {
 
   /// Deletes a status and publishes a [StatusDeleted] change.
   Future<void> deleteStatus(String statusId) async {
+    _validateStatusId(statusId);
     final accountId = _requireActiveAccountId();
     await _withClient(
       (client) =>
           client.statuses.destroy(statusId, format: _statusResponseFormat),
     );
-    _statusChangesController.add(
-      StatusDeleted(accountId: accountId, statusId: statusId),
-    );
+    _emitChange(StatusDeleted(accountId: accountId, statusId: statusId));
   }
 
   /// Favorites a status and publishes its latest value.
@@ -349,15 +354,14 @@ class StatusRepository {
     String statusId, {
     required Status currentStatus,
   }) async {
+    _validateStatusId(statusId);
     final accountId = _requireActiveAccountId();
     await _withClient(
       (client) =>
           client.favorites.create(statusId, format: _statusResponseFormat),
     );
     final status = currentStatus.copyWith(isFavorited: true);
-    _statusChangesController.add(
-      StatusUpdated(accountId: accountId, status: status),
-    );
+    _emitChange(StatusUpdated(accountId: accountId, status: status));
     return status;
   }
 
@@ -370,16 +374,21 @@ class StatusRepository {
     String statusId, {
     required Status currentStatus,
   }) async {
+    _validateStatusId(statusId);
     final accountId = _requireActiveAccountId();
     await _withClient(
       (client) =>
           client.favorites.destroy(statusId, format: _statusResponseFormat),
     );
     final status = currentStatus.copyWith(isFavorited: false);
-    _statusChangesController.add(
-      StatusUpdated(accountId: accountId, status: status),
-    );
+    _emitChange(StatusUpdated(accountId: accountId, status: status));
     return status;
+  }
+
+  void _emitChange(StatusChange change) {
+    if (!_statusChangesController.isClosed) {
+      _statusChangesController.add(change);
+    }
   }
 
   /// Releases the status change stream.
@@ -453,6 +462,12 @@ class StatusRepository {
     }
   }
 
+  void _validateStatusId(String statusId) {
+    if (statusId.trim().isEmpty) {
+      throw ArgumentError.value(statusId, 'statusId', 'Must not be empty.');
+    }
+  }
+
   Status _mapStatus(fanfou.Status status) {
     final user = status.user;
     return Status(
@@ -502,21 +517,29 @@ class StatusRepository {
     if (anchor != null) text = anchor.group(1)!;
     text = text
         .replaceAll(RegExp('<[^>]+>'), '')
-        .replaceAll('&amp;', '&')
         .replaceAll('&lt;', '<')
         .replaceAll('&gt;', '>')
         .replaceAll('&quot;', '"')
         .replaceAll('&#39;', "'")
+        .replaceAll('&amp;', '&')
         .trim();
     return text.isEmpty ? null : text;
   }
 
   StatusPhotoUrls? _mapPhoto(fanfou.Photo? photo) {
     if (photo == null) return null;
+    final thumbnailUrl = photo.thumbUrl.trim().isEmpty ? null : photo.thumbUrl;
+    final imageUrl = photo.imageUrl.trim().isEmpty ? null : photo.imageUrl;
+    final largeUrl = photo.largeUrl?.trim().isEmpty ?? true
+        ? null
+        : photo.largeUrl;
+    if (thumbnailUrl == null && imageUrl == null && largeUrl == null) {
+      return null;
+    }
     return StatusPhotoUrls(
-      thumbnailUrl: photo.thumbUrl,
-      imageUrl: photo.imageUrl,
-      largeUrl: photo.largeUrl,
+      thumbnailUrl: thumbnailUrl,
+      imageUrl: imageUrl,
+      largeUrl: largeUrl,
     );
   }
 }
