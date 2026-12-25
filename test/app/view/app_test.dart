@@ -1529,10 +1529,14 @@ void main() {
     group('iOS back navigation', () {
       testWidgets('uses a Cupertino route for the tab root', (tester) async {
         await pumpAppView(tester, _authenticatedState);
-        final route = ModalRoute.of(tester.element(find.byType(AppShell)))!;
+        final route =
+            ModalRoute.of(tester.element(find.byType(AppShell)))!
+                as PageRoute<void>;
 
         expect(route.settings, isA<CupertinoPage<void>>());
         expect(route.delegatedTransition, isNotNull);
+        expect(route.transitionDuration, Duration.zero);
+        expect(route.reverseTransitionDuration, Duration.zero);
       }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
       for (final completesSwipe in [false, true]) {

@@ -230,7 +230,7 @@ GoRouter createAppRouter(
             return _buildNoTransitionPage(state, const SizedBox.shrink());
           }
           final activeAccountId = activeAccount.id;
-          return CupertinoPage<void>(
+          return _AppShellPage(
             key: ValueKey((state.pageKey, activeAccountId)),
             child: AppShell(
               key: ValueKey(activeAccountId),
@@ -596,6 +596,44 @@ Page<void> _buildNoTransitionPage(GoRouterState state, Widget child) {
 
 Page<void> _buildCupertinoPage(GoRouterState state, Widget child) {
   return CupertinoPage<void>(key: state.pageKey, child: child);
+}
+
+/// Tab-shell page that enters/exits immediately (no push-in transition from
+/// loading/login) while keeping [CupertinoRouteTransitionMixin] so subpages
+/// pushed on top still get native iOS parallax and interactive swipe-back.
+class _AppShellPage extends CupertinoPage<void> {
+  const new({required super.child, super.key});
+
+  @override
+  Route<void> createRoute(BuildContext context) {
+    return _AppShellPageRoute(page: this);
+  }
+}
+
+class _AppShellPageRoute extends CupertinoPageRoute<void> {
+  new({required _AppShellPage page})
+    : super(
+        settings: page,
+        title: page.title,
+        maintainState: page.maintainState,
+        fullscreenDialog: page.fullscreenDialog,
+        allowSnapshotting: page.allowSnapshotting,
+        builder: (_) => page.child,
+      );
+
+  _AppShellPage get _page => settings as _AppShellPage;
+
+  @override
+  Widget buildContent(BuildContext context) => _page.child;
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  String get debugLabel => '${super.debugLabel}(${_page.name})';
 }
 
 Page<void> _buildImageViewerPage(GoRouterState state, Widget child) {
