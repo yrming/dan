@@ -7,7 +7,8 @@ import 'package:video_gif_repository/video_gif_repository.dart';
 
 part 'video_gif_editor_state.dart';
 
-/// Coordinates loading a video, trimming a <= 5s range, and exporting a GIF.
+/// Coordinates loading a video, trimming a <= 5s range, lazily decoding crisp
+/// filmstrip thumbnails, and exporting a GIF.
 class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
   /// Creates a video GIF editor cubit.
   factory({
@@ -18,19 +19,26 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
   new _(this._videoGifRepository, this._videoPath)
     : super(VideoGifEditorState());
 
+  static const _thumbnailBufferSlots = 4;
+
   final VideoGifRepository _videoGifRepository;
   final String _videoPath;
+  final Set<int> _inFlightSlots = <int>{};
+  int _thumbnailGeneration = 0;
 
-  /// Loads video metadata and asynchronously populates timeline thumbnails.
+  /// Loads video metadata and initializes the default <= 5s selection range.
   Future<void> load() async {
     if (state.status == VideoGifEditorStatus.loading || state.isExporting) {
       return;
     }
+    _thumbnailGeneration++;
+    _inFlightSlots.clear();
     emit(
       state.copyWith(
         status: VideoGifEditorStatus.loading,
         exportStatus: VideoGifExportStatus.idle,
-        thumbnails: const [],
+        thumbnailsBySlot: const {},
+        thumbnailSlotCount: 0,
         thumbnailsLoading: false,
       ),
     );
@@ -44,7 +52,9 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
         state.copyWith(
           status: VideoGifEditorStatus.ready,
           videoInfo: info,
-          thumbnailsLoading: true,
+          thumbnailsBySlot: const {},
+          thumbnailSlotCount: 0,
+          thumbnailsLoading: false,
           start: Duration.zero,
           end: initialEnd,
           playhead: Duration.zero,
@@ -52,7 +62,6 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
           isScrubbing: false,
         ),
       );
-      unawaited(_loadThumbnails(info));
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
@@ -60,24 +69,93 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
     }
   }
 
-  Future<void> _loadThumbnails(VideoClipInfo info) async {
-    final durationSec = info.duration.inMilliseconds / 1000.0;
-    final thumbnailCount = math.max(
-      8,
-      math.min(36, (durationSec * 1.2).ceil()),
-    );
-    try {
-      final thumbnails = await _videoGifRepository.loadThumbnails(
-        videoPath: info.path,
-        duration: info.duration,
-        count: thumbnailCount,
+  /// Lazily decodes high-resolution filmstrip thumbnails for the currently
+  /// visible `[firstSlot, lastSlot]` range (plus a small buffer on each side).
+  Future<void> ensureThumbnailsLoaded({
+    required int totalSlots,
+    required int firstSlot,
+    required int lastSlot,
+    required int maxHeight,
+  }) async {
+    final info = state.videoInfo;
+    if (info == null ||
+        totalSlots <= 0 ||
+        state.status != VideoGifEditorStatus.ready) {
+      return;
+    }
+
+    var currentMap = state.thumbnailsBySlot;
+    if (state.thumbnailSlotCount != totalSlots) {
+      _thumbnailGeneration++;
+      _inFlightSlots.clear();
+      currentMap = const {};
+      emit(
+        state.copyWith(
+          thumbnailsBySlot: const {},
+          thumbnailSlotCount: totalSlots,
+          thumbnailsLoading: false,
+        ),
       );
-      if (isClosed) return;
-      emit(state.copyWith(thumbnails: thumbnails, thumbnailsLoading: false));
+    }
+
+    final startIndex = math.max(0, firstSlot - _thumbnailBufferSlots);
+    final endIndex = math.min(totalSlots - 1, lastSlot + _thumbnailBufferSlots);
+    final missingSlots = <int>[];
+    for (var slot = startIndex; slot <= endIndex; slot++) {
+      if (!currentMap.containsKey(slot) && !_inFlightSlots.contains(slot)) {
+        missingSlots.add(slot);
+      }
+    }
+    if (missingSlots.isEmpty) return;
+
+    final generation = _thumbnailGeneration;
+    _inFlightSlots.addAll(missingSlots);
+    emit(state.copyWith(thumbnailsLoading: true));
+
+    final durationMs = info.duration.inMilliseconds;
+    final slotByTimestampMs = <int, List<int>>{};
+    final timestamps = <Duration>[];
+    for (final slot in missingSlots) {
+      final tsMs = ((slot + 0.5) / totalSlots * durationMs)
+          .round()
+          .clamp(0, math.max(0, durationMs - 1))
+          .toInt();
+      timestamps.add(Duration(milliseconds: tsMs));
+      slotByTimestampMs.putIfAbsent(tsMs, () => <int>[]).add(slot);
+    }
+
+    try {
+      final fetched = await _videoGifRepository.loadThumbnailsAtTimestamps(
+        videoPath: info.path,
+        timestamps: timestamps,
+        maxHeight: maxHeight,
+      );
+      if (isClosed || generation != _thumbnailGeneration) return;
+
+      final merged = Map<int, VideoTimelineThumbnail>.from(
+        state.thumbnailsBySlot,
+      );
+      for (final thumbnail in fetched) {
+        final matchingSlots =
+            slotByTimestampMs[thumbnail.timestamp.inMilliseconds];
+        if (matchingSlots != null && matchingSlots.isNotEmpty) {
+          for (final slot in matchingSlots) {
+            merged[slot] = thumbnail;
+          }
+        }
+      }
+      _inFlightSlots.removeAll(missingSlots);
+      emit(
+        state.copyWith(
+          thumbnailsBySlot: merged,
+          thumbnailsLoading: _inFlightSlots.isNotEmpty,
+        ),
+      );
     } on Object catch (error, stackTrace) {
-      if (isClosed) return;
+      if (isClosed || generation != _thumbnailGeneration) return;
+      _inFlightSlots.removeAll(missingSlots);
       addError(error, stackTrace);
-      emit(state.copyWith(thumbnailsLoading: false));
+      emit(state.copyWith(thumbnailsLoading: _inFlightSlots.isNotEmpty));
     }
   }
 

@@ -6,6 +6,15 @@ import '../../helpers/helpers.dart';
 
 void main() {
   group(VideoTrimTimeline, () {
+    test('sizes tiles proportionally to video aspect ratio within bounds', () {
+      // Portrait 9:16 video -> compact vertical tile (~36pt wide x 60pt tall).
+      expect(VideoTrimTimeline.tileWidthForAspectRatio(9 / 16), equals(36));
+      // Square 1:1 video -> square tile (60pt x 60pt).
+      expect(VideoTrimTimeline.tileWidthForAspectRatio(1), equals(60));
+      // Landscape 16:9 video -> wide tile capped at 68pt.
+      expect(VideoTrimTimeline.tileWidthForAspectRatio(16 / 9), equals(68));
+    });
+
     testWidgets('updates start and end when dragging trim handles', (
       tester,
     ) async {
@@ -25,7 +34,7 @@ void main() {
                 start: const Duration(seconds: 1),
                 end: const Duration(seconds: 5),
                 playhead: const Duration(seconds: 1),
-                thumbnails: const [],
+                thumbnailsBySlot: const {},
                 thumbnailsLoading: false,
                 enabled: true,
                 startHandleLabel: 'start',
@@ -72,42 +81,137 @@ void main() {
       expect(scrubEnded, isTrue);
     });
 
-    testWidgets('shows overview bar for videos longer than visible window', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 332,
-              child: VideoTrimTimeline(
-                totalDuration: const Duration(seconds: 25),
-                minSelectionDuration: const Duration(milliseconds: 500),
-                maxSelectionDuration: const Duration(seconds: 5),
-                start: Duration.zero,
-                end: const Duration(seconds: 5),
-                playhead: Duration.zero,
-                thumbnails: const [],
-                thumbnailsLoading: false,
-                enabled: true,
-                startHandleLabel: 'start',
-                endHandleLabel: 'end',
-                moveSelectionLabel: 'move',
-                onRangeChanged: ({
-                  required start,
-                  required end,
-                  required scrubPosition,
-                  required isScrubbing,
-                }) {},
-                onScrubEnd: () {},
+    testWidgets(
+      'displays full <= 20s video without scrolling and shows overview for '
+      '> 20s',
+      (tester) async {
+        await tester.pumpApp(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 332,
+                child: VideoTrimTimeline(
+                  totalDuration: const Duration(seconds: 18),
+                  minSelectionDuration: const Duration(milliseconds: 500),
+                  maxSelectionDuration: const Duration(seconds: 5),
+                  start: Duration.zero,
+                  end: const Duration(seconds: 5),
+                  playhead: Duration.zero,
+                  thumbnailsBySlot: const {},
+                  thumbnailsLoading: false,
+                  enabled: true,
+                  startHandleLabel: 'start',
+                  endHandleLabel: 'end',
+                  moveSelectionLabel: 'move',
+                  onRangeChanged: ({
+                    required start,
+                    required end,
+                    required scrubPosition,
+                    required isScrubbing,
+                  }) {},
+                  onScrubEnd: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byKey(const Key('video-trim-overview-bar')), findsOneWidget);
-    });
+        expect(find.byKey(const Key('video-trim-overview-bar')), findsNothing);
+        expect(find.text('00:18'), findsOneWidget);
+
+        await tester.pumpApp(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 332,
+                child: VideoTrimTimeline(
+                  totalDuration: const Duration(seconds: 45),
+                  minSelectionDuration: const Duration(milliseconds: 500),
+                  maxSelectionDuration: const Duration(seconds: 5),
+                  start: Duration.zero,
+                  end: const Duration(seconds: 5),
+                  playhead: Duration.zero,
+                  thumbnailsBySlot: const {},
+                  thumbnailsLoading: false,
+                  enabled: true,
+                  startHandleLabel: 'start',
+                  endHandleLabel: 'end',
+                  moveSelectionLabel: 'move',
+                  onRangeChanged: ({
+                    required start,
+                    required end,
+                    required scrubPosition,
+                    required isScrubbing,
+                  }) {},
+                  onScrubEnd: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          find.byKey(const Key('video-trim-overview-bar')),
+          findsOneWidget,
+        );
+        expect(find.text('00:45'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'requests high-DPI visible slots for portrait videos on initial layout',
+      (tester) async {
+        int? requestedSlots;
+        int? requestedMaxHeight;
+
+        await tester.pumpApp(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 332,
+                child: VideoTrimTimeline(
+                  totalDuration: const Duration(seconds: 12),
+                  minSelectionDuration: const Duration(milliseconds: 500),
+                  maxSelectionDuration: const Duration(seconds: 5),
+                  start: Duration.zero,
+                  end: const Duration(seconds: 5),
+                  playhead: Duration.zero,
+                  aspectRatio: 9 / 16,
+                  thumbnailsBySlot: const {},
+                  thumbnailsLoading: false,
+                  enabled: true,
+                  startHandleLabel: 'start',
+                  endHandleLabel: 'end',
+                  moveSelectionLabel: 'move',
+                  onVisibleSlotsChanged:
+                      ({
+                        required totalSlots,
+                        required firstSlot,
+                        required lastSlot,
+                        required maxHeight,
+                      }) {
+                        requestedSlots = totalSlots;
+                        requestedMaxHeight = maxHeight;
+                      },
+                  onRangeChanged: ({
+                    required start,
+                    required end,
+                    required scrubPosition,
+                    required isScrubbing,
+                  }) {},
+                  onScrubEnd: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 300px / 36px -> 9 crisp vertical tiles; height >= 160px.
+        expect(requestedSlots, equals(9));
+        expect(requestedMaxHeight, greaterThanOrEqualTo(160));
+      },
+    );
 
     testWidgets(
       'aligns trim handle grips flush at outer edges without overlap',
@@ -124,7 +228,7 @@ void main() {
                   start: Duration.zero,
                   end: const Duration(seconds: 5),
                   playhead: Duration.zero,
-                  thumbnails: const [],
+                  thumbnailsBySlot: const {},
                   thumbnailsLoading: false,
                   enabled: true,
                   startHandleLabel: 'start',
@@ -192,7 +296,7 @@ void main() {
                   start: const Duration(seconds: 1),
                   end: const Duration(seconds: 4),
                   playhead: const Duration(seconds: 1),
-                  thumbnails: const [],
+                  thumbnailsBySlot: const {},
                   thumbnailsLoading: false,
                   enabled: true,
                   startHandleLabel: 'start',
@@ -242,13 +346,13 @@ void main() {
             child: SizedBox(
               width: 332,
               child: VideoTrimTimeline(
-                totalDuration: const Duration(seconds: 30),
+                totalDuration: const Duration(seconds: 60),
                 minSelectionDuration: const Duration(milliseconds: 500),
                 maxSelectionDuration: const Duration(seconds: 5),
                 start: Duration.zero,
                 end: const Duration(seconds: 5),
                 playhead: Duration.zero,
-                thumbnails: const [],
+                thumbnailsBySlot: const {},
                 thumbnailsLoading: false,
                 enabled: true,
                 startHandleLabel: 'start',
@@ -271,7 +375,6 @@ void main() {
         ),
       );
 
-      // Drag the unselected right side of the filmstrip leftward to scroll.
       final timelineRect = tester.getRect(
         find.byKey(const Key('video-trim-timeline')),
       );

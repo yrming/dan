@@ -78,7 +78,7 @@ void main() {
           () => mediaClient.extractThumbnails(
             videoPath: '/video.mp4',
             timestampsMs: any(named: 'timestampsMs'),
-            maxHeight: 120,
+            maxHeight: 220,
           ),
         ).thenAnswer(
           (_) async => [
@@ -105,9 +105,41 @@ void main() {
           () => mediaClient.extractThumbnails(
             videoPath: '/video.mp4',
             timestampsMs: [1250, 3750],
-            maxHeight: 120,
+            maxHeight: 220,
           ),
         ).called(1);
+      });
+    });
+
+    group('loadThumbnailsAtTimestamps', () {
+      test('requests exact timestamps at the requested resolution', () async {
+        when(
+          () => mediaClient.extractThumbnails(
+            videoPath: '/video.mp4',
+            timestampsMs: const [500, 2500],
+            maxHeight: 240,
+          ),
+        ).thenAnswer(
+          (_) async => [
+            VideoThumbnail(timestampMs: 500, bytes: Uint8List.fromList([9, 8])),
+            VideoThumbnail(
+              timestampMs: 2500,
+              bytes: Uint8List.fromList([7, 6]),
+            ),
+          ],
+        );
+
+        final thumbnails = await subject.loadThumbnailsAtTimestamps(
+          videoPath: '/video.mp4',
+          timestamps: const [
+            Duration(milliseconds: 500),
+            Duration(milliseconds: 2500),
+          ],
+          maxHeight: 240,
+        );
+
+        expect(thumbnails, hasLength(2));
+        expect(thumbnails.last.timestamp, const Duration(milliseconds: 2500));
       });
     });
 

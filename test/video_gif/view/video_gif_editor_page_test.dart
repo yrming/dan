@@ -29,10 +29,9 @@ void main() {
         ),
       );
       when(
-        () => repository.loadThumbnails(
+        () => repository.loadThumbnailsAtTimestamps(
           videoPath: any(named: 'videoPath'),
-          duration: any(named: 'duration'),
-          count: any(named: 'count'),
+          timestamps: any(named: 'timestamps'),
           maxHeight: any(named: 'maxHeight'),
         ),
       ).thenAnswer((_) async => const []);

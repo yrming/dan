@@ -19,7 +19,8 @@ final class VideoGifEditorState extends Equatable {
     this.status = VideoGifEditorStatus.initial,
     this.exportStatus = VideoGifExportStatus.idle,
     this.videoInfo,
-    List<VideoTimelineThumbnail> thumbnails = const [],
+    Map<int, VideoTimelineThumbnail> thumbnailsBySlot = const {},
+    this.thumbnailSlotCount = 0,
     this.thumbnailsLoading = false,
     this.start = Duration.zero,
     this.end = Duration.zero,
@@ -27,7 +28,9 @@ final class VideoGifEditorState extends Equatable {
     this.isPlaying = false,
     this.isScrubbing = false,
     this.generatedGif,
-  }) : thumbnails = List<VideoTimelineThumbnail>.unmodifiable(thumbnails);
+  }) : thumbnailsBySlot = Map<int, VideoTimelineThumbnail>.unmodifiable(
+         thumbnailsBySlot,
+       );
 
   /// Video loading status.
   final VideoGifEditorStatus status;
@@ -38,10 +41,13 @@ final class VideoGifEditorState extends Equatable {
   /// Loaded metadata for the source video.
   final VideoClipInfo? videoInfo;
 
-  /// Extracted filmstrip thumbnails ordered across the timeline.
-  final List<VideoTimelineThumbnail> thumbnails;
+  /// Extracted filmstrip thumbnails keyed by their timeline slot index.
+  final Map<int, VideoTimelineThumbnail> thumbnailsBySlot;
 
-  /// Whether filmstrip thumbnails are still being extracted.
+  /// Total number of filmstrip slots corresponding to [thumbnailsBySlot].
+  final int thumbnailSlotCount;
+
+  /// Whether any visible filmstrip thumbnail request is in flight.
   final bool thumbnailsLoading;
 
   /// Start timestamp of the selected clip.
@@ -98,7 +104,8 @@ final class VideoGifEditorState extends Equatable {
     VideoGifEditorStatus? status,
     VideoGifExportStatus? exportStatus,
     VideoClipInfo? videoInfo,
-    List<VideoTimelineThumbnail>? thumbnails,
+    Map<int, VideoTimelineThumbnail>? thumbnailsBySlot,
+    int? thumbnailSlotCount,
     bool? thumbnailsLoading,
     Duration? start,
     Duration? end,
@@ -111,7 +118,8 @@ final class VideoGifEditorState extends Equatable {
       status: status ?? this.status,
       exportStatus: exportStatus ?? this.exportStatus,
       videoInfo: videoInfo ?? this.videoInfo,
-      thumbnails: thumbnails ?? this.thumbnails,
+      thumbnailsBySlot: thumbnailsBySlot ?? this.thumbnailsBySlot,
+      thumbnailSlotCount: thumbnailSlotCount ?? this.thumbnailSlotCount,
       thumbnailsLoading: thumbnailsLoading ?? this.thumbnailsLoading,
       start: start ?? this.start,
       end: end ?? this.end,
@@ -127,7 +135,8 @@ final class VideoGifEditorState extends Equatable {
     status,
     exportStatus,
     videoInfo,
-    thumbnails,
+    thumbnailsBySlot,
+    thumbnailSlotCount,
     thumbnailsLoading,
     start,
     end,
