@@ -421,6 +421,28 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).clipBehavior,
         Clip.none,
       );
+
+      await tester.enterText(find.byType(TextField), '新消息');
+      await tester.pump();
+      final inputDecoratorRect = tester.getRect(find.byType(InputDecorator));
+      final editableTextRect = tester.getRect(find.byType(EditableText));
+      final sendButtonRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.byIcon(RemixIcons.send_ins_line),
+              matching: find.byType(TextButton),
+            )
+            .first,
+      );
+      expect(inputDecoratorRect.height, context.appSizing.scaled(44));
+      expect(
+        inputDecoratorRect.center.dy,
+        closeTo(sendButtonRect.center.dy, 0.5),
+      );
+      expect(
+        editableTextRect.center.dy,
+        closeTo(inputDecoratorRect.center.dy, 0.5),
+      );
     });
 
     testWidgets('uses base composer background and 16px input padding', (
