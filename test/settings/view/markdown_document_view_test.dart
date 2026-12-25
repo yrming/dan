@@ -113,7 +113,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('很抱歉，出错了，请重试。'), findsOneWidget);
+      expect(
+        find.text('Have you tried turning it off and on again?'),
+        findsOneWidget,
+      );
       expect(find.text('重试'), findsOneWidget);
     });
   });

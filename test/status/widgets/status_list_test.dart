@@ -159,7 +159,7 @@ void main() {
                   find.text(
                     message?.trim().isNotEmpty == true
                         ? message!.trim()
-                        : '很抱歉，出错了，请重试。',
+                        : 'Have you tried turning it off and on again?',
                   ),
                   findsOneWidget,
                 );
@@ -485,7 +485,10 @@ void main() {
         await tester.pump();
 
         expect(find.byType(AppRetryView), findsNothing);
-        expect(find.text('很抱歉，出错了，请重试。'), findsOneWidget);
+        expect(
+          find.text('Have you tried turning it off and on again?'),
+          findsOneWidget,
+        );
         verifyNever(
           () => statusListBloc.add(const StatusListLoadMoreRequested()),
         );

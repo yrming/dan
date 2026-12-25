@@ -111,7 +111,7 @@ void main() {
                   find.text(
                     message?.trim().isNotEmpty == true
                         ? message!.trim()
-                        : '很抱歉，出错了，请重试。',
+                        : 'Have you tried turning it off and on again?',
                   ),
                   findsOneWidget,
                 );
@@ -151,7 +151,10 @@ void main() {
         // The failure view keeps its generic label and no toast duplicates
         // the server message on top of it.
         expect(find.text('服务开小差了'), findsNothing);
-        expect(find.text('很抱歉，出错了，请重试。'), findsOneWidget);
+        expect(
+          find.text('Have you tried turning it off and on again?'),
+          findsOneWidget,
+        );
       });
     });
 

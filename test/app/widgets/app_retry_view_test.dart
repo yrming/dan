@@ -67,7 +67,10 @@ void main() {
         ),
       );
       expect(find.text(customMessage), findsOneWidget);
-      expect(find.text('很抱歉，出错了，请重试。'), findsNothing);
+      expect(
+        find.text('Have you tried turning it off and on again?'),
+        findsNothing,
+      );
       await tester.tap(find.widgetWithText(FilledButton, '重试'));
       await tester.pump();
       expect(retries, 1);
@@ -82,7 +85,9 @@ void main() {
             Scaffold(body: AppRetryView(onRetry: () => retries++)),
             theme: dark ? AppTheme.dark() : AppTheme.light(),
           );
-          final message = find.text('很抱歉，出错了，请重试。');
+          final message = find.text(
+            'Have you tried turning it off and on again?',
+          );
           final button = find.widgetWithText(FilledButton, '重试');
           expect(message, findsOneWidget);
           expect(button, findsOneWidget);
