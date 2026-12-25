@@ -194,18 +194,19 @@ class _MessageComposerState extends State<_MessageComposer> {
                         final hasMessage = value.text.trim().isNotEmpty;
                         final canSend =
                             conversationReady && !sendInProgress && hasMessage;
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: composerMinHeight,
-                                ),
+                        return ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: composerMinHeight,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
                                 child: TextField(
                                   controller: _controller,
                                   minLines: 1,
                                   maxLines: 8,
                                   clipBehavior: Clip.none,
+                                  textAlignVertical: TextAlignVertical.center,
                                   textInputAction: TextInputAction.newline,
                                   onTapOutside: (_) =>
                                       FocusScope.of(context).unfocus(),
@@ -232,42 +233,41 @@ class _MessageComposerState extends State<_MessageComposer> {
                                           horizontal: sizing.scaled(
                                             AppSpacing.sm,
                                           ),
-                                          vertical: sizing.scaled(
-                                            AppSpacing.xs,
-                                          ),
+                                          vertical: sizing.scaled(10),
                                         ),
                                   ),
                                 ),
                               ),
-                            ),
-                            if (hasMessage) ...[
-                              SizedBox(width: sizing.scaled(AppSpacing.xs)),
-                              TextFieldTapRegion(
-                                child: TextButton(
-                                  style: TextButton.styleFrom(
-                                    backgroundColor: colors.wechatGreen,
-                                    foregroundColor:
-                                        AppColors.wechatGreenForeground,
-                                    minimumSize: Size.zero,
-                                    fixedSize: Size(
-                                      sizing.scaled(50),
-                                      sizing.scaled(34),
+                              if (hasMessage) ...[
+                                SizedBox(width: sizing.scaled(AppSpacing.xs)),
+                                TextFieldTapRegion(
+                                  child: TextButton(
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: colors.wechatGreen,
+                                      foregroundColor:
+                                          AppColors.wechatGreenForeground,
+                                      minimumSize: Size.zero,
+                                      fixedSize: Size(
+                                        sizing.scaled(50),
+                                        sizing.scaled(34),
+                                      ),
+                                      padding: EdgeInsets.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                    padding: EdgeInsets.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: canSend
-                                      ? () => _submitMessage(context)
-                                      : null,
-                                  child: Icon(
-                                    RemixIcons.send_ins_line,
-                                    semanticLabel: context.l10n.sendButtonLabel,
+                                    onPressed: canSend
+                                        ? () => _submitMessage(context)
+                                        : null,
+                                    child: Icon(
+                                      RemixIcons.send_ins_line,
+                                      semanticLabel:
+                                          context.l10n.sendButtonLabel,
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         );
                       },
                     );
