@@ -1,4 +1,4 @@
-package dev.yrm.dan
+package dev.yrm.dan.video_media_plugin
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -9,7 +9,7 @@ import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedOutputStream
@@ -17,29 +17,36 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class VideoMediaChannelHandler(private val context: Context) {
-  private val executor = Executors.newSingleThreadExecutor()
-  private val mainHandler = Handler(Looper.getMainLooper())
+class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+  private var applicationContext: Context? = null
   private var channel: MethodChannel? = null
+  private var executor: ExecutorService? = null
+  private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var disposed = false
 
-  fun register(messenger: BinaryMessenger) {
+  override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     disposed = false
-    val methodChannel = MethodChannel(messenger, "dev.yrm.dan/video_media")
-    methodChannel.setMethodCallHandler { call, result -> handle(call, result) }
+    applicationContext = binding.applicationContext
+    executor = Executors.newSingleThreadExecutor()
+    val methodChannel = MethodChannel(binding.binaryMessenger, "dev.yrm.dan/video_media")
+    methodChannel.setMethodCallHandler(this)
     channel = methodChannel
   }
 
-  fun dispose() {
+  override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     disposed = true
     channel?.setMethodCallHandler(null)
     channel = null
-    executor.shutdown()
+    executor?.shutdown()
+    executor = null
+    applicationContext = null
   }
 
   private fun postSuccess(result: MethodChannel.Result, payload: Any?) {
@@ -65,12 +72,13 @@ class VideoMediaChannelHandler(private val context: Context) {
   }
 
   private fun submit(result: MethodChannel.Result, errorCode: String, work: () -> Any?) {
-    if (disposed || executor.isShutdown) {
+    val currentExecutor = executor
+    if (disposed || currentExecutor == null || currentExecutor.isShutdown) {
       result.error("disposed", "Video media handler has been disposed.", null)
       return
     }
     try {
-      executor.execute {
+      currentExecutor.execute {
         if (disposed) return@execute
         try {
           val payload = work()
@@ -79,12 +87,12 @@ class VideoMediaChannelHandler(private val context: Context) {
           postError(result, errorCode, e.message)
         }
       }
-    } catch (_: java.util.concurrent.RejectedExecutionException) {
+    } catch (_: RejectedExecutionException) {
       result.error("disposed", "Video media handler has been disposed.", null)
     }
   }
 
-  private fun handle(call: MethodCall, result: MethodChannel.Result) {
+  override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
     when (call.method) {
       "getMetadata" -> {
         val path = call.argument<String>("path")
@@ -116,8 +124,13 @@ class VideoMediaChannelHandler(private val context: Context) {
           result.error("invalid_args", "Invalid frame extraction arguments.", null)
           return
         }
+        val context = applicationContext
+        if (context == null) {
+          result.error("disposed", "Video media handler is not attached.", null)
+          return
+        }
         submit(result, "frame_error") {
-          extractRgbFrames(path, startMs, endMs, fps, maxDimension)
+          extractRgbFrames(context, path, startMs, endMs, fps, maxDimension)
         }
       }
 
@@ -129,11 +142,16 @@ class VideoMediaChannelHandler(private val context: Context) {
     val retriever = MediaMetadataRetriever()
     try {
       retriever.setDataSource(path)
-      val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: 0
-      val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-      val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-      val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-      val frameRate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull()
+      val durationMs =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: 0
+      val rawW =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+      val rawH =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+      val rotation =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+      val frameRate =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull()
 
       val swap = rotation == 90 || rotation == 270
       val width = if (swap) rawH else rawW
@@ -164,9 +182,12 @@ class VideoMediaChannelHandler(private val context: Context) {
     val retriever = MediaMetadataRetriever()
     try {
       retriever.setDataSource(path)
-      val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-      val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-      val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+      val rawW =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+      val rawH =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+      val rotation =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
       val swap = rotation == 90 || rotation == 270
       val displayW = if (swap) rawH else rawW
       val displayH = if (swap) rawW else rawH
@@ -180,6 +201,7 @@ class VideoMediaChannelHandler(private val context: Context) {
 
       val results = ArrayList<Map<String, Any>>(timestampsMs.size)
       for (ts in timestampsMs) {
+        if (disposed) break
         val timeUs = max(0, ts).toLong() * 1000L
         val bitmap = decodeScaledFrame(
           retriever = retriever,
@@ -208,6 +230,7 @@ class VideoMediaChannelHandler(private val context: Context) {
   }
 
   private fun extractRgbFrames(
+    context: Context,
     path: String,
     startMs: Int,
     endMs: Int,
@@ -219,10 +242,14 @@ class VideoMediaChannelHandler(private val context: Context) {
     var succeeded = false
     try {
       retriever.setDataSource(path)
-      val durationTotalMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: endMs
-      val rawW = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-      val rawH = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-      val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+      val durationTotalMs =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: endMs
+      val rawW =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+      val rawH =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+      val rotation =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
       val swap = rotation == 90 || rotation == 270
       val displayW = if (swap) rawH else rawW
       val displayH = if (swap) rawW else rawH

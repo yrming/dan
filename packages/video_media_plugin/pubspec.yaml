@@ -1,0 +1,32 @@
+name: video_media_plugin
+description: Native video metadata, thumbnail, and RGB frame extraction plugin for iOS, macOS, and Android.
+version: 0.1.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+  flutter: ^3.50.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  video_media_client:
+    path: ../video_media_client
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^11.1.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.yrm.dan.video_media_plugin
+        pluginClass: VideoMediaPlugin
+      ios:
+        pluginClass: VideoMediaPlugin
+        sharedDarwinSource: true
+      macos:
+        pluginClass: VideoMediaPlugin
+        sharedDarwinSource: true
