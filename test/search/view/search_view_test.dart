@@ -71,7 +71,7 @@ void main() {
         isFalse,
       );
       expect(find.byType(AppEmptyView), findsOneWidget);
-      expect(find.text('没有找到相关消息'), findsNothing);
+      expect(find.text('你停止收讯号 我开始搜寻不到'), findsOneWidget);
       verify(() => statusRepository.searchStatuses(query: 'flutter')).called(1);
     });
 
@@ -288,7 +288,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(AppEmptyView), findsOneWidget);
-      expect(find.text('没有找到相关消息'), findsNothing);
+      expect(find.text('你停止收讯号 我开始搜寻不到'), findsOneWidget);
       expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
       verify(() => statusRepository.searchStatuses(query: '猫')).called(2);
     });

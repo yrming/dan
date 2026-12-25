@@ -80,7 +80,7 @@
     "searchHintHis": "搜索他的消息",
     "searchHintHers": "搜索她的消息",
     "searchHintTheirs": "搜索 TA 的消息",
-    "searchEmpty": "没有找到相关消息",
+    "searchEmpty": "你停止收讯号 我开始搜寻不到",
     "searchClearLabel": "清空搜索",
     "searchScopeAll": "全站",
     "searchScopeMine": "我的",
