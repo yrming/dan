@@ -7,7 +7,6 @@ import 'package:dan/appearance/appearance.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/bootstrap.dart';
 import 'package:dan/status/status.dart';
-import 'package:dan/video_gif/video_gif.dart';
 import 'package:direct_message_repository/direct_message_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
@@ -16,6 +15,7 @@ import 'package:status_repository/status_repository.dart';
 import 'package:user_api_client/user_api_client.dart';
 import 'package:user_repository/user_repository.dart';
 import 'package:video_gif_repository/video_gif_repository.dart';
+import 'package:video_media_plugin/video_media_plugin.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

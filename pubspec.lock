@@ -1409,9 +1409,16 @@ packages:
     source: path
     version: "0.1.0+1"
   video_media_client:
-    dependency: "direct main"
+    dependency: transitive
     description:
       path: "packages/video_media_client"
+      relative: true
+    source: path
+    version: "0.1.0+1"
+  video_media_plugin:
+    dependency: "direct main"
+    description:
+      path: "packages/video_media_plugin"
       relative: true
     source: path
     version: "0.1.0+1"
