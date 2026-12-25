@@ -16,21 +16,10 @@ import 'package:remixicon/remixicon.dart';
 /// Renders the conversation states, including the peer-titled app bar.
 class ConversationView extends StatelessWidget {
   /// Creates the conversation view.
-  const new({
-    required this.activeAccountId,
-    this.peerAvatarUrl,
-    this.activeAccountAvatarUrl,
-    super.key,
-  });
+  const new({required this.activeAccountId, super.key});
 
   /// Identifier of the active account, used to align message bubbles.
   final String? activeAccountId;
-
-  /// Peer avatar URL retained for API compatibility; chat avatars are hidden.
-  final String? peerAvatarUrl;
-
-  /// Active account avatar URL retained for API compatibility.
-  final String? activeAccountAvatarUrl;
 
   @override
   Widget build(BuildContext context) {

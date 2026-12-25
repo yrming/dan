@@ -11,14 +11,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:remixicon/remixicon.dart';
-import 'package:user_repository/user_repository.dart';
 
 import '../../helpers/helpers.dart';
 
 class _MockDirectMessageRepository extends Mock
     implements DirectMessageRepository;
-
-class _MockUserRepository extends Mock implements UserRepository;
 
 DirectMessageHistoryPage historyPage(
   List<DirectMessage> messages, {
@@ -33,10 +30,8 @@ DirectMessageHistoryPage historyPage(
 void main() {
   group(ConversationPage, () {
     late DirectMessageRepository directMessageRepository;
-    late UserRepository userRepository;
 
     const peerAvatarUrl = 'https://example.com/user-b.png';
-    const activeAccountAvatarUrl = 'https://example.com/account-a.png';
 
     const incomingMessage = DirectMessage(
       id: 'dm-1',
@@ -76,8 +71,6 @@ void main() {
 
     setUp(() {
       directMessageRepository = _MockDirectMessageRepository();
-      userRepository = _MockUserRepository();
-      when(() => userRepository.getCachedUser(any())).thenReturn(null);
     });
 
     Future<void> pumpPage(
@@ -91,15 +84,11 @@ void main() {
         routes: [
           GoRoute(
             path: '/direct-messages/:userId',
-            builder: (_, _) => MultiRepositoryProvider(
-              providers: [
-                RepositoryProvider.value(value: directMessageRepository),
-                RepositoryProvider.value(value: userRepository),
-              ],
+            builder: (_, _) => RepositoryProvider.value(
+              value: directMessageRepository,
               child: ConversationPage(
                 userId: 'user-b',
                 activeAccountId: 'account-a',
-                activeAccountAvatarUrl: activeAccountAvatarUrl,
                 initialPeerScreenName: initialPeerScreenName,
                 conversation: conversation,
               ),

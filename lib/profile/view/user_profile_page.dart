@@ -28,15 +28,12 @@ class MinePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repository = context.read<UserRepository>();
     return BlocProvider(
-      create: (_) {
+      create: (context) {
         final cubit = UserProfileCubit(
-          userRepository: repository,
+          userRepository: context.read<UserRepository>(),
           userId: activeAccount.id,
-          initialProfile:
-              repository.getCachedUser(activeAccount.id) ??
-              _profileFromAccount(activeAccount),
+          fallbackProfile: _profileFromAccount(activeAccount),
           activeAccountId: activeAccount.id,
           authenticationRepository: context.read<AuthenticationRepository>(),
         );
@@ -70,18 +67,16 @@ class UserProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCurrentUser = activeAccount?.id == userId;
-    final userRepository = context.read<UserRepository>();
-    final resolvedInitialProfile =
-        initialProfile ??
-        userRepository.getCachedUser(userId) ??
-        (isCurrentUser ? _profileFromAccount(activeAccount!) : null);
 
     return BlocProvider(
-      create: (_) {
+      create: (context) {
         final cubit = UserProfileCubit(
-          userRepository: userRepository,
+          userRepository: context.read<UserRepository>(),
           userId: userId,
-          initialProfile: resolvedInitialProfile,
+          initialProfile: initialProfile,
+          fallbackProfile: isCurrentUser
+              ? _profileFromAccount(activeAccount!)
+              : null,
           activeAccountId: activeAccount?.id,
           authenticationRepository: isCurrentUser
               ? context.read<AuthenticationRepository>()

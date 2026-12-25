@@ -6,17 +6,29 @@ import 'package:user_repository/user_repository.dart';
 /// Loads one Fanfou user profile.
 class UserProfileCubit extends Cubit<UserProfileState> {
   /// Creates a user profile cubit.
+  ///
+  /// When [initialProfile] is supplied (for example from route navigation
+  /// state), it is merged into [userRepository]'s cache and used for immediate
+  /// rendering. Otherwise any cached profile in [userRepository] is preferred
+  /// over [fallbackProfile].
   factory({
     required UserRepository userRepository,
     required String userId,
     UserProfile? initialProfile,
+    UserProfile? fallbackProfile,
     String? activeAccountId,
     AuthenticationRepository? authenticationRepository,
   }) {
+    final resolvedInitialProfile = _resolveInitialProfile(
+      userRepository: userRepository,
+      userId: userId,
+      initialProfile: initialProfile,
+      fallbackProfile: fallbackProfile,
+    );
     return UserProfileCubit._(
       userRepository,
       userId,
-      initialProfile,
+      resolvedInitialProfile,
       authenticationRepository,
       activeAccountId,
     );
@@ -29,6 +41,19 @@ class UserProfileCubit extends Cubit<UserProfileState> {
     this._authenticationRepository,
     this._activeAccountId,
   ) : super(UserProfileInitial(profile: initialProfile));
+
+  static UserProfile? _resolveInitialProfile({
+    required UserRepository userRepository,
+    required String userId,
+    UserProfile? initialProfile,
+    UserProfile? fallbackProfile,
+  }) {
+    if (initialProfile != null) {
+      userRepository.cacheUser(initialProfile);
+      return userRepository.getCachedUser(userId) ?? initialProfile;
+    }
+    return userRepository.getCachedUser(userId) ?? fallbackProfile;
+  }
 
   final UserRepository _userRepository;
 

@@ -145,8 +145,13 @@ class _BlacklistViewState extends State<BlacklistView> {
                     horizontal: AppSpacing.md,
                   ),
                   horizontalTitleGap: AppSpacing.sm,
-                  onTap: () =>
-                      unawaited(openUserProfileRoute(context, userId: user.id)),
+                  onTap: () => unawaited(
+                    openUserProfileRoute(
+                      context,
+                      userId: user.id,
+                      initialProfile: user,
+                    ),
+                  ),
                   leading: UserAvatar(
                     imageUrl: user.avatarUrl,
                     semanticLabel: name,

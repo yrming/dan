@@ -107,18 +107,21 @@ void main() {
               value: userRepository,
               child: BlocProvider.value(
                 value: notificationCountsCubit,
-                child: UserProfilePage(userId: state.pathParameters['userId']!),
+                child: UserProfilePage(
+                  userId: state.pathParameters['userId']!,
+                  initialProfile: switch (state.extra) {
+                    final UserProfile profile => profile,
+                    _ => null,
+                  },
+                ),
               ),
             ),
           ),
           GoRoute(
             name: AppRouteName.directMessageList,
             path: '/direct-messages',
-            builder: (_, _) => MultiRepositoryProvider(
-              providers: [
-                RepositoryProvider.value(value: directMessageRepository),
-                RepositoryProvider.value(value: userRepository),
-              ],
+            builder: (_, _) => RepositoryProvider.value(
+              value: directMessageRepository,
               child: const ConversationListPage(),
             ),
             routes: [

@@ -25,6 +25,7 @@ import 'package:direct_message_repository/direct_message_repository.dart'
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show Durations, Easing;
 import 'package:status_repository/status_repository.dart' as status_repository;
+import 'package:user_repository/user_repository.dart';
 
 /// Creates the application router.
 GoRouter createAppRouter(
@@ -450,8 +451,6 @@ GoRouter createAppRouter(
             child: ConversationPage(
               userId: state.pathParameters['userId']!,
               activeAccountId: _activeAccount(authenticationBloc.state)?.id,
-              activeAccountAvatarUrl: _activeAccount(authenticationBloc.state)
-                  ?.avatarUrl,
               initialPeerScreenName: state.uri.queryParameters['screenName'],
               conversation: switch (state.extra) {
                 final conversation_repository.DirectMessageConversation
@@ -487,6 +486,12 @@ GoRouter createAppRouter(
             child: UserProfilePage(
               userId: state.pathParameters['userId']!,
               activeAccount: _activeAccount(authenticationBloc.state),
+              initialProfile: switch (state.extra) {
+                final UserProfile profile
+                    when profile.id == state.pathParameters['userId'] =>
+                  profile,
+                _ => null,
+              },
             ),
           ),
         ),

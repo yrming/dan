@@ -24,13 +24,11 @@ import '../../helpers/helpers.dart';
 
 class _MockImageActions extends Mock implements StatusImageActionsService;
 
-class _MockUserRepository extends Mock implements UserRepository;
-
 void main() {
   group(StatusListItem, () {
-    late UserRepository userRepository;
     late StatusImageActionsService imageActions;
     late Completer<void> exportDone;
+    Object? pushedProfileExtra;
 
     setUpAll(() {
       registerFallbackValue(Uint8List(0));
@@ -38,9 +36,9 @@ void main() {
     });
 
     setUp(() {
-      userRepository = _MockUserRepository();
       imageActions = _MockImageActions();
       exportDone = Completer<void>();
+      pushedProfileExtra = null;
       when(() => imageActions.savePngToGallery(any())).thenAnswer((_) async {
         exportDone.complete();
       });
@@ -67,15 +65,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/home',
-            builder: (_, _) => RepositoryProvider.value(
-              value: userRepository,
-              child: SingleChildScrollView(
-                child: StatusListItem(
-                  status: status,
-                  onStatusActionTap: onStatusActionTap,
-                  onStatusDelete: onStatusDelete,
-                  onStatusFavoriteToggle: onStatusFavoriteToggle,
-                ),
+            builder: (_, _) => SingleChildScrollView(
+              child: StatusListItem(
+                status: status,
+                onStatusActionTap: onStatusActionTap,
+                onStatusDelete: onStatusDelete,
+                onStatusFavoriteToggle: onStatusFavoriteToggle,
               ),
             ),
           ),
@@ -94,8 +89,10 @@ void main() {
           GoRoute(
             name: AppRouteName.userProfile,
             path: AppRoutePath.userProfile,
-            builder: (_, state) =>
-                Text('profile-${state.pathParameters['userId']}'),
+            builder: (_, state) {
+              pushedProfileExtra = state.extra;
+              return Text('profile-${state.pathParameters['userId']}');
+            },
           ),
         ],
       );
@@ -351,7 +348,6 @@ void main() {
             expect(router.state.uri.path, '/home');
             expect(favoriteCount, 0);
             expect(deleteCount, 0);
-            verifyZeroInteractions(userRepository);
           });
         }
       }
@@ -568,28 +564,27 @@ void main() {
         'presentation': 'pushed',
       });
       expect(find.text('profile-${_status.author.id}'), findsOneWidget);
-      verify(
-        () => userRepository.cacheUser(
-          UserProfile(
-            id: _status.author.id,
-            name: _status.author.name,
-            screenName: _status.author.screenName,
-            gender: _status.author.gender,
-            avatarUrl: _status.author.avatarUrl,
-            description: _status.author.description,
-            url: _status.author.url,
-            location: _status.author.location,
-            createdAt: _status.author.createdAt,
-            protected: _status.author.protected,
-            following: _status.author.following,
-            followersCount: _status.author.followersCount,
-            friendsCount: _status.author.friendsCount,
-            favoritesCount: _status.author.favoritesCount,
-            statusesCount: _status.author.statusesCount,
-            photoCount: _status.author.photoCount,
-          ),
+      expect(
+        pushedProfileExtra,
+        UserProfile(
+          id: _status.author.id,
+          name: _status.author.name,
+          screenName: _status.author.screenName,
+          gender: _status.author.gender,
+          avatarUrl: _status.author.avatarUrl,
+          description: _status.author.description,
+          url: _status.author.url,
+          location: _status.author.location,
+          createdAt: _status.author.createdAt,
+          protected: _status.author.protected,
+          following: _status.author.following,
+          followersCount: _status.author.followersCount,
+          friendsCount: _status.author.friendsCount,
+          favoritesCount: _status.author.favoritesCount,
+          statusesCount: _status.author.statusesCount,
+          photoCount: _status.author.photoCount,
         ),
-      ).called(1);
+      );
     });
 
     testWidgets('opens the author profile from the avatar', (tester) async {
@@ -600,28 +595,27 @@ void main() {
 
       expect(router.state.uri.path, '/${_status.author.id}');
       expect(find.text('profile-${_status.author.id}'), findsOneWidget);
-      verify(
-        () => userRepository.cacheUser(
-          UserProfile(
-            id: _status.author.id,
-            name: _status.author.name,
-            screenName: _status.author.screenName,
-            gender: _status.author.gender,
-            avatarUrl: _status.author.avatarUrl,
-            description: _status.author.description,
-            url: _status.author.url,
-            location: _status.author.location,
-            createdAt: _status.author.createdAt,
-            protected: _status.author.protected,
-            following: _status.author.following,
-            followersCount: _status.author.followersCount,
-            friendsCount: _status.author.friendsCount,
-            favoritesCount: _status.author.favoritesCount,
-            statusesCount: _status.author.statusesCount,
-            photoCount: _status.author.photoCount,
-          ),
+      expect(
+        pushedProfileExtra,
+        UserProfile(
+          id: _status.author.id,
+          name: _status.author.name,
+          screenName: _status.author.screenName,
+          gender: _status.author.gender,
+          avatarUrl: _status.author.avatarUrl,
+          description: _status.author.description,
+          url: _status.author.url,
+          location: _status.author.location,
+          createdAt: _status.author.createdAt,
+          protected: _status.author.protected,
+          following: _status.author.following,
+          followersCount: _status.author.followersCount,
+          friendsCount: _status.author.friendsCount,
+          favoritesCount: _status.author.favoritesCount,
+          statusesCount: _status.author.statusesCount,
+          photoCount: _status.author.photoCount,
         ),
-      ).called(1);
+      );
     });
 
     testWidgets('opens status detail from the body', (tester) async {
