@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/widgets/app_shimmer.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_gif_repository/video_gif_repository.dart';
@@ -70,7 +70,9 @@ class VideoTrimTimeline extends StatefulWidget {
 class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
   final ScrollController _scrollController = ScrollController();
 
-  double _scrollOffsetPx = 0;
+  int _scrollMs = 0;
+  double? _lastInnerWidth;
+  bool _syncingScrollOffset = false;
   int _dragOriginStartMs = 0;
   int _dragOriginEndMs = 0;
   double _dragAccumPx = 0;
@@ -115,9 +117,24 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
         final pxPerMs = innerWidth / visibleMs;
         final filmstripWidth = totalMs * pxPerMs;
         final maxScrollMs = math.max(0, totalMs - visibleMs);
-        final scrollMs = isScrollable
-            ? (_scrollOffsetPx / pxPerMs).round().clamp(0, maxScrollMs)
-            : 0;
+        final scrollMs = isScrollable ? _scrollMs.clamp(0, maxScrollMs) : 0;
+
+        if (isScrollable &&
+            _lastInnerWidth != null &&
+            (_lastInnerWidth! - innerWidth).abs() > 0.5) {
+          final targetPixels = scrollMs * pxPerMs;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_scrollController.hasClients) return;
+            final clamped = targetPixels.clamp(
+              0.0,
+              _scrollController.position.maxScrollExtent,
+            );
+            _syncingScrollOffset = true;
+            _scrollController.jumpTo(clamped);
+            _syncingScrollOffset = false;
+          });
+        }
+        _lastInnerWidth = innerWidth;
 
         final startMs = widget.start.inMilliseconds;
         final endMs = widget.end.inMilliseconds;
@@ -155,7 +172,11 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                         ),
                         child: NotificationListener<ScrollNotification>(
                           onNotification: (notification) {
-                            if (!widget.enabled || !isScrollable) return false;
+                            if (!widget.enabled ||
+                                !isScrollable ||
+                                _syncingScrollOffset) {
+                              return false;
+                            }
                             if (notification is ScrollStartNotification) {
                               _scrollingFilmstrip = true;
                               final currentScrollMs =
@@ -170,12 +191,14 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                               );
                             } else if (notification
                                 is ScrollUpdateNotification) {
-                              final pixels = notification.metrics.pixels;
-                              setState(() => _scrollOffsetPx = pixels);
+                              final nextScrollMs =
+                                  (notification.metrics.pixels / pxPerMs)
+                                      .round()
+                                      .clamp(0, maxScrollMs);
+                              if (nextScrollMs != _scrollMs) {
+                                setState(() => _scrollMs = nextScrollMs);
+                              }
                               if (_scrollingFilmstrip) {
-                                final nextScrollMs = (pixels / pxPerMs)
-                                    .round()
-                                    .clamp(0, maxScrollMs);
                                 final maxStart = math.max(
                                   0,
                                   totalMs - _scrollSpanMs,
@@ -222,10 +245,6 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                                   thumbnails: widget.thumbnails,
                                   thumbnailsLoading: widget.thumbnailsLoading,
                                   loadingLabel: widget.loadingLabel,
-                                  tileCount: math.max(
-                                    widget.thumbnails.length,
-                                    (filmstripWidth / 44).ceil().clamp(6, 36),
-                                  ),
                                 ),
                               ),
                             ),
@@ -360,10 +379,10 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                     ),
                   ),
 
-                  // Left trim handle (outward-biased hit target to prevent
-                  // handle overlap at minimum duration).
+                  // Left trim handle (outward-biased hit target; exact grip
+                  // sits flush at [leftEdgePx - handleW, leftEdgePx]).
                   Positioned(
-                    left: math.max(0, leftEdgePx - handleW - 14),
+                    left: leftEdgePx - handleW - 14,
                     top: 0,
                     bottom: 0,
                     width: handleW + 22,
@@ -430,12 +449,10 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                     ),
                   ),
 
-                  // Right trim handle (outward-biased hit target).
+                  // Right trim handle (outward-biased hit target; exact grip
+                  // sits flush at [rightEdgePx, rightEdgePx + handleW]).
                   Positioned(
-                    left: math.min(
-                      outerWidth - (handleW + 22),
-                      rightEdgePx - 8,
-                    ),
+                    left: rightEdgePx - 8,
                     top: 0,
                     bottom: 0,
                     width: handleW + 22,
@@ -570,13 +587,11 @@ class _FilmstripTiles extends StatelessWidget {
     required this.thumbnails,
     required this.thumbnailsLoading,
     required this.loadingLabel,
-    required this.tileCount,
   });
 
   final List<VideoTimelineThumbnail> thumbnails;
   final bool thumbnailsLoading;
   final String loadingLabel;
-  final int tileCount;
 
   @override
   Widget build(BuildContext context) {

@@ -26,7 +26,7 @@ void main() {
                     const SliverToBoxAdapter(child: SizedBox(height: 600)),
                     SliverToBoxAdapter(
                       child: AppRetryView(
-                        message: '很抱歉，出错了，请重试。',
+                        message: 'Have you tried turning it off and on again?',
                         revealOnDisplay: true,
                         onRetry: () {},
                       ),
@@ -42,7 +42,9 @@ void main() {
             final footer = tester.getRect(find.byType(AppRetryView));
             expect(footer.top, greaterThanOrEqualTo(viewport.top - 0.01));
             expect(footer.bottom, lessThanOrEqualTo(viewport.bottom + 0.01));
-            final message = tester.getRect(find.text('很抱歉，出错了，请重试。'));
+            final message = tester.getRect(
+              find.text('Have you tried turning it off and on again?'),
+            );
             final button = tester.getRect(find.byType(FilledButton));
             expect(
               message.top - footer.top,

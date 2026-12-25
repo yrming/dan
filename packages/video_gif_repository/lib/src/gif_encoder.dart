@@ -314,8 +314,9 @@ final class VideoGifEncoder {
     );
   }
 
-  /// Detects hard scene cuts where more than 65% of sampled pixels jump by a
-  /// large RGB margin between consecutive frames.
+  /// Detects hard scene cuts where both pixel content (`>= 65%` changed) AND
+  /// coarse `4 x 4 x 4` RGB color distribution shift significantly between
+  /// consecutive frames, avoiding false cuts during fast camera pans.
   static List<int> _detectSceneStarts({
     required Uint8List packedRgbFrames,
     required int frameCount,
@@ -325,6 +326,8 @@ final class VideoGifEncoder {
     final pixelsPerFrame = bytesPerFrame ~/ 3;
     final sampleStride = math.max(1, pixelsPerFrame ~/ 2048);
     final starts = <int>[0];
+    final prevHist = Int32List(64);
+    final curHist = Int32List(64);
     var lastCut = 0;
 
     for (var f = 1; f < frameCount; f++) {
@@ -334,21 +337,40 @@ final class VideoGifEncoder {
       final prevOffset = (f - 1) * bytesPerFrame;
       var sampled = 0;
       var changed = 0;
+      prevHist.fillRange(0, 64, 0);
+      curHist.fillRange(0, 64, 0);
+
       for (var p = 0; p < pixelsPerFrame; p += sampleStride) {
         final o = curOffset + p * 3;
         final po = prevOffset + p * 3;
-        final diff =
-            (packedRgbFrames[o] - packedRgbFrames[po]).abs() +
-            (packedRgbFrames[o + 1] - packedRgbFrames[po + 1]).abs() +
-            (packedRgbFrames[o + 2] - packedRgbFrames[po + 2]).abs();
+        final cr = packedRgbFrames[o];
+        final cg = packedRgbFrames[o + 1];
+        final cb = packedRgbFrames[o + 2];
+        final pr = packedRgbFrames[po];
+        final pg = packedRgbFrames[po + 1];
+        final pb = packedRgbFrames[po + 2];
+
+        final diff = (cr - pr).abs() + (cg - pg).abs() + (cb - pb).abs();
         sampled++;
         if (diff >= 54) changed++;
+
+        curHist[((cr >> 6) << 4) | ((cg >> 6) << 2) | (cb >> 6)]++;
+        prevHist[((pr >> 6) << 4) | ((pg >> 6) << 2) | (pb >> 6)]++;
       }
+
       if (sampled > 0 && changed / sampled >= 0.65) {
-        starts.add(f);
-        lastCut = f;
-        // Cap scene count to avoid excessive local palette work on strobe cuts.
-        if (starts.length >= 5) break;
+        var histDiff = 0;
+        for (var bin = 0; bin < 64; bin++) {
+          histDiff += (curHist[bin] - prevHist[bin]).abs();
+        }
+        // Normalized L1 histogram distance is in [0, 2]; >= 0.60 indicates a
+        // genuine palette/scene shift rather than camera motion in one scene.
+        if (histDiff / sampled >= 0.60) {
+          starts.add(f);
+          lastCut = f;
+          // Cap scene count to avoid excessive local palette work on strobes.
+          if (starts.length >= 5) break;
+        }
       }
     }
     return starts;

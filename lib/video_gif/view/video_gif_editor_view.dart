@@ -4,7 +4,7 @@ import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
-import 'package:dan/status/models/status_composer_photo.dart';
+import 'package:dan/status/status.dart';
 import 'package:dan/video_gif/cubit/video_gif_editor_cubit.dart';
 import 'package:dan/video_gif/widgets/video_gif_preview.dart';
 import 'package:dan/video_gif/widgets/video_trim_timeline.dart';

@@ -45,6 +45,7 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
   bool _failed = false;
   bool _seeking = false;
   Duration? _pendingSeekTarget;
+  bool _pendingPlayAfterSeek = false;
 
   @override
   void initState() {
@@ -151,11 +152,12 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
 
   void _scheduleSeek(Duration target, {bool playAfterSeek = false}) {
     _pendingSeekTarget = target;
+    _pendingPlayAfterSeek = playAfterSeek;
     if (_seeking) return;
-    unawaited(_drainSeekQueue(playAfterSeek: playAfterSeek));
+    unawaited(_drainSeekQueue());
   }
 
-  Future<void> _drainSeekQueue({required bool playAfterSeek}) async {
+  Future<void> _drainSeekQueue() async {
     final controller = _controller;
     if (controller == null || !_initialized) return;
     _seeking = true;
@@ -165,8 +167,10 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
         _pendingSeekTarget = null;
         await controller.seekTo(next);
       }
+      final shouldPlay = _pendingPlayAfterSeek;
+      _pendingPlayAfterSeek = false;
       if (mounted &&
-          playAfterSeek &&
+          shouldPlay &&
           widget.isPlaying &&
           !widget.isScrubbing &&
           !widget.isExporting) {

@@ -177,10 +177,11 @@ class VideoGifRepository {
 
       final outputDir = _temporaryDirectoryProvider != null
           ? await _temporaryDirectoryProvider()
-          : await Directory.systemTemp.createTemp('dan-video-gif-');
+          : Directory('${Directory.systemTemp.path}/dan-video-gif');
       if (!outputDir.existsSync()) {
         await outputDir.create(recursive: true);
       }
+      await _pruneStaleGifFiles(outputDir);
       final timestamp = DateTime.now().microsecondsSinceEpoch;
       final outputFile = File('${outputDir.path}/video_$timestamp.gif');
       await outputFile.writeAsBytes(encoded.bytes, flush: true);
@@ -211,6 +212,27 @@ Future<void> _deleteFileQuietly(String path) async {
     }
   } on FileSystemException {
     // Best-effort temporary file cleanup.
+  }
+}
+
+/// Keeps at most the latest 3 temporary GIF files in [directory] (deleting
+/// older abandoned outputs while leaving recent drafts intact).
+Future<void> _pruneStaleGifFiles(Directory directory) async {
+  try {
+    final gifFiles = directory
+        .listSync()
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.gif'))
+        .toList();
+    if (gifFiles.length <= 3) return;
+    gifFiles.sort(
+      (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
+    );
+    for (final stale in gifFiles.skip(3)) {
+      await _deleteFileQuietly(stale.path);
+    }
+  } on FileSystemException {
+    // Best-effort cache pruning.
   }
 }
 
@@ -318,11 +340,12 @@ EncodedGif _encodeAdaptively({
     if (latest.bytes.length <= maxBytes) return latest;
   }
 
-  // Adaptive resolution search with upper-bound binary refinement so final
-  // output maximizes pixel count right below the 3 MiB ceiling.
-  var currentWidth = width;
-  var currentHeight = height;
-  var failedWidth = width;
+  // Adaptive longest-edge resolution search with upper-bound binary refinement
+  // so portrait, landscape, and ultra-wide clips scale symmetrically right
+  // below the 3 MiB ceiling.
+  final sourceLongest = math.max(width, height);
+  var currentLongest = sourceLongest;
+  var failedLongest = sourceLongest;
   var currentColors = 255;
   var currentThreshold = 12;
   var currentLossy = 14;
@@ -330,39 +353,33 @@ EncodedGif _encodeAdaptively({
   var currentBytes = latest.bytes.length;
 
   EncodedGif? bestPassing;
-  var bestPassingWidth = 0;
+  var bestPassingLongest = 0;
 
   for (var attempt = 0; attempt < 8; attempt++) {
     final ratio = maxBytes / currentBytes;
     final areaScale = math.sqrt(ratio * 0.94).clamp(0.55, 0.93);
 
-    var nextWidth = _evenDimension(
-      (currentWidth * areaScale).round(),
+    var nextLongest = _evenDimension(
+      (currentLongest * areaScale).round(),
       minimum: 64,
-      maximum: width,
+      maximum: sourceLongest,
     );
-    var nextHeight = _proportionalEvenHeight(
-      targetWidth: nextWidth,
+    if (nextLongest == currentLongest) {
+      nextLongest = _evenDimension(
+        (currentLongest * 0.85).round(),
+        minimum: 64,
+        maximum: sourceLongest,
+      );
+    }
+    final (nextWidth, nextHeight) = _scaledDimensionsForLongestEdge(
+      longestEdge: nextLongest,
       srcWidth: width,
       srcHeight: height,
     );
-    if (nextWidth == currentWidth && nextHeight == currentHeight) {
-      nextWidth = _evenDimension(
-        (currentWidth * 0.85).round(),
-        minimum: 64,
-        maximum: width,
-      );
-      nextHeight = _proportionalEvenHeight(
-        targetWidth: nextWidth,
-        srcWidth: width,
-        srcHeight: height,
-      );
-    }
 
-    final longestEdge = math.max(nextWidth, nextHeight);
-    if (longestEdge <= 380 && activeFps > 10) {
+    if (nextLongest <= 380 && activeFps > 10) {
       activeFps = 10;
-    } else if (longestEdge <= 280 && activeFps > 8) {
+    } else if (nextLongest <= 280 && activeFps > 8) {
       activeFps = 8;
     } else if (attempt >= 5 && activeFps > 6) {
       activeFps = 6;
@@ -392,13 +409,12 @@ EncodedGif _encodeAdaptively({
 
     if (candidate.bytes.length <= maxBytes) {
       bestPassing = candidate;
-      bestPassingWidth = nextWidth;
+      bestPassingLongest = nextLongest;
       break;
     }
 
-    failedWidth = nextWidth;
-    currentWidth = nextWidth;
-    currentHeight = nextHeight;
+    failedLongest = nextLongest;
+    currentLongest = nextLongest;
     currentBytes = candidate.bytes.length;
   }
 
@@ -410,20 +426,20 @@ EncodedGif _encodeAdaptively({
 
   // Binary-search refinement upward when downscaling left >14% unused budget
   // and meaningful resolution headroom remains.
-  var lowW = bestPassingWidth;
-  var highW = failedWidth;
+  var lowEdge = bestPassingLongest;
+  var highEdge = failedLongest;
   for (var refine = 0; refine < 2; refine++) {
     if (bestPassing!.bytes.length >= (maxBytes * 0.86).round()) break;
-    if (highW - lowW < 24) break;
+    if (highEdge - lowEdge < 24) break;
 
-    final midW = _evenDimension(
-      (lowW + highW) ~/ 2,
-      minimum: lowW + 2,
-      maximum: highW - 2,
+    final midEdge = _evenDimension(
+      (lowEdge + highEdge) ~/ 2,
+      minimum: lowEdge + 2,
+      maximum: highEdge - 2,
     );
-    if (midW <= lowW || midW >= highW) break;
-    final midH = _proportionalEvenHeight(
-      targetWidth: midW,
+    if (midEdge <= lowEdge || midEdge >= highEdge) break;
+    final (midW, midH) = _scaledDimensionsForLongestEdge(
+      longestEdge: midEdge,
       srcWidth: width,
       srcHeight: height,
     );
@@ -439,9 +455,9 @@ EncodedGif _encodeAdaptively({
     );
     if (probe.bytes.length <= maxBytes) {
       bestPassing = probe;
-      lowW = midW;
+      lowEdge = midEdge;
     } else {
-      highW = midW;
+      highEdge = midEdge;
     }
   }
 
@@ -455,13 +471,24 @@ int _evenDimension(int value, {required int minimum, required int maximum}) {
   return even < minimum ? clamped : even;
 }
 
-int _proportionalEvenHeight({
-  required int targetWidth,
+(int, int) _scaledDimensionsForLongestEdge({
+  required int longestEdge,
   required int srcWidth,
   required int srcHeight,
 }) {
-  final raw = (targetWidth * srcHeight / srcWidth).round();
-  return _evenDimension(raw, minimum: 32, maximum: srcHeight);
+  final srcLongest = math.max(srcWidth, srcHeight);
+  final scale = longestEdge / srcLongest;
+  final dstW = _evenDimension(
+    (srcWidth * scale).round(),
+    minimum: 2,
+    maximum: srcWidth,
+  );
+  final dstH = _evenDimension(
+    (srcHeight * scale).round(),
+    minimum: 2,
+    maximum: srcHeight,
+  );
+  return (dstW, dstH);
 }
 
 /// Computes cumulative centisecond frame delays so total playback duration
