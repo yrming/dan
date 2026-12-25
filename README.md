@@ -7,10 +7,14 @@ A nimble Fanfou client.
 Only JPG, JPEG, PNG, and GIF uploads are accepted; selection and upload validate
 both the filename extension and file signature. JPG/JPEG/PNG are limited to
 4 MiB (4,194,304 bytes), and GIF to 3 MiB (3,145,728 bytes), matching Fanfou's
-website. Files within their limit are uploaded unchanged. Oversized JPG/PNG
+website. Files within their limit that contain no EXIF/GPS/text metadata are uploaded
+unchanged. JPEG and PNG uploads containing EXIF/GPS, XMP, IPTC, or comment
+metadata have that metadata stripped before upload (losslessly for upright
+files, or after baking EXIF orientation for rotated JPEGs). Oversized JPG/PNG
 are converted to JPEG with reduced quality and, if needed, smaller dimensions.
 Oversized GIFs are re-encoded and resized as needed while retaining animation
-frames, timing, and loop count. Compression runs in a background isolate.
+frames, timing, and loop count. Metadata stripping and compression run in a
+background isolate.
 The original file is preserved, and temporary upload copies are removed after
 success or failure. JPEG conversion flattens transparency onto white.
 Unsupported formats (including HEIC and WebP) and files that cannot be prepared
