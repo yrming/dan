@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:user_api_client/user_api_client.dart';
@@ -279,6 +281,21 @@ void main() {
         expect(result, _profile);
         expect(subject.getCachedUser(_profile.id), _profile);
         verify(() => userApiClient.getUser(_profile.id)).called(1);
+      });
+
+      test('does not repopulate cache if clearCache runs in flight', () async {
+        final completer = Completer<UserResponse>();
+        when(
+          () => userApiClient.getUser(_profile.id),
+        ).thenAnswer((_) => completer.future);
+
+        final future = subject.getUser(_profile.id);
+        subject.clearCache();
+        completer.complete(_response);
+
+        final result = await future;
+        expect(result, _profile);
+        expect(subject.getCachedUser(_profile.id), isNull);
       });
     });
 

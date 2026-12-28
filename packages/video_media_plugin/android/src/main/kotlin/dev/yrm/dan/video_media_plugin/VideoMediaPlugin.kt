@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Handler
@@ -20,6 +22,7 @@ import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -27,14 +30,17 @@ import kotlin.math.roundToInt
 class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   private var applicationContext: Context? = null
   private var channel: MethodChannel? = null
-  private var executor: ExecutorService? = null
+  private var mediaExecutor: ExecutorService? = null
+  private var thumbnailExecutor: ExecutorService? = null
+  private val thumbnailGeneration = AtomicLong(0)
   private val mainHandler = Handler(Looper.getMainLooper())
   @Volatile private var disposed = false
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     disposed = false
     applicationContext = binding.applicationContext
-    executor = Executors.newSingleThreadExecutor()
+    mediaExecutor = Executors.newSingleThreadExecutor()
+    thumbnailExecutor = Executors.newSingleThreadExecutor()
     val methodChannel = MethodChannel(binding.binaryMessenger, "dev.yrm.dan/video_media")
     methodChannel.setMethodCallHandler(this)
     channel = methodChannel
@@ -42,10 +48,14 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     disposed = true
+    thumbnailGeneration.incrementAndGet()
+    mainHandler.removeCallbacksAndMessages(null)
     channel?.setMethodCallHandler(null)
     channel = null
-    executor?.shutdown()
-    executor = null
+    mediaExecutor?.shutdown()
+    mediaExecutor = null
+    thumbnailExecutor?.shutdown()
+    thumbnailExecutor = null
     applicationContext = null
   }
 
@@ -71,14 +81,18 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
   }
 
-  private fun submit(result: MethodChannel.Result, errorCode: String, work: () -> Any?) {
-    val currentExecutor = executor
-    if (disposed || currentExecutor == null || currentExecutor.isShutdown) {
+  private fun submit(
+    executorService: ExecutorService?,
+    result: MethodChannel.Result,
+    errorCode: String,
+    work: () -> Any?,
+  ) {
+    if (disposed || executorService == null || executorService.isShutdown) {
       result.error("disposed", "Video media handler has been disposed.", null)
       return
     }
     try {
-      currentExecutor.execute {
+      executorService.execute {
         if (disposed) return@execute
         try {
           val payload = work()
@@ -100,7 +114,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
           result.error("invalid_args", "Missing video path.", null)
           return
         }
-        submit(result, "metadata_error") { readMetadata(path) }
+        submit(mediaExecutor, result, "metadata_error") { readMetadata(path) }
       }
 
       "extractThumbnails" -> {
@@ -111,7 +125,10 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
           result.error("invalid_args", "Invalid thumbnail arguments.", null)
           return
         }
-        submit(result, "thumbnail_error") { extractThumbnails(path, timestamps, maxHeight) }
+        val generation = thumbnailGeneration.incrementAndGet()
+        submit(thumbnailExecutor, result, "thumbnail_error") {
+          extractThumbnails(path, timestamps, maxHeight, generation)
+        }
       }
 
       "extractRgbFrames" -> {
@@ -129,7 +146,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
           result.error("disposed", "Video media handler is not attached.", null)
           return
         }
-        submit(result, "frame_error") {
+        submit(mediaExecutor, result, "frame_error") {
           extractRgbFrames(context, path, startMs, endMs, fps, maxDimension)
         }
       }
@@ -150,8 +167,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
       val rotation =
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-      val frameRate =
-        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull()
+      val frameRate = resolveFrameRate(retriever, path, durationMs)
 
       val swap = rotation == 90 || rotation == 270
       val width = if (swap) rawH else rawW
@@ -174,10 +190,55 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
   }
 
+  private fun resolveFrameRate(
+    retriever: MediaMetadataRetriever,
+    path: String,
+    durationMs: Int,
+  ): Double? {
+    val captureFps = retriever
+      .extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
+      ?.toDoubleOrNull()
+    if (captureFps != null && captureFps > 0) return captureFps
+
+    val extractor = MediaExtractor()
+    try {
+      extractor.setDataSource(path)
+      for (i in 0 until extractor.trackCount) {
+        val format = extractor.getTrackFormat(i)
+        val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
+        if (!mime.startsWith("video/")) continue
+        if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+          val trackFps = runCatching { format.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble() }
+            .getOrElse {
+              runCatching { format.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() }.getOrNull()
+            }
+          if (trackFps != null && trackFps > 0) return trackFps
+        }
+        break
+      }
+    } catch (_: Throwable) {
+      // Fall through to frame-count heuristic below.
+    } finally {
+      runCatching { extractor.release() }
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && durationMs > 0) {
+      val frameCount = retriever
+        .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)
+        ?.toDoubleOrNull()
+      if (frameCount != null && frameCount > 0) {
+        val estimated = frameCount / (durationMs / 1000.0)
+        if (estimated.isFinite() && estimated > 0) return estimated
+      }
+    }
+    return null
+  }
+
   private fun extractThumbnails(
     path: String,
     timestampsMs: List<Int>,
     maxHeight: Int,
+    generation: Long,
   ): List<Map<String, Any>> {
     val retriever = MediaMetadataRetriever()
     try {
@@ -201,7 +262,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
       val results = ArrayList<Map<String, Any>>(timestampsMs.size)
       for (ts in timestampsMs) {
-        if (disposed) break
+        if (disposed || thumbnailGeneration.get() != generation) break
         val timeUs = max(0, ts).toLong() * 1000L
         val bitmap = decodeScaledFrame(
           retriever = retriever,

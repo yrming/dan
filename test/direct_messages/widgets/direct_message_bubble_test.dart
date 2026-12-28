@@ -223,7 +223,8 @@ void main() {
       final linkSpan = ((textWidgets[1].textSpan! as TextSpan).children!)
           .cast<TextSpan>()
           .singleWhere((span) => span.text == message.text);
-      expect(linkSpan.style!.color, AppColors.danDark.directMessageLinkText);
+      expect(linkSpan.style!.color, AppColors.danDark.textBase);
+      expect(linkSpan.style!.decoration, TextDecoration.underline);
     });
   });
 }

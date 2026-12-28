@@ -12,6 +12,9 @@ import FlutterMacOS
 
 public final class VideoMediaPlugin: NSObject, FlutterPlugin {
   private var channel: FlutterMethodChannel?
+  private let tasksLock = NSLock()
+  private var activeTasks: [UUID: Task<Void, Never>] = [:]
+  private var isDetached = false
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     #if os(iOS)
@@ -29,8 +32,95 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
   }
 
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    tasksLock.lock()
+    isDetached = true
+    let tasksToCancel = Array(activeTasks.values)
+    activeTasks.removeAll()
+    tasksLock.unlock()
+
+    for task in tasksToCancel {
+      task.cancel()
+    }
     channel?.setMethodCallHandler(nil)
     channel = nil
+  }
+
+  private func runTrackedTask(
+    result: @escaping FlutterResult,
+    errorCode: String,
+    work: @escaping () async throws -> Any
+  ) {
+    let taskId = UUID()
+    tasksLock.lock()
+    if isDetached {
+      tasksLock.unlock()
+      result(
+        FlutterError(
+          code: "disposed",
+          message: "Video media handler has been disposed.",
+          details: nil
+        )
+      )
+      return
+    }
+    let task = Task(priority: .userInitiated) { [weak self] in
+      defer {
+        self?.removeActiveTask(taskId)
+      }
+      do {
+        let payload = try await work()
+        guard !Task.isCancelled else {
+          Self.cleanupOrphanedFramesFile(payload)
+          return
+        }
+        await MainActor.run {
+          guard let self, !self.checkDetached() else {
+            Self.cleanupOrphanedFramesFile(payload)
+            return
+          }
+          result(payload)
+        }
+      } catch is CancellationError {
+        // Cancelled on detach; do not invoke result on a detached channel.
+      } catch {
+        guard !Task.isCancelled else { return }
+        await MainActor.run {
+          guard let self, !self.checkDetached() else { return }
+          result(
+            FlutterError(
+              code: errorCode,
+              message: error.localizedDescription,
+              details: nil
+            )
+          )
+        }
+      }
+    }
+    activeTasks[taskId] = task
+    tasksLock.unlock()
+  }
+
+  private func removeActiveTask(_ id: UUID) {
+    tasksLock.lock()
+    activeTasks.removeValue(forKey: id)
+    tasksLock.unlock()
+  }
+
+  private func checkDetached() -> Bool {
+    tasksLock.lock()
+    let detached = isDetached
+    tasksLock.unlock()
+    return detached
+  }
+
+  private static func cleanupOrphanedFramesFile(_ payload: Any) {
+    guard
+      let map = payload as? [String: Any],
+      let path = map["framesFilePath"] as? String
+    else {
+      return
+    }
+    try? FileManager.default.removeItem(atPath: path)
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -47,21 +137,8 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
         )
         return
       }
-      Task(priority: .userInitiated) {
-        do {
-          let payload = try await Self.readMetadata(path: path)
-          await MainActor.run { result(payload) }
-        } catch {
-          await MainActor.run {
-            result(
-              FlutterError(
-                code: "metadata_error",
-                message: error.localizedDescription,
-                details: nil
-              )
-            )
-          }
-        }
+      runTrackedTask(result: result, errorCode: "metadata_error") {
+        try await Self.readMetadata(path: path)
       }
 
     case "extractThumbnails":
@@ -79,25 +156,12 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
         )
         return
       }
-      Task(priority: .userInitiated) {
-        do {
-          let payload = try await Self.extractThumbnails(
-            path: path,
-            timestampsMs: timestamps,
-            maxHeight: maxHeight
-          )
-          await MainActor.run { result(payload) }
-        } catch {
-          await MainActor.run {
-            result(
-              FlutterError(
-                code: "thumbnail_error",
-                message: error.localizedDescription,
-                details: nil
-              )
-            )
-          }
-        }
+      runTrackedTask(result: result, errorCode: "thumbnail_error") {
+        try await Self.extractThumbnails(
+          path: path,
+          timestampsMs: timestamps,
+          maxHeight: maxHeight
+        )
       }
 
     case "extractRgbFrames":
@@ -117,27 +181,14 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
         )
         return
       }
-      Task(priority: .userInitiated) {
-        do {
-          let payload = try await Self.extractRgbFrames(
-            path: path,
-            startMs: startMs,
-            endMs: endMs,
-            fps: fps,
-            maxDimension: maxDimension
-          )
-          await MainActor.run { result(payload) }
-        } catch {
-          await MainActor.run {
-            result(
-              FlutterError(
-                code: "frame_error",
-                message: error.localizedDescription,
-                details: nil
-              )
-            )
-          }
-        }
+      runTrackedTask(result: result, errorCode: "frame_error") {
+        try await Self.extractRgbFrames(
+          path: path,
+          startMs: startMs,
+          endMs: endMs,
+          fps: fps,
+          maxDimension: maxDimension
+        )
       }
 
     default:
@@ -316,8 +367,10 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
       let cgImage: CGImage
       if let exact = try? await generator.image(at: cmTime).image {
         cgImage = exact
+      } else if let fallback = try? await fallbackGenerator.image(at: cmTime).image {
+        cgImage = fallback
       } else {
-        cgImage = try await fallbackGenerator.image(at: cmTime).image
+        continue
       }
 
       try autoreleasepool {
@@ -356,9 +409,19 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
           srcIdx += 4
           dstIdx += 3
         }
-        try fileHandle.write(contentsOf: Data(rgbBuffer))
+        try rgbBuffer.withUnsafeBytes { rawBuffer in
+          try fileHandle.write(contentsOf: rawBuffer)
+        }
         extractedTimestamps.append(requestedMs)
       }
+    }
+
+    guard !extractedTimestamps.isEmpty else {
+      throw NSError(
+        domain: "VideoMedia",
+        code: 4,
+        userInfo: [NSLocalizedDescriptionKey: "No frames could be extracted from video."]
+      )
     }
 
     succeeded = true

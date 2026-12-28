@@ -4,7 +4,7 @@ import 'dart:ui' show Rect;
 /// Shares or saves status images through platform integrations.
 abstract interface class StatusImageActionsService {
   /// Opens the system share sheet for the image at [imageUrl].
-  Future<void> share(String imageUrl);
+  Future<void> share(String imageUrl, {Rect? sharePositionOrigin});
 
   /// Saves the image at [imageUrl] into the device photo gallery.
   Future<void> saveToGallery(String imageUrl);

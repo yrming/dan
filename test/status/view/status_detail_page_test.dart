@@ -87,8 +87,14 @@ void main() {
                 height: size.height.toInt(),
               ),
             );
-            PaintingBinding.instance.imageCache.putIfAbsent(
+            final expectedCacheWidth = tester.view.physicalSize.width.ceil();
+            final cacheKey = await ResizeImage.resizeIfNeeded(
+              expectedCacheWidth,
+              null,
               CachedNetworkImageProvider(status.photo!.viewerUrl),
+            ).obtainKey(ImageConfiguration.empty);
+            PaintingBinding.instance.imageCache.putIfAbsent(
+              cacheKey,
               () => OneFrameImageStreamCompleter(
                 Future.syncValue(ImageInfo(image: image!)),
               ),

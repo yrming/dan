@@ -164,23 +164,33 @@ class _LoginConsent extends StatefulWidget {
 }
 
 class _LoginConsentState extends State<_LoginConsent> {
-  final _recognizers = <TapGestureRecognizer>[];
+  late final TapGestureRecognizer _agreementRecognizer;
+  late final TapGestureRecognizer _privacyRecognizer;
+
+  @override
+  void initState() {
+    super.initState();
+    _agreementRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        if (!mounted) return;
+        unawaited(context.pushNamed<void>(AppRouteName.publicUserAgreement));
+      };
+    _privacyRecognizer = TapGestureRecognizer()
+      ..onTap = () {
+        if (!mounted) return;
+        unawaited(context.pushNamed<void>(AppRouteName.publicPrivacyPolicy));
+      };
+  }
 
   @override
   void dispose() {
-    for (final recognizer in _recognizers) {
-      recognizer.dispose();
-    }
+    _agreementRecognizer.dispose();
+    _privacyRecognizer.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    for (final recognizer in _recognizers) {
-      recognizer.dispose();
-    }
-    _recognizers.clear();
-
     final notice = context.l10n.loginConsentNotice;
     final agreementLabel = context.l10n.settingsUserAgreementLabel;
     final privacyLabel = context.l10n.settingsPrivacyPolicyLabel;
@@ -195,41 +205,53 @@ class _LoginConsentState extends State<_LoginConsent> {
       );
     }
 
-    final agreementEnd = agreementStart + agreementLabel.length;
-    final privacyEnd = privacyStart + privacyLabel.length;
+    final links = [
+      (
+        start: agreementStart,
+        end: agreementStart + agreementLabel.length,
+        label: agreementLabel,
+        recognizer: _agreementRecognizer,
+      ),
+      (
+        start: privacyStart,
+        end: privacyStart + privacyLabel.length,
+        label: privacyLabel,
+        recognizer: _privacyRecognizer,
+      ),
+    ]..sort((a, b) => a.start.compareTo(b.start));
+
+    if (links[0].end > links[1].start) {
+      return Text(
+        notice,
+        style: context.appTypography.loginConsent,
+        textAlign: TextAlign.center,
+      );
+    }
+
     final consentStyle = context.appTypography.loginConsent;
     final linkStyle = consentStyle.copyWith(
       decoration: TextDecoration.underline,
       decorationColor: consentStyle.color,
       decorationStyle: TextDecorationStyle.solid,
     );
-    final agreementRecognizer = TapGestureRecognizer()
-      ..onTap = () =>
-          unawaited(context.pushNamed<void>(AppRouteName.publicUserAgreement));
-    final privacyRecognizer = TapGestureRecognizer()
-      ..onTap = () =>
-          unawaited(context.pushNamed<void>(AppRouteName.publicPrivacyPolicy));
-    _recognizers
-      ..add(agreementRecognizer)
-      ..add(privacyRecognizer);
 
     return Text.rich(
       TextSpan(
         style: consentStyle,
         children: [
-          TextSpan(text: notice.substring(0, agreementStart)),
+          TextSpan(text: notice.substring(0, links[0].start)),
           TextSpan(
-            text: agreementLabel,
+            text: links[0].label,
             style: linkStyle,
-            recognizer: agreementRecognizer,
+            recognizer: links[0].recognizer,
           ),
-          TextSpan(text: notice.substring(agreementEnd, privacyStart)),
+          TextSpan(text: notice.substring(links[0].end, links[1].start)),
           TextSpan(
-            text: privacyLabel,
+            text: links[1].label,
             style: linkStyle,
-            recognizer: privacyRecognizer,
+            recognizer: links[1].recognizer,
           ),
-          TextSpan(text: notice.substring(privacyEnd)),
+          TextSpan(text: notice.substring(links[1].end)),
         ],
       ),
       textAlign: TextAlign.center,

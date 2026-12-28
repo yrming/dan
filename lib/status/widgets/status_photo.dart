@@ -112,6 +112,7 @@ class _StatusPhotoState extends State<StatusPhoto> {
   Size? _imageSize;
   Object? _imageError;
   String? _resolvedImageUrl;
+  int? _resolvedCacheWidth;
   int? _resolvedCacheHeight;
 
   @override
@@ -134,7 +135,9 @@ class _StatusPhotoState extends State<StatusPhoto> {
 
   void _resolveImageSizeIfNeeded() {
     final cacheHeight = _cacheHeightFor(context, widget._cacheHeight);
+    final cacheWidth = cacheHeight == null ? _cacheWidthFor(context) : null;
     if (_resolvedImageUrl == widget.imageUrl &&
+        _resolvedCacheWidth == cacheWidth &&
         _resolvedCacheHeight == cacheHeight) {
       return;
     }
@@ -143,25 +146,31 @@ class _StatusPhotoState extends State<StatusPhoto> {
     _imageSize = null;
     _imageError = null;
     _resolvedImageUrl = widget.imageUrl;
+    _resolvedCacheWidth = cacheWidth;
     _resolvedCacheHeight = cacheHeight;
 
-    final provider = CachedNetworkImageProvider(
+    final provider = _statusPhotoImageProvider(
       widget.imageUrl,
-      maxHeight: cacheHeight,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
     );
     final stream = provider.resolve(createLocalImageConfiguration(context));
     final listener = ImageStreamListener(
       (imageInfo, _) {
+        final size = Size(
+          imageInfo.image.width.toDouble(),
+          imageInfo.image.height.toDouble(),
+        );
+        imageInfo.dispose();
+        _removeImageListener();
         if (!mounted) return;
         setState(() {
-          _imageSize = Size(
-            imageInfo.image.width.toDouble(),
-            imageInfo.image.height.toDouble(),
-          );
+          _imageSize = size;
           _imageError = null;
         });
       },
       onError: (error, _) {
+        _removeImageListener();
         if (!mounted) return;
         setState(() {
           _imageError = error;
@@ -186,10 +195,12 @@ class _StatusPhotoState extends State<StatusPhoto> {
 
   Future<void> _retryImage() async {
     final cacheHeight = _cacheHeightFor(context, widget._cacheHeight);
+    final cacheWidth = cacheHeight == null ? _cacheWidthFor(context) : null;
     await Future.wait([
-      CachedNetworkImageProvider(
+      _statusPhotoImageProvider(
         widget.imageUrl,
-        maxHeight: cacheHeight,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
       ).evict(),
       CachedNetworkImageProvider(widget.imageUrl).evict(),
     ]);
@@ -200,6 +211,7 @@ class _StatusPhotoState extends State<StatusPhoto> {
       _imageSize = null;
       _imageError = null;
       _resolvedImageUrl = null;
+      _resolvedCacheWidth = null;
       _resolvedCacheHeight = null;
     });
     _resolveImageSizeIfNeeded();
@@ -209,6 +221,7 @@ class _StatusPhotoState extends State<StatusPhoto> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final cacheHeight = _cacheHeightFor(context, widget._cacheHeight);
+    final cacheWidth = cacheHeight == null ? _cacheWidthFor(context) : null;
     final imageSize = _imageSize;
     final heroTag = widget.heroTag.trim();
     final failureIcon = IconButton(
@@ -246,6 +259,7 @@ class _StatusPhotoState extends State<StatusPhoto> {
               imageUrl: widget.imageUrl,
               width: displaySize.width,
               height: displaySize.height,
+              memCacheWidth: cacheWidth,
               memCacheHeight: cacheHeight,
               fit: fit,
               alignment: alignment,
@@ -343,6 +357,25 @@ int? _cacheHeightFor(BuildContext context, double? size) {
   return size == null
       ? null
       : (size * MediaQuery.devicePixelRatioOf(context)).ceil();
+}
+
+int? _cacheWidthFor(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width;
+  if (!width.isFinite || width <= 0) return null;
+  final scaled = (width * MediaQuery.devicePixelRatioOf(context)).ceil();
+  return scaled > 0 ? scaled : null;
+}
+
+ImageProvider<Object> _statusPhotoImageProvider(
+  String imageUrl, {
+  int? cacheWidth,
+  int? cacheHeight,
+}) {
+  return ResizeImage.resizeIfNeeded(
+    cacheWidth,
+    cacheHeight,
+    CachedNetworkImageProvider(imageUrl),
+  );
 }
 
 /// Returns a stable Hero tag for a status photo.

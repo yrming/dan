@@ -23,6 +23,7 @@ import 'package:status_repository/status_repository.dart' as status_repository;
 const _dismissThreshold = 0.22;
 const _dismissFlingVelocity = 1000.0;
 const _minimumFlingDistance = 24.0;
+const _slideActivationSlop = 8.0;
 const _maximumDismissScaleReduction = 0.15;
 const _zoomComparisonTolerance = 0.01;
 const _minimumDoubleTapZoomFactor = 2.5;
@@ -417,7 +418,19 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                     final viewportSize = constraints.biggest;
                     final imageSize = _imageSize;
                     final imageProvider = _imageProviderFor(imageUrl);
+                    final viewportChanged = _viewportSize != viewportSize;
                     _viewportSize = viewportSize;
+                    if (viewportChanged && imageSize != null) {
+                      final nextInitialScale = statusImageViewerInitialScaleFor(
+                        imageSize: imageSize,
+                        viewportSize: viewportSize,
+                      );
+                      final currentScale =
+                          _photoController.scale ?? nextInitialScale;
+                      _canSlideOut =
+                          currentScale <=
+                          nextInitialScale + _zoomComparisonTolerance;
+                    }
                     final usesWidthFit =
                         imageSize != null &&
                         statusImageViewerUsesWidthFitFor(
@@ -781,7 +794,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
           ? delta
           : event.position - startPosition;
       final isDraggingDown =
-          totalDelta.dy > 0 && totalDelta.dy.abs() > totalDelta.dx.abs();
+          totalDelta.dy > _slideActivationSlop &&
+          totalDelta.dy.abs() > totalDelta.dx.abs();
       final isAtTop = _photoPosition.dy >= -_zoomComparisonTolerance;
       if (!isDraggingDown || !isAtTop) return;
 
@@ -860,6 +874,16 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
 
   void _resetSlide() {
     if (!mounted) return;
+    if (_dismissProgress <= 0) {
+      setState(() {
+        _isSlidingOut = false;
+        _isSlideResetAnimating = false;
+        _slideOffset = 0;
+        _dismissProgress = 0;
+      });
+      widget.onDismissGestureChanged?.call(false);
+      return;
+    }
 
     setState(() {
       _isSlidingOut = false;
@@ -910,20 +934,24 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     );
     final listener = ImageStreamListener(
       (imageInfo, _) {
+        final size = Size(
+          imageInfo.image.width.toDouble(),
+          imageInfo.image.height.toDouble(),
+        );
+        imageInfo.dispose();
+        _removeImageStreamListener();
         if (!mounted) return;
 
         _resetPhotoView();
         setState(() {
-          _imageSize = Size(
-            imageInfo.image.width.toDouble(),
-            imageInfo.image.height.toDouble(),
-          );
+          _imageSize = size;
           _hasImageError = false;
           _initialScale = null;
           _canSlideOut = true;
         });
       },
       onError: (_, _) {
+        _removeImageStreamListener();
         if (!mounted) return;
         setState(() {
           _imageSize = null;
@@ -975,6 +1003,12 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
 
   Future<void> _showImageActions(BuildContext context) {
     final l10n = context.l10n;
+    final screenSize = MediaQuery.sizeOf(context);
+    final sharePositionOrigin = Rect.fromCenter(
+      center: Offset(screenSize.width / 2, screenSize.height / 2),
+      width: 1,
+      height: 1,
+    );
     return showAppActionSheet(
       context,
       sheetKey: const Key('status-image-viewer-action-sheet'),
@@ -1000,6 +1034,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
               onPressed: () => unawaited(
                 context.read<StatusImageViewerCubit>().shareRequested(
                   widget.imageUrl,
+                  sharePositionOrigin: sharePositionOrigin,
                 ),
               ),
             ),

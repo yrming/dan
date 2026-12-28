@@ -107,6 +107,15 @@ class InteractivePhotoController extends ChangeNotifier {
     _value = InteractivePhotoValue(scale: scale, position: _value.position);
   }
 
+  /// Synchronizes transform during layout/resize without notifying listeners.
+  void syncTransformSilently({
+    required double scale,
+    required Offset position,
+  }) {
+    if (_value.scale == scale && _value.position == position) return;
+    _value = InteractivePhotoValue(scale: scale, position: position);
+  }
+
   /// Resets the transform so the canvas returns to its initial fit state.
   void reset() {
     if (_value == const InteractivePhotoValue()) return;
@@ -209,6 +218,9 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
   FrictionSimulation? _flingX;
   FrictionSimulation? _flingY;
   Size _viewportSize = Size.zero;
+  Size? _lastViewportSize;
+  double? _lastInitialScale;
+  Alignment? _lastBasePosition;
 
   double _gestureStartScale = 1;
   Offset _gestureStartPosition = Offset.zero;
@@ -236,11 +248,6 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
     if (widget.controller != oldWidget.controller) {
       oldWidget.controller.removeListener(_handleControllerChanged);
       widget.controller.addListener(_handleControllerChanged);
-    }
-    if (widget.imageSize != oldWidget.imageSize ||
-        widget.initialScale != oldWidget.initialScale ||
-        widget.basePosition != oldWidget.basePosition) {
-      _syncInitialScaleIfNeeded();
     }
     if (widget.disableGestures && !oldWidget.disableGestures) {
       _stopAnimations();
@@ -270,9 +277,59 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
     }
   }
 
-  void _syncInitialScaleIfNeeded() {
-    if (widget.imageSize == null) return;
-    widget.controller.seedInitialScaleIfUnset(widget.initialScale);
+  void _syncLayoutTransform(Size viewportSize) {
+    final imageSize = widget.imageSize;
+    if (imageSize == null || viewportSize.isEmpty) {
+      _lastViewportSize = viewportSize;
+      _lastInitialScale = widget.initialScale;
+      _lastBasePosition = widget.basePosition;
+      return;
+    }
+
+    final previousViewportSize = _lastViewportSize;
+    final previousInitialScale = _lastInitialScale;
+    final previousBasePosition = _lastBasePosition;
+    _lastViewportSize = viewportSize;
+    _lastInitialScale = widget.initialScale;
+    _lastBasePosition = widget.basePosition;
+
+    final currentScale = widget.controller.scale;
+    if (currentScale == null || !currentScale.isFinite || currentScale <= 0) {
+      widget.controller.seedInitialScaleIfUnset(widget.initialScale);
+      return;
+    }
+
+    final layoutChanged =
+        (previousViewportSize != null &&
+            previousViewportSize != viewportSize) ||
+        (previousInitialScale != null &&
+            previousInitialScale != widget.initialScale) ||
+        (previousBasePosition != null &&
+            previousBasePosition != widget.basePosition);
+    if (!layoutChanged) return;
+
+    _stopAnimations();
+
+    final wasAtRestingFit =
+        previousInitialScale != null &&
+        (currentScale - previousInitialScale).abs() <= 0.01;
+    final nextScale = wasAtRestingFit
+        ? widget.initialScale
+        : currentScale.clamp(widget.minScale, widget.maxScale);
+    final nextPosition =
+        wasAtRestingFit && widget.basePosition == Alignment.center
+        ? Offset.zero
+        : interactivePhotoClampPositionFor(
+            position: widget.controller.position,
+            imageSize: imageSize,
+            viewportSize: viewportSize,
+            basePosition: widget.basePosition,
+            scale: nextScale,
+          );
+    widget.controller.syncTransformSilently(
+      scale: nextScale,
+      position: nextPosition,
+    );
   }
 
   void _stopAnimations() {
@@ -521,10 +578,19 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
     return LayoutBuilder(
       builder: (context, constraints) {
         _viewportSize = constraints.biggest;
-        _syncInitialScaleIfNeeded();
+        _syncLayoutTransform(_viewportSize);
 
         if (widget.hasError) {
-          return widget.errorBuilder?.call(context) ?? const SizedBox.expand();
+          final errorWidget =
+              widget.errorBuilder?.call(context) ?? const SizedBox.expand();
+          if (widget.disableGestures || widget.onTap == null) {
+            return errorWidget;
+          }
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: errorWidget,
+          );
         }
         final imageSize = widget.imageSize;
         if (imageSize == null) {
@@ -583,56 +649,57 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
           },
         );
 
-        if (widget.disableGestures) {
-          return SizedBox.expand(child: content);
-        }
-
-        final gestures = <Type, GestureRecognizerFactory>{
-          if (widget.onTap != null)
-            TapGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                  () => TapGestureRecognizer(debugOwner: this),
-                  (instance) {
-                    instance.onTap = widget.onTap;
-                  },
-                ),
-          if (widget.onDoubleTapAt != null)
-            DoubleTapGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  DoubleTapGestureRecognizer
-                >(() => DoubleTapGestureRecognizer(debugOwner: this), (
-                  instance,
-                ) {
-                  instance
-                    ..onDoubleTapDown = (details) {
-                      _pendingDoubleTapPosition = details.localPosition;
-                    }
-                    ..onDoubleTap = _handleDoubleTap;
-                }),
-          _EdgeAwareScaleGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<
-                _EdgeAwareScaleGestureRecognizer
-              >(
-                () => _EdgeAwareScaleGestureRecognizer(
-                  debugOwner: this,
-                  galleryAxis: galleryAxis,
-                  shouldClaimGesture: _shouldClaimGesture,
-                ),
-                (instance) {
-                  instance
-                    ..galleryAxis = galleryAxis
-                    ..shouldClaimGesture = _shouldClaimGesture
-                    ..dragStartBehavior = DragStartBehavior.start
-                    ..onStart = _handleScaleStart
-                    ..onUpdate = _handleScaleUpdate
-                    ..onEnd = _handleScaleEnd;
-                },
-              ),
-        };
+        final gestures = widget.disableGestures
+            ? const <Type, GestureRecognizerFactory>{}
+            : <Type, GestureRecognizerFactory>{
+                if (widget.onTap != null)
+                  TapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        TapGestureRecognizer
+                      >(() => TapGestureRecognizer(debugOwner: this), (
+                        instance,
+                      ) {
+                        instance.onTap = widget.onTap;
+                      }),
+                if (widget.onDoubleTapAt != null)
+                  DoubleTapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        DoubleTapGestureRecognizer
+                      >(() => DoubleTapGestureRecognizer(debugOwner: this), (
+                        instance,
+                      ) {
+                        instance
+                          ..onDoubleTapDown = (details) {
+                            _pendingDoubleTapPosition = details.localPosition;
+                          }
+                          ..onDoubleTap = _handleDoubleTap;
+                      }),
+                _EdgeAwareScaleGestureRecognizer:
+                    GestureRecognizerFactoryWithHandlers<
+                      _EdgeAwareScaleGestureRecognizer
+                    >(
+                      () => _EdgeAwareScaleGestureRecognizer(
+                        debugOwner: this,
+                        galleryAxis: galleryAxis,
+                        shouldClaimGesture: _shouldClaimGesture,
+                      ),
+                      (instance) {
+                        instance
+                          ..galleryAxis = galleryAxis
+                          ..shouldClaimGesture = _shouldClaimGesture
+                          ..dragStartBehavior = DragStartBehavior.start
+                          ..onStart = _handleScaleStart
+                          ..onUpdate = _handleScaleUpdate
+                          ..onEnd = _handleScaleEnd;
+                      },
+                    ),
+              };
 
         return Listener(
           behavior: HitTestBehavior.opaque,
-          onPointerDown: (_) => _stopAnimations(),
+          onPointerDown: widget.disableGestures
+              ? null
+              : (_) => _stopAnimations(),
           child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
             gestures: gestures,

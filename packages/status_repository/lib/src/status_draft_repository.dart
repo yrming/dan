@@ -59,7 +59,7 @@ class StatusDraftRepository {
         photoPath: draft.photoPath,
         photoBytes: draft.photoBytes,
       );
-    } on Exception catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(
         StatusRepositoryDraftFailure(cause: error),
         stackTrace,
@@ -79,7 +79,7 @@ class StatusDraftRepository {
           photoBytes: draft.photoBytes,
         ),
       );
-    } on Exception catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(
         StatusRepositoryDraftFailure(cause: error),
         stackTrace,
@@ -92,7 +92,7 @@ class StatusDraftRepository {
     _validateAccountId(accountId);
     try {
       await _storage.delete(accountId);
-    } on Exception catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       Error.throwWithStackTrace(
         StatusRepositoryDraftFailure(cause: error),
         stackTrace,

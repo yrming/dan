@@ -129,7 +129,7 @@ Future<Uint8List?> _stripSmallPhotoMetadata(
   final bytes = await File(path).readAsBytes();
   return switch (format) {
     StatusPhotoFormat.jpeg => _stripJpegMetadata(bytes, maxBytes: maxBytes),
-    StatusPhotoFormat.png => _stripPngMetadata(bytes),
+    StatusPhotoFormat.png => _stripPngMetadata(bytes, maxBytes: maxBytes),
     StatusPhotoFormat.gif => null,
   };
 }
@@ -236,7 +236,11 @@ bool _shouldStripJpegSegment(
 }
 
 /// Losslessly strips EXIF, text, XMP, and timestamp chunks from a PNG.
-Uint8List? _stripPngMetadata(Uint8List bytes) {
+///
+/// Falls back to clean pixel re-encoding if chunk framing is malformed or
+/// truncated so metadata is never leaked and broken bitstreams are not
+/// uploaded.
+Uint8List? _stripPngMetadata(Uint8List bytes, {required int maxBytes}) {
   const signatureLength = 8;
   if (bytes.length < signatureLength) {
     throw const StatusRepositoryPhotoPreparationFailure();
@@ -246,6 +250,8 @@ Uint8List? _stripPngMetadata(Uint8List bytes) {
     ..add(Uint8List.sublistView(bytes, 0, signatureLength));
   var offset = signatureLength;
   var strippedAny = false;
+  var sawIend = false;
+  var malformed = false;
 
   while (offset + 12 <= bytes.length) {
     final chunkLength =
@@ -255,6 +261,7 @@ Uint8List? _stripPngMetadata(Uint8List bytes) {
         bytes[offset + 3];
     final totalChunkBytes = 12 + chunkLength;
     if (chunkLength < 0 || offset + totalChunkBytes > bytes.length) {
+      malformed = true;
       break;
     }
     final type = String.fromCharCodes(bytes, offset + 4, offset + 8);
@@ -266,10 +273,25 @@ Uint8List? _stripPngMetadata(Uint8List bytes) {
       );
     }
     offset += totalChunkBytes;
-    if (type == 'IEND') break;
+    if (type == 'IEND') {
+      sawIend = true;
+      break;
+    }
+  }
+
+  if (malformed || !sawIend) {
+    return _reencodeCleanPng(bytes, maxBytes: maxBytes);
   }
 
   return strippedAny ? output.takeBytes() : null;
+}
+
+Uint8List _reencodeCleanPng(Uint8List bytes, {required int maxBytes}) {
+  final decoded = image.decodePng(bytes);
+  if (decoded == null) throw const StatusRepositoryPhotoPreparationFailure();
+  final clean = Uint8List.fromList(image.encodePng(decoded));
+  if (clean.length <= maxBytes) return clean;
+  return _encodeCleanJpegFromImage(decoded, maxBytes: maxBytes);
 }
 
 const _pngMetadataChunkTypes = <String>{'eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME'};

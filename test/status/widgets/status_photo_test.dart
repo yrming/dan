@@ -35,23 +35,15 @@ void main() {
         Future<void> pumpPhoto(WidgetTester tester) async {
           imageResult = Completer<ImageInfo>();
           final imageStream = OneFrameImageStreamCompleter(imageResult.future);
+          final cacheKey = await ResizeImage.resizeIfNeeded(
+            null,
+            style == StatusPhotoStyle.wechat ? 200 : null,
+            const CachedNetworkImageProvider(_controlledImageUrl),
+          ).obtainKey(ImageConfiguration.empty);
           PaintingBinding.instance.imageCache.putIfAbsent(
-            CachedNetworkImageProvider(
-              _controlledImageUrl,
-              maxHeight: style == StatusPhotoStyle.wechat ? 200 : null,
-            ),
+            cacheKey,
             () => imageStream,
           );
-          if (style == StatusPhotoStyle.wechat) {
-            final resizedKey = await const ResizeImage(
-              CachedNetworkImageProvider(_controlledImageUrl),
-              height: 200,
-            ).obtainKey(ImageConfiguration.empty);
-            PaintingBinding.instance.imageCache.putIfAbsent(
-              resizedKey,
-              () => imageStream,
-            );
-          }
           await tester.pumpApp(
             MediaQuery(
               data: const MediaQueryData(),

@@ -27,7 +27,12 @@ void main() {
 
     setUp(() {
       imageActionsService = _MockStatusImageActionsService();
-      when(() => imageActionsService.share(any())).thenAnswer((_) async {});
+      when(
+        () => imageActionsService.share(
+          any(),
+          sharePositionOrigin: any(named: 'sharePositionOrigin'),
+        ),
+      ).thenAnswer((_) async {});
       when(() => imageActionsService.saveToGallery(any()))
           .thenAnswer((_) async {});
     });
@@ -931,7 +936,15 @@ void main() {
       await tester.tap(find.text(context.l10n.statusImageViewerShareLabel));
       await tester.pumpAndSettle();
 
-      verify(() => imageActionsService.share(_imageUrl)).called(1);
+      verify(
+        () => imageActionsService.share(
+          _imageUrl,
+          sharePositionOrigin: any(
+            named: 'sharePositionOrigin',
+            that: isNotNull,
+          ),
+        ),
+      ).called(1);
       expect(
         find.byKey(const Key('status-image-viewer-action-sheet')),
         findsNothing,
@@ -990,13 +1003,100 @@ void main() {
       await tester.tapAt(const Offset(30, 50));
       await tester.pumpAndSettle();
 
-      verifyNever(() => imageActionsService.share(any()));
+      verifyNever(
+        () => imageActionsService.share(
+          any(),
+          sharePositionOrigin: any(named: 'sharePositionOrigin'),
+        ),
+      );
       verifyNever(() => imageActionsService.saveToGallery(any()));
       expect(
         find.byKey(const Key('status-image-viewer-action-sheet')),
         findsNothing,
       );
     });
+
+    testWidgets(
+      'preserves zoom across animated GIF frames without resetting transform',
+      (tester) async {
+        final frame1 = await tester.runAsync(
+          () => createTestImage(width: 800, height: 600),
+        );
+        final frame2 = await tester.runAsync(
+          () => createTestImage(width: 800, height: 600),
+        );
+        addTearDown(frame1!.dispose);
+        addTearDown(frame2!.dispose);
+        final completer = _MultiFrameTestImageCompleter();
+        final provider = _StreamTestImageProvider(completer);
+
+        await pumpViewer(tester, imageProvider: provider);
+        completer.emitFrame(frame1);
+        await tester.pump();
+        await tester.pump();
+
+        final controller =
+            tester
+                .widget<InteractivePhotoCanvas>(
+                  find.byType(InteractivePhotoCanvas),
+                )
+                .controller
+              ..setTransform(scale: 2.5, position: const Offset(-50, 20));
+        await tester.pump();
+
+        // Subsequent GIF frames must not reset zoom/pan.
+        completer.emitFrame(frame2);
+        await tester.pump();
+
+        expect(controller.scale, closeTo(2.5, 0.001));
+        expect(controller.position, const Offset(-50, 20));
+      },
+    );
+
+    testWidgets(
+      'restores gallery paging when a downward drag returns to the top',
+      (tester) async {
+        final image = await tester.runAsync(
+          () => createTestImage(width: 800, height: 600),
+        );
+        addTearDown(image!.dispose);
+        final provider = _TestImageProvider(image);
+        final gallery = StatusImageGallery(
+          statuses: [
+            for (final id in ['a', 'b', 'c']) _albumPhoto(id),
+          ],
+        );
+
+        await pumpViewer(
+          tester,
+          imageProvider: provider,
+          gallery: gallery,
+          statusId: 'b',
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final center = tester.getCenter(find.byType(InteractivePhotoCanvas));
+        final gesture = await tester.startGesture(center);
+        // Drag down past slop to activate slide-to-dismiss, then drag back up
+        // to the origin so dismissProgress returns to 0 before release.
+        await gesture.moveBy(const Offset(0, 60));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, -80));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        // Horizontal paging must still work immediately without being locked.
+        await tester.drag(find.byType(PageView), const Offset(-600, 0));
+        await tester.pumpAndSettle();
+
+        final pageController = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        expect(pageController.page?.round(), 2);
+      },
+    );
   });
 
   group('statusImageViewerUsesWidthFitFor', () {
@@ -1269,8 +1369,33 @@ class _TestImageProvider extends ImageProvider<_TestImageProvider> {
     ImageDecoderCallback decode,
   ) {
     return OneFrameImageStreamCompleter(
-      SynchronousFuture(ImageInfo(image: image)),
+      SynchronousFuture(ImageInfo(image: image.clone())),
     );
+  }
+}
+
+class _MultiFrameTestImageCompleter extends ImageStreamCompleter {
+  void emitFrame(ui.Image image) {
+    setImage(ImageInfo(image: image.clone()));
+  }
+}
+
+class _StreamTestImageProvider extends ImageProvider<_StreamTestImageProvider> {
+  const new(this.completer);
+
+  final ImageStreamCompleter completer;
+
+  @override
+  Future<_StreamTestImageProvider> obtainKey(ImageConfiguration configuration) {
+    return SynchronousFuture(this);
+  }
+
+  @override
+  ImageStreamCompleter loadImage(
+    _StreamTestImageProvider key,
+    ImageDecoderCallback decode,
+  ) {
+    return completer;
   }
 }
 

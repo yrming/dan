@@ -1,6 +1,7 @@
 import 'package:dan/status/services/default_status_image_actions_service.dart';
 import 'package:dan/status/services/status_image_actions_service.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/file.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,10 +9,18 @@ import 'package:share_plus/share_plus.dart';
 
 class _MockCacheManager extends Mock implements CacheManager;
 
+class _FakeCachedFile extends Fake implements File {
+  new(this.path);
+
+  @override
+  final String path;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group(DefaultStatusImageActionsService, () {
+    late CacheManager cacheManager;
     late DefaultStatusImageActionsService service;
     late List<ShareParams> shares;
     late List<MethodCall> galleryCalls;
@@ -19,11 +28,13 @@ void main() {
     late bool hasPermission;
     late bool grantsPermission;
     late bool failsToSave;
+    const imageUrl = 'https://example.com/photo.jpg';
     const galleryChannel = MethodChannel('gal');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
     setUp(() {
+      cacheManager = _MockCacheManager();
       shares = [];
       galleryCalls = [];
       bytes = Uint8List.fromList([137, 80, 78, 71]);
@@ -31,7 +42,7 @@ void main() {
       grantsPermission = true;
       failsToSave = false;
       service = DefaultStatusImageActionsService(
-        cacheManager: _MockCacheManager(),
+        cacheManager: cacheManager,
         shareImage: (params) async {
           shares.add(params);
           return const ShareResult('', ShareResultStatus.success);
@@ -44,6 +55,7 @@ void main() {
             return hasPermission;
           case 'requestPermission':
             return grantsPermission;
+          case 'putImage':
           case 'putImageBytes':
             if (failsToSave) throw PlatformException(code: 'unexpected');
             return null;
@@ -54,6 +66,83 @@ void main() {
 
     tearDown(() {
       messenger.setMockMethodCallHandler(galleryChannel, null);
+    });
+
+    group('share', () {
+      test('shares the cached image file with sharePositionOrigin', () async {
+        final file = _FakeCachedFile('/cached/photo.jpg');
+        when(() => cacheManager.getSingleFile(imageUrl))
+            .thenAnswer((_) async => file);
+        const anchor = Rect.fromLTWH(50, 80, 1, 1);
+
+        await service.share(imageUrl, sharePositionOrigin: anchor);
+
+        final params = shares.single;
+        expect(params.sharePositionOrigin, anchor);
+        expect(params.files!.single.path, '/cached/photo.jpg');
+        expect(galleryCalls, isEmpty);
+      });
+
+      test('throws $StatusImageShareFailure when cache lookup fails', () async {
+        when(() => cacheManager.getSingleFile(imageUrl))
+            .thenThrow(Exception('network'));
+
+        await expectLater(
+          service.share(imageUrl),
+          throwsA(isA<StatusImageShareFailure>()),
+        );
+      });
+    });
+
+    group('saveToGallery', () {
+      for (final alreadyGranted in [false, true]) {
+        test('saves the cached image file after permission check '
+            '(already granted: $alreadyGranted)', () async {
+          final file = _FakeCachedFile('/cached/photo.jpg');
+          when(() => cacheManager.getSingleFile(imageUrl))
+              .thenAnswer((_) async => file);
+          hasPermission = alreadyGranted;
+
+          await service.saveToGallery(imageUrl);
+
+          expect(galleryCalls.first.method, 'hasPermission');
+          final save = galleryCalls.singleWhere(
+            (call) => call.method == 'putImage',
+          );
+          expect(save.arguments, {'path': '/cached/photo.jpg', 'album': null});
+        });
+      }
+
+      test(
+        'throws $StatusImageGallerySaveFailure when permission denied',
+        () async {
+          final file = _FakeCachedFile('/cached/photo.jpg');
+          when(() => cacheManager.getSingleFile(imageUrl))
+              .thenAnswer((_) async => file);
+          hasPermission = false;
+          grantsPermission = false;
+
+          await expectLater(
+            service.saveToGallery(imageUrl),
+            throwsA(isA<StatusImageGallerySaveFailure>()),
+          );
+        },
+      );
+
+      test(
+        'throws $StatusImageGallerySaveFailure when putImage fails',
+        () async {
+          final file = _FakeCachedFile('/cached/photo.jpg');
+          when(() => cacheManager.getSingleFile(imageUrl))
+              .thenAnswer((_) async => file);
+          failsToSave = true;
+
+          await expectLater(
+            service.saveToGallery(imageUrl),
+            throwsA(isA<StatusImageGallerySaveFailure>()),
+          );
+        },
+      );
     });
 
     group('sharePng', () {

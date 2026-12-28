@@ -116,7 +116,10 @@ class DirectMessageRepository {
     }
 
     final accountId = _activeAccountIdProvider();
-    await _withClient((client) => client.directMessages.destroy(messageId));
+    await _withClient(
+      (client) => client.directMessages.destroy(messageId),
+      expectedAccountId: accountId,
+    );
     if (accountId != null &&
         accountId.isNotEmpty &&
         !_messageChangesController.isClosed) {
@@ -130,8 +133,9 @@ class DirectMessageRepository {
   Future<void> close() => _messageChangesController.close();
 
   Future<R> _withClient<R>(
-    Future<R> Function(fanfou.FanfouClient client) action,
-  ) async {
+    Future<R> Function(fanfou.FanfouClient client) action, {
+    String? expectedAccountId,
+  }) async {
     final fanfou.FanfouClient client;
     try {
       client = await _clientFactory();
@@ -143,6 +147,12 @@ class DirectMessageRepository {
     }
 
     try {
+      if (expectedAccountId != null &&
+          _activeAccountIdProvider() != expectedAccountId) {
+        throw const DirectMessageRepositoryUnknownFailure(
+          cause: 'Active account changed before request execution.',
+        );
+      }
       return await action(client);
     } on fanfou.FanfouApiException catch (error) {
       throw DirectMessageRepositoryApiFailure(

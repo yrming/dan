@@ -301,6 +301,7 @@ class StatusRepository {
         repostStatusId: repostStatusId,
         format: _statusResponseFormat,
       ),
+      expectedAccountId: accountId,
     );
     final status = _mapStatus(response);
     _emitChange(StatusCreated(accountId: accountId, status: status));
@@ -326,6 +327,7 @@ class StatusRepository {
           status: text.trim().isEmpty ? null : text.trim(),
           format: _statusResponseFormat,
         ),
+        expectedAccountId: accountId,
       );
       final status = _mapStatus(response);
       _emitChange(StatusCreated(accountId: accountId, status: status));
@@ -342,6 +344,7 @@ class StatusRepository {
     await _withClient(
       (client) =>
           client.statuses.destroy(statusId, format: _statusResponseFormat),
+      expectedAccountId: accountId,
     );
     _emitChange(StatusDeleted(accountId: accountId, statusId: statusId));
   }
@@ -360,6 +363,7 @@ class StatusRepository {
     await _withClient(
       (client) =>
           client.favorites.create(statusId, format: _statusResponseFormat),
+      expectedAccountId: accountId,
     );
     final status = currentStatus.copyWith(isFavorited: true);
     _emitChange(StatusUpdated(accountId: accountId, status: status));
@@ -380,6 +384,7 @@ class StatusRepository {
     await _withClient(
       (client) =>
           client.favorites.destroy(statusId, format: _statusResponseFormat),
+      expectedAccountId: accountId,
     );
     final status = currentStatus.copyWith(isFavorited: false);
     _emitChange(StatusUpdated(accountId: accountId, status: status));
@@ -396,8 +401,9 @@ class StatusRepository {
   Future<void> close() => _statusChangesController.close();
 
   Future<T> _withClient<T>(
-    Future<T> Function(fanfou.FanfouClient client) request,
-  ) async {
+    Future<T> Function(fanfou.FanfouClient client) request, {
+    String? expectedAccountId,
+  }) async {
     final fanfou.FanfouClient client;
     try {
       client = await _clientFactory();
@@ -406,6 +412,12 @@ class StatusRepository {
     }
 
     try {
+      if (expectedAccountId != null &&
+          _activeAccountIdProvider() != expectedAccountId) {
+        throw const StatusRepositoryUnknownFailure(
+          cause: 'Active account changed before request execution.',
+        );
+      }
       return await request(client);
     } on StatusRepositoryFailure {
       rethrow;

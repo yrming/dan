@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:status_draft_storage/status_draft_storage.dart';
@@ -90,6 +91,36 @@ void main() {
           ),
           throwsFormatException,
         );
+      });
+
+      test('throws FormatException on malformed draft JSON types', () async {
+        final key = base64Url.encode(utf8.encode('author'));
+        final folder = Directory('${directory.path}/status_drafts/$key');
+        await folder.create(recursive: true);
+        await File(
+          '${folder.path}/draft.json',
+        ).writeAsString(jsonEncode({'content': 123}));
+
+        await expectLater(storage.read('author'), throwsFormatException);
+      });
+
+      test('restores legacy v1 base64 draft JSON payloads', () async {
+        final bytes = Uint8List.fromList([7, 8, 9]);
+        final key = base64Url.encode(utf8.encode('legacy'));
+        final folder = Directory('${directory.path}/status_drafts/$key');
+        await folder.create(recursive: true);
+        await File('${folder.path}/draft.json').writeAsString(
+          jsonEncode({
+            'content': 'legacy draft',
+            'photo': base64Encode(bytes),
+            'extension': 'jpg',
+          }),
+        );
+
+        final draft = (await storage.read('legacy'))!;
+        expect(draft.content, 'legacy draft');
+        expect(draft.photoBytes, bytes);
+        expect(draft.photoPath, endsWith('attachment.jpg'));
       });
     });
   });

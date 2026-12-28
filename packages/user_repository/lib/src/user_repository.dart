@@ -24,10 +24,14 @@ class UserRepository {
   final UserApiClient _userApiClient;
   final LinkedHashMap<String, UserProfile> _cache =
       LinkedHashMap<String, UserProfile>();
+  int _cacheEpoch = 0;
 
   /// Clears all cached user profiles (e.g. when switching or signing out of an
   /// account so viewer-relative fields are never leaked across accounts).
-  void clearCache() => _cache.clear();
+  void clearCache() {
+    _cacheEpoch += 1;
+    _cache.clear();
+  }
 
   /// Loads unread notification counters for the active account.
   Future<UserNotificationCounts> getNotificationCounts() async {
@@ -75,11 +79,14 @@ class UserRepository {
 
   /// Loads a complete user profile and refreshes the cache.
   Future<UserProfile> getUser(String userId) async {
+    final epoch = _cacheEpoch;
     try {
       final response = await _userApiClient.getUser(userId);
       final user = _mapUser(response);
-      _cache.remove(user.id);
-      _putCache(user);
+      if (epoch == _cacheEpoch) {
+        _cache.remove(user.id);
+        _putCache(user);
+      }
       return user;
     } on UserApiClientApiFailure catch (error) {
       throw UserRepositoryApiFailure(
@@ -126,7 +133,7 @@ class UserRepository {
   Future<bool> setBlocked(String userId, {required bool blocked}) async {
     try {
       final result = await _userApiClient.setBlocked(userId, blocked: blocked);
-      _cache.clear();
+      clearCache();
       return result;
     } on UserApiClientApiFailure catch (error) {
       throw BlockActionFailure(message: error.message);
@@ -142,7 +149,7 @@ class UserRepository {
         userId,
         following: following,
       );
-      _cache.clear();
+      clearCache();
       return result;
     } on UserApiClientApiFailure catch (error) {
       final message = error.message?.trim();
@@ -162,7 +169,7 @@ class UserRepository {
   Future<UserProfile> removeBlockedUser(String userId) async {
     try {
       final profile = _mapUser(await _userApiClient.removeBlockedUser(userId));
-      _cache.clear();
+      clearCache();
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw BlockActionFailure(message: error.message);
@@ -177,10 +184,11 @@ class UserRepository {
 
   /// Accepts an incoming follow request.
   Future<UserProfile> acceptFollowRequest(String userId) async {
+    final epoch = _cacheEpoch;
     try {
       final user = await _userApiClient.acceptFollowRequest(userId);
       final profile = _mapUser(user);
-      cacheUser(profile);
+      if (epoch == _cacheEpoch) cacheUser(profile);
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw FollowActionFailure(message: error.message);
@@ -191,10 +199,11 @@ class UserRepository {
 
   /// Ignores an incoming follow request.
   Future<UserProfile> ignoreFollowRequest(String userId) async {
+    final epoch = _cacheEpoch;
     try {
       final user = await _userApiClient.ignoreFollowRequest(userId);
       final profile = _mapUser(user);
-      cacheUser(profile);
+      if (epoch == _cacheEpoch) cacheUser(profile);
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw FollowActionFailure(message: error.message);
@@ -214,8 +223,9 @@ class UserRepository {
   Future<List<UserProfile>> _loadUsers(
     Future<List<UserResponse>> Function() fetch,
   ) async {
+    final epoch = _cacheEpoch;
     try {
-      return _mapUsers(await fetch());
+      return _mapUsers(await fetch(), shouldCache: epoch == _cacheEpoch);
     } on UserApiClientApiFailure catch (error) {
       throw UserRepositoryApiFailure(
         statusCode: error.statusCode,
@@ -246,10 +256,13 @@ class UserRepository {
     birthday: response.birthday,
   );
 
-  List<UserProfile> _mapUsers(List<UserResponse> users) => users
+  List<UserProfile> _mapUsers(
+    List<UserResponse> users, {
+    required bool shouldCache,
+  }) => users
       .map((response) {
         final user = _mapUser(response);
-        cacheUser(user);
+        if (shouldCache) cacheUser(user);
         return user;
       })
       .toList(growable: false);

@@ -8,6 +8,7 @@ import 'package:dan/status/status.dart';
 import 'package:dan/video_gif/cubit/video_gif_editor_cubit.dart';
 import 'package:dan/video_gif/widgets/video_gif_preview.dart';
 import 'package:dan/video_gif/widgets/video_trim_timeline.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,10 +21,31 @@ typedef VideoGifPreviewBuilder = Widget Function(
 );
 
 /// Renders the video-to-GIF trimmer experience.
-class VideoGifEditorView extends StatelessWidget {
+class VideoGifEditorView extends StatefulWidget {
   const new({this.previewBuilder, super.key});
 
   final VideoGifPreviewBuilder? previewBuilder;
+
+  @override
+  State<VideoGifEditorView> createState() => _VideoGifEditorViewState();
+}
+
+class _VideoGifEditorViewState extends State<VideoGifEditorView> {
+  late final ValueNotifier<Duration> _playheadNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _playheadNotifier = ValueNotifier<Duration>(
+      context.read<VideoGifEditorCubit>().state.playhead,
+    );
+  }
+
+  @override
+  void dispose() {
+    _playheadNotifier.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,124 +53,134 @@ class VideoGifEditorView extends StatelessWidget {
     final colors = context.appColors;
     final l10n = context.l10n;
 
-    return BlocConsumer<VideoGifEditorCubit, VideoGifEditorState>(
-      listenWhen: (previous, current) =>
-          previous.exportStatus != current.exportStatus,
-      buildWhen: (previous, current) =>
-          previous.status != current.status ||
-          previous.videoInfo != current.videoInfo ||
-          previous.start != current.start ||
-          previous.end != current.end ||
-          previous.isPlaying != current.isPlaying ||
-          previous.isScrubbing != current.isScrubbing ||
-          previous.thumbnailsBySlot != current.thumbnailsBySlot ||
-          previous.thumbnailsLoading != current.thumbnailsLoading ||
-          previous.exportStatus != current.exportStatus ||
-          previous.generatedGif != current.generatedGif ||
-          (current.isScrubbing && previous.playhead != current.playhead),
-      listener: (context, state) {
-        switch (state.exportStatus) {
-          case VideoGifExportStatus.success:
-            final gif = state.generatedGif;
-            if (gif != null) {
-              context.pop(
-                StatusComposerPhoto(path: gif.filePath, bytes: gif.bytes),
-              );
-            }
-          case VideoGifExportStatus.sizeLimitExceeded:
-            showAppToast(context, l10n.videoGifEditorSizeLimitFailure);
-          case VideoGifExportStatus.failure:
-            showAppToast(context, l10n.videoGifEditorExportFailure);
-          case VideoGifExportStatus.idle || VideoGifExportStatus.exporting:
-            break;
-        }
-      },
-      builder: (context, state) {
-        final isExporting = state.isExporting;
-        return PopScope(
-          canPop: !isExporting,
-          child: Scaffold(
-            key: const Key('video-gif-editor-page'),
-            appBar: AppSubpageAppBar(
-              title: l10n.videoGifEditorTitle,
-              toolbarHeight: sizing.appBarToolbarHeight,
-              showBottomDivider: false,
-              automaticallyImplyLeading: false,
-              leading: IconButton(
-                key: const Key('video-gif-editor-close'),
-                tooltip: l10n.videoGifEditorCloseLabel,
-                onPressed: isExporting ? null : () => context.pop(),
-                icon: const Icon(Icons.close),
-              ),
-              actions: [
-                FilledButton(
-                  key: const Key('video-gif-editor-confirm'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: Size(0, sizing.scaled(_confirmButtonHeight)),
-                    fixedSize: Size(
-                      _confirmButtonWidth,
-                      sizing.scaled(_confirmButtonHeight),
-                    ),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: state.canExport
-                      ? () => unawaited(
-                          context.read<VideoGifEditorCubit>().exportGif(),
-                        )
-                      : null,
-                  child: isExporting
-                      ? SizedBox.square(
-                          dimension: sizing.scaled(_confirmIndicatorSize),
-                          child: CircularProgressIndicator(
-                            color: Theme.of(context).colorScheme.onPrimary,
-                            strokeCap: StrokeCap.round,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(l10n.videoGifEditorConfirmLabel),
+    return BlocListener<VideoGifEditorCubit, VideoGifEditorState>(
+      listenWhen: (previous, current) => previous.playhead != current.playhead,
+      listener: (_, state) => _playheadNotifier.value = state.playhead,
+      child: BlocConsumer<VideoGifEditorCubit, VideoGifEditorState>(
+        listenWhen: (previous, current) =>
+            previous.exportStatus != current.exportStatus,
+        buildWhen: (previous, current) =>
+            previous.status != current.status ||
+            previous.videoInfo != current.videoInfo ||
+            previous.start != current.start ||
+            previous.end != current.end ||
+            previous.isPlaying != current.isPlaying ||
+            previous.isScrubbing != current.isScrubbing ||
+            previous.thumbnailsBySlot != current.thumbnailsBySlot ||
+            previous.thumbnailsLoading != current.thumbnailsLoading ||
+            previous.exportStatus != current.exportStatus ||
+            previous.generatedGif != current.generatedGif ||
+            (current.isScrubbing && previous.playhead != current.playhead),
+        listener: (context, state) {
+          switch (state.exportStatus) {
+            case VideoGifExportStatus.success:
+              final gif = state.generatedGif;
+              if (gif != null) {
+                context.pop(
+                  StatusComposerPhoto(path: gif.filePath, bytes: gif.bytes),
+                );
+              }
+            case VideoGifExportStatus.sizeLimitExceeded:
+              showAppToast(context, l10n.videoGifEditorSizeLimitFailure);
+            case VideoGifExportStatus.failure:
+              showAppToast(context, l10n.videoGifEditorExportFailure);
+            case VideoGifExportStatus.idle || VideoGifExportStatus.exporting:
+              break;
+          }
+        },
+        builder: (context, state) {
+          final isExporting = state.isExporting;
+          return PopScope(
+            canPop: !isExporting,
+            child: Scaffold(
+              key: const Key('video-gif-editor-page'),
+              appBar: AppSubpageAppBar(
+                title: l10n.videoGifEditorTitle,
+                toolbarHeight: sizing.appBarToolbarHeight,
+                showBottomDivider: false,
+                automaticallyImplyLeading: false,
+                leading: IconButton(
+                  key: const Key('video-gif-editor-close'),
+                  tooltip: l10n.videoGifEditorCloseLabel,
+                  onPressed: isExporting ? null : () => context.pop(),
+                  icon: const Icon(Icons.close),
                 ),
-              ],
-            ),
-            body: SafeArea(
-              top: false,
-              child: switch (state.status) {
-                VideoGifEditorStatus.initial ||
-                VideoGifEditorStatus.loading => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: sizing.scaled(AppSpacing.sm),
-                    children: [
-                      const CircularProgressIndicator(strokeWidth: 2),
-                      Text(
-                        l10n.videoGifEditorLoadingLabel,
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: colors.textSecondary),
+                actions: [
+                  FilledButton(
+                    key: const Key('video-gif-editor-confirm'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size(0, sizing.scaled(_confirmButtonHeight)),
+                      fixedSize: Size(
+                        _confirmButtonWidth,
+                        sizing.scaled(_confirmButtonHeight),
                       ),
-                    ],
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: state.canExport
+                        ? () => unawaited(
+                            context.read<VideoGifEditorCubit>().exportGif(),
+                          )
+                        : null,
+                    child: isExporting
+                        ? SizedBox.square(
+                            dimension: sizing.scaled(_confirmIndicatorSize),
+                            child: CircularProgressIndicator(
+                              color: Theme.of(context).colorScheme.onPrimary,
+                              strokeCap: StrokeCap.round,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(l10n.videoGifEditorConfirmLabel),
                   ),
-                ),
-                VideoGifEditorStatus.failure => AppRetryView(
-                  message: l10n.videoGifEditorLoadFailure,
-                  onRetry: () =>
-                      unawaited(context.read<VideoGifEditorCubit>().load()),
-                ),
-                VideoGifEditorStatus.ready => _ReadyEditorBody(
-                  state: state,
-                  previewBuilder: previewBuilder,
-                ),
-              },
+                ],
+              ),
+              body: SafeArea(
+                top: false,
+                child: switch (state.status) {
+                  VideoGifEditorStatus.initial ||
+                  VideoGifEditorStatus.loading => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: sizing.scaled(AppSpacing.sm),
+                      children: [
+                        const CircularProgressIndicator(strokeWidth: 2),
+                        Text(
+                          l10n.videoGifEditorLoadingLabel,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  VideoGifEditorStatus.failure => AppRetryView(
+                    message: l10n.videoGifEditorLoadFailure,
+                    onRetry: () =>
+                        unawaited(context.read<VideoGifEditorCubit>().load()),
+                  ),
+                  VideoGifEditorStatus.ready => _ReadyEditorBody(
+                    state: state,
+                    playheadListenable: _playheadNotifier,
+                    previewBuilder: widget.previewBuilder,
+                  ),
+                },
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
 
 class _ReadyEditorBody extends StatelessWidget {
-  const new({required this.state, this.previewBuilder});
+  const new({
+    required this.state,
+    required this.playheadListenable,
+    this.previewBuilder,
+  });
 
   final VideoGifEditorState state;
+  final ValueListenable<Duration> playheadListenable;
   final VideoGifPreviewBuilder? previewBuilder;
 
   @override
@@ -290,58 +322,52 @@ class _ReadyEditorBody extends StatelessWidget {
                     ),
                   ],
                 ),
-                BlocSelector<
-                  VideoGifEditorCubit,
-                  VideoGifEditorState,
-                  Duration
-                >(
-                  selector: (current) => current.playhead,
-                  builder: (context, playhead) => VideoTrimTimeline(
-                    totalDuration: videoInfo.duration,
-                    minSelectionDuration: state.minSelectionDuration,
-                    maxSelectionDuration: state.maxSelectionDuration,
-                    start: state.start,
-                    end: state.end,
-                    playhead: playhead,
-                    aspectRatio: videoInfo.aspectRatio,
-                    thumbnailsBySlot: state.thumbnailsBySlot,
-                    thumbnailsLoading: state.thumbnailsLoading,
-                    enabled: !state.isExporting,
-                    startHandleLabel: l10n.videoGifEditorTrimStartHandleLabel,
-                    endHandleLabel: l10n.videoGifEditorTrimEndHandleLabel,
-                    moveSelectionLabel: l10n.videoGifEditorMoveSelectionLabel,
-                    loadingLabel: l10n.videoGifEditorLoadingLabel,
-                    onVisibleSlotsChanged:
-                        ({
-                          required totalSlots,
-                          required firstSlot,
-                          required lastSlot,
-                          required maxHeight,
-                        }) => unawaited(
-                          context
-                              .read<VideoGifEditorCubit>()
-                              .ensureThumbnailsLoaded(
-                                totalSlots: totalSlots,
-                                firstSlot: firstSlot,
-                                lastSlot: lastSlot,
-                                maxHeight: maxHeight,
-                              ),
-                        ),
-                    onRangeChanged:
-                        ({
-                          required start,
-                          required end,
-                          required scrubPosition,
-                          required isScrubbing,
-                        }) => context.read<VideoGifEditorCubit>().updateRange(
-                          start: start,
-                          end: end,
-                          scrubPosition: scrubPosition,
-                          isScrubbing: isScrubbing,
-                        ),
-                    onScrubEnd: () =>
-                        context.read<VideoGifEditorCubit>().finishScrubbing(),
-                  ),
+                VideoTrimTimeline(
+                  totalDuration: videoInfo.duration,
+                  minSelectionDuration: state.minSelectionDuration,
+                  maxSelectionDuration: state.maxSelectionDuration,
+                  start: state.start,
+                  end: state.end,
+                  playhead: state.playhead,
+                  playheadListenable: playheadListenable,
+                  aspectRatio: videoInfo.aspectRatio,
+                  thumbnailsBySlot: state.thumbnailsBySlot,
+                  thumbnailsLoading: state.thumbnailsLoading,
+                  enabled: !state.isExporting,
+                  startHandleLabel: l10n.videoGifEditorTrimStartHandleLabel,
+                  endHandleLabel: l10n.videoGifEditorTrimEndHandleLabel,
+                  moveSelectionLabel: l10n.videoGifEditorMoveSelectionLabel,
+                  loadingLabel: l10n.videoGifEditorLoadingLabel,
+                  onVisibleSlotsChanged:
+                      ({
+                        required totalSlots,
+                        required firstSlot,
+                        required lastSlot,
+                        required maxHeight,
+                      }) => unawaited(
+                        context
+                            .read<VideoGifEditorCubit>()
+                            .ensureThumbnailsLoaded(
+                              totalSlots: totalSlots,
+                              firstSlot: firstSlot,
+                              lastSlot: lastSlot,
+                              maxHeight: maxHeight,
+                            ),
+                      ),
+                  onRangeChanged:
+                      ({
+                        required start,
+                        required end,
+                        required scrubPosition,
+                        required isScrubbing,
+                      }) => context.read<VideoGifEditorCubit>().updateRange(
+                        start: start,
+                        end: end,
+                        scrubPosition: scrubPosition,
+                        isScrubbing: isScrubbing,
+                      ),
+                  onScrubEnd: () =>
+                      context.read<VideoGifEditorCubit>().finishScrubbing(),
                 ),
               ],
             ),

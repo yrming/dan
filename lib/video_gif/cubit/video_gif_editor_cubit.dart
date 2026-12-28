@@ -20,11 +20,19 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
     : super(VideoGifEditorState());
 
   static const _thumbnailBufferSlots = 4;
+  static const _thumbnailRetainMarginSlots = 12;
 
   final VideoGifRepository _videoGifRepository;
   final String _videoPath;
   final Set<int> _inFlightSlots = <int>{};
   int _thumbnailGeneration = 0;
+  bool _exportCancelled = false;
+
+  @override
+  Future<void> close() {
+    _exportCancelled = true;
+    return super.close();
+  }
 
   /// Loads video metadata and initializes the default <= 5s selection range.
   Future<void> load() async {
@@ -100,13 +108,30 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
 
     final startIndex = math.max(0, firstSlot - _thumbnailBufferSlots);
     final endIndex = math.min(totalSlots - 1, lastSlot + _thumbnailBufferSlots);
+    final retainStart = math.max(0, firstSlot - _thumbnailRetainMarginSlots);
+    final retainEnd = math.min(
+      totalSlots - 1,
+      lastSlot + _thumbnailRetainMarginSlots,
+    );
     final missingSlots = <int>[];
     for (var slot = startIndex; slot <= endIndex; slot++) {
       if (!currentMap.containsKey(slot) && !_inFlightSlots.contains(slot)) {
         missingSlots.add(slot);
       }
     }
-    if (missingSlots.isEmpty) return;
+    if (missingSlots.isEmpty) {
+      if (currentMap.keys.any(
+        (slot) => slot < retainStart || slot > retainEnd,
+      )) {
+        final pruned = <int, VideoTimelineThumbnail>{
+          for (final entry in currentMap.entries)
+            if (entry.key >= retainStart && entry.key <= retainEnd)
+              entry.key: entry.value,
+        };
+        emit(state.copyWith(thumbnailsBySlot: pruned));
+      }
+      return;
+    }
 
     final generation = _thumbnailGeneration;
     _inFlightSlots.addAll(missingSlots);
@@ -132,15 +157,19 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
       );
       if (isClosed || generation != _thumbnailGeneration) return;
 
-      final merged = Map<int, VideoTimelineThumbnail>.from(
-        state.thumbnailsBySlot,
-      );
+      final merged = <int, VideoTimelineThumbnail>{
+        for (final entry in state.thumbnailsBySlot.entries)
+          if (entry.key >= retainStart && entry.key <= retainEnd)
+            entry.key: entry.value,
+      };
       for (final thumbnail in fetched) {
         final matchingSlots =
             slotByTimestampMs[thumbnail.timestamp.inMilliseconds];
         if (matchingSlots != null && matchingSlots.isNotEmpty) {
           for (final slot in matchingSlots) {
-            merged[slot] = thumbnail;
+            if (slot >= retainStart && slot <= retainEnd) {
+              merged[slot] = thumbnail;
+            }
           }
         }
       }
@@ -265,6 +294,7 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
         videoInfo: info,
         start: state.start,
         end: state.end,
+        isCancelled: () => _exportCancelled || isClosed,
       );
       if (isClosed) return;
       emit(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_gif_repository/video_gif_repository.dart';
@@ -41,6 +42,7 @@ class VideoTrimTimeline extends StatefulWidget {
     required this.moveSelectionLabel,
     required this.onRangeChanged,
     required this.onScrubEnd,
+    this.playheadListenable,
     this.aspectRatio = 16 / 9,
     this.loadingLabel = '',
     this.onVisibleSlotsChanged,
@@ -72,6 +74,7 @@ class VideoTrimTimeline extends StatefulWidget {
   final Duration start;
   final Duration end;
   final Duration playhead;
+  final ValueListenable<Duration>? playheadListenable;
   final double aspectRatio;
   final Map<int, VideoTimelineThumbnail> thumbnailsBySlot;
   final bool thumbnailsLoading;
@@ -226,19 +229,40 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
 
         final startMs = widget.start.inMilliseconds;
         final endMs = widget.end.inMilliseconds;
-        final playheadMs = widget.playhead.inMilliseconds;
 
         final relStartMs = (startMs - scrollMs).clamp(0, visibleMs);
         final relEndMs = (endMs - scrollMs).clamp(relStartMs, visibleMs);
-        final relPlayheadMs = (playheadMs - scrollMs).clamp(
-          relStartMs,
-          relEndMs,
-        );
 
         final leftEdgePx = handleW + relStartMs * pxPerMs;
         final rightEdgePx = handleW + relEndMs * pxPerMs;
         final selectionWidthPx = math.max<double>(0, rightEdgePx - leftEdgePx);
-        final playheadPx = handleW + relPlayheadMs * pxPerMs;
+
+        Widget buildPlayheadIndicator(Duration currentPlayhead) {
+          final relPlayheadMs = (currentPlayhead.inMilliseconds - scrollMs)
+              .clamp(relStartMs, relEndMs);
+          final playheadPx = handleW + relPlayheadMs * pxPerMs;
+          return Positioned(
+            left: (playheadPx - 1.5).clamp(
+              leftEdgePx,
+              math.max(leftEdgePx, rightEdgePx - 3),
+            ),
+            top: 3,
+            bottom: 3,
+            width: 3,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                key: const Key('video-trim-playhead'),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(1.5),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black54, blurRadius: 3),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -469,27 +493,14 @@ class _VideoTrimTimelineState extends State<VideoTrimTimeline> {
                   ),
 
                   // Live playhead vertical indicator.
-                  Positioned(
-                    left: (playheadPx - 1.5).clamp(
-                      leftEdgePx,
-                      math.max(leftEdgePx, rightEdgePx - 3),
-                    ),
-                    top: 3,
-                    bottom: 3,
-                    width: 3,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        key: const Key('video-trim-playhead'),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(1.5),
-                          boxShadow: const [
-                            BoxShadow(color: Colors.black54, blurRadius: 3),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  if (widget.playheadListenable case final listenable?)
+                    ValueListenableBuilder<Duration>(
+                      valueListenable: listenable,
+                      builder: (_, playhead, _) =>
+                          buildPlayheadIndicator(playhead),
+                    )
+                  else
+                    buildPlayheadIndicator(widget.playhead),
 
                   // Left trim handle (outward-biased hit target; exact grip
                   // sits flush at [leftEdgePx - handleW, leftEdgePx]).

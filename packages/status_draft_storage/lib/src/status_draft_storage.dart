@@ -61,24 +61,59 @@ class StatusDraftStorage {
   String _uniqueToken() =>
       '${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 32)}';
 
-  /// Restores text and recreates the upload file from durable image bytes.
+  /// Restores text and the durable attachment file for [accountId].
+  ///
+  /// Supports both binary attachment drafts (v2) and legacy Base64 JSON drafts
+  /// (v1). Throws [FormatException] when stored JSON metadata is malformed.
   Future<StoredStatusDraft?> read(String accountId) async {
     final folder = await _accountDirectory(accountId);
     final file = File('${folder.path}/draft.json');
     if (!file.existsSync()) return null;
-    final json = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-    final content = json['content'] as String;
-    final encodedPhoto = json['photo'] as String?;
-    if (encodedPhoto == null) return StoredStatusDraft(content: content);
-    final extension = json['extension'] as String;
-    if (!_supportedExtensions.contains(extension)) {
+
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Malformed draft payload.');
+    }
+    final content = decoded['content'];
+    if (content is! String) {
+      throw const FormatException('Malformed draft content.');
+    }
+
+    final rawExtension = decoded['extension'];
+    final encodedPhoto = decoded['photo'];
+    if (encodedPhoto == null && rawExtension == null) {
+      return StoredStatusDraft(content: content);
+    }
+    if (rawExtension is! String ||
+        !_supportedExtensions.contains(rawExtension)) {
       throw const FormatException('Unsupported draft photo format');
     }
-    final bytes = base64Decode(encodedPhoto);
-    final tempPhoto = File('${folder.path}/attachment_${_uniqueToken()}.tmp');
-    final photo = File('${folder.path}/attachment.$extension');
-    await tempPhoto.writeAsBytes(bytes, flush: true);
-    await tempPhoto.rename(photo.path);
+
+    final photo = File('${folder.path}/attachment.$rawExtension');
+    if (encodedPhoto != null) {
+      if (encodedPhoto is! String) {
+        throw const FormatException('Malformed draft photo payload.');
+      }
+      final bytes = base64Decode(encodedPhoto);
+      final tempPhoto = File('${folder.path}/attachment_${_uniqueToken()}.tmp');
+      try {
+        await tempPhoto.writeAsBytes(bytes, flush: true);
+        await tempPhoto.rename(photo.path);
+      } on Object {
+        await _deleteBestEffort(tempPhoto);
+        rethrow;
+      }
+      return StoredStatusDraft(
+        content: content,
+        photoPath: photo.path,
+        photoBytes: bytes,
+      );
+    }
+
+    if (!photo.existsSync()) {
+      throw const FormatException('Missing draft photo attachment.');
+    }
+    final bytes = await photo.readAsBytes();
     return StoredStatusDraft(
       content: content,
       photoPath: photo.path,
@@ -86,37 +121,53 @@ class StatusDraftStorage {
     );
   }
 
-  /// Atomically replaces the draft, including a copy of any temporary photo.
+  /// Atomically replaces the draft, storing any attachment as a binary file
+  /// alongside lightweight JSON metadata.
   Future<void> write(String accountId, StoredStatusDraft draft) async {
     final folder = await _accountDirectory(accountId);
-    final extension = draft.photoBytes == null
+    final photoBytes = draft.photoBytes;
+    final extension = photoBytes == null
         ? null
         : _validatedExtension(draft.photoPath);
     await folder.create(recursive: true);
+
+    if (photoBytes != null && extension != null) {
+      final tempPhoto = File('${folder.path}/attachment_${_uniqueToken()}.tmp');
+      final photoFile = File('${folder.path}/attachment.$extension');
+      try {
+        await tempPhoto.writeAsBytes(photoBytes, flush: true);
+        await tempPhoto.rename(photoFile.path);
+      } on Object {
+        await _deleteBestEffort(tempPhoto);
+        rethrow;
+      }
+    }
+
     final temporary = File('${folder.path}/draft_${_uniqueToken()}.tmp');
     try {
       await temporary.writeAsString(
         jsonEncode({
+          'version': 2,
           'content': draft.content,
-          if (draft.photoBytes != null) ...{
-            'photo': base64Encode(draft.photoBytes!),
-            'extension': extension,
-          },
+          'extension': ?extension,
         }),
         flush: true,
       );
       await temporary.rename('${folder.path}/draft.json');
     } on Object {
-      if (temporary.existsSync()) {
-        try {
-          await temporary.delete();
-        } on FileSystemException {
-          // Best-effort cleanup of failed temp write.
-        }
-      }
+      await _deleteBestEffort(temporary);
       rethrow;
     }
     await _cleanupStaleAttachments(folder, keepExtension: extension);
+  }
+
+  Future<void> _deleteBestEffort(File file) async {
+    if (!file.existsSync()) return;
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // Best-effort cleanup of failed temp write.
+    }
   }
 
   Future<void> _cleanupStaleAttachments(

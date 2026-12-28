@@ -344,6 +344,97 @@ void main() {
         expect(pageController.page?.round(), 1);
       },
     );
+
+    testWidgets(
+      're-converges resting scale and clamps zoomed pan when viewport resizes',
+      (tester) async {
+        await loadImage(tester);
+        var viewportSize = const Size(400, 600);
+        late StateSetter rebuild;
+
+        await tester.pumpApp(
+          StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              final initialScale = statusImageViewerInitialScaleFor(
+                imageSize: const Size(800, 600),
+                viewportSize: viewportSize,
+              );
+              return Center(
+                child: SizedBox(
+                  width: viewportSize.width,
+                  height: viewportSize.height,
+                  child: InteractivePhotoCanvas(
+                    imageProvider: imageProvider,
+                    imageSize: const Size(800, 600),
+                    initialScale: initialScale,
+                    minScale: initialScale,
+                    maxScale: 4,
+                    basePosition: Alignment.center,
+                    controller: controller,
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+        expect(controller.scale, closeTo(0.5, 0.001));
+
+        // Rotate / resize viewport while at resting fit -> adopts new initialScale.
+        rebuild(() => viewportSize = const Size(600, 400));
+        await tester.pump();
+        expect(controller.scale, closeTo(600 / 800, 0.001));
+        expect(controller.position, Offset.zero);
+
+        // Zoom in, pan to edge, then resize larger -> position is re-clamped.
+        controller.setTransform(scale: 1.5, position: const Offset(-300, 0));
+        await tester.pump();
+        rebuild(() => viewportSize = const Size(800, 600));
+        await tester.pump();
+        final bounds = interactivePhotoPositionBoundsFor(
+          imageSize: const Size(800, 600),
+          viewportSize: const Size(800, 600),
+          basePosition: Alignment.center,
+          scale: 1.5,
+        );
+        expect(controller.position.dx, greaterThanOrEqualTo(bounds.minX));
+        expect(controller.position.dx, lessThanOrEqualTo(bounds.maxX));
+      },
+    );
+
+    testWidgets('closes on backdrop tap when image loading fails', (
+      tester,
+    ) async {
+      await loadImage(tester);
+      var tapped = false;
+
+      await tester.pumpApp(
+        Center(
+          child: SizedBox(
+            width: 400,
+            height: 600,
+            child: InteractivePhotoCanvas(
+              imageProvider: imageProvider,
+              imageSize: null,
+              hasError: true,
+              initialScale: 1,
+              minScale: 1,
+              maxScale: 4,
+              basePosition: Alignment.center,
+              controller: controller,
+              errorBuilder: (_) => const Center(child: Icon(Icons.error)),
+              onTap: () => tapped = true,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(InteractivePhotoCanvas)) +
+            const Offset(20, 20),
+      );
+      expect(tapped, isTrue);
+    });
   });
 }
 

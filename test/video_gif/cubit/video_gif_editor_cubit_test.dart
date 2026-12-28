@@ -237,6 +237,7 @@ void main() {
               videoInfo: longClip,
               start: const Duration(seconds: 1),
               end: const Duration(seconds: 4),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenAnswer((_) async => result);
         },
@@ -276,6 +277,7 @@ void main() {
               videoInfo: longClip,
               start: Duration.zero,
               end: const Duration(seconds: 5),
+              isCancelled: any(named: 'isCancelled'),
             ),
           ).thenThrow(const VideoGifSizeLimitExceededFailure());
         },

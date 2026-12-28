@@ -53,12 +53,17 @@ class DirectMessageBubble extends StatelessWidget {
         ? colors.directMessageOutgoingBubble
         : colors.directMessageIncomingBubble;
     final textColor = colors.textBase;
+    final isDarkOutgoing =
+        isSentByActiveAccount &&
+        Theme.of(context).brightness == Brightness.dark;
+    final linkColor = isDarkOutgoing ? textColor : colors.directMessageLinkText;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final bubble = Flexible(
       child: _MessageBubble(
         color: bubbleColor,
         textColor: textColor,
-        linkColor: colors.directMessageLinkText,
+        linkColor: linkColor,
+        underlineLinks: isDarkOutgoing,
         externalLinkLauncher: externalLinkLauncher,
         maxWidth: screenWidth * 0.72,
         text: message.text,
@@ -81,6 +86,7 @@ class _MessageBubble extends StatelessWidget {
     required this.color,
     required this.textColor,
     required this.linkColor,
+    required this.underlineLinks,
     required this.externalLinkLauncher,
     required this.maxWidth,
     required this.text,
@@ -90,6 +96,7 @@ class _MessageBubble extends StatelessWidget {
   final Color color;
   final Color textColor;
   final Color linkColor;
+  final bool underlineLinks;
   final DirectMessageExternalLinkLauncher externalLinkLauncher;
   final double maxWidth;
   final String text;
@@ -116,6 +123,7 @@ class _MessageBubble extends StatelessWidget {
           text: text,
           textColor: textColor,
           linkColor: linkColor,
+          underlineLinks: underlineLinks,
           externalLinkLauncher: externalLinkLauncher,
         ),
       ),
@@ -128,62 +136,116 @@ class _DirectMessageText extends StatefulWidget {
     required this.text,
     required this.textColor,
     required this.linkColor,
+    required this.underlineLinks,
     required this.externalLinkLauncher,
   });
 
   final String text;
   final Color textColor;
   final Color linkColor;
+  final bool underlineLinks;
   final DirectMessageExternalLinkLauncher externalLinkLauncher;
 
   @override
   State<_DirectMessageText> createState() => _DirectMessageTextState();
 }
 
+class _DirectMessageTextSegment {
+  const new({required this.text, this.recognizer});
+
+  final String text;
+  final TapGestureRecognizer? recognizer;
+}
+
 class _DirectMessageTextState extends State<_DirectMessageText> {
   final _recognizers = <TapGestureRecognizer>[];
+  List<_DirectMessageTextSegment> _segments = const [];
 
   @override
-  void dispose() {
-    for (final recognizer in _recognizers) {
-      recognizer.dispose();
-    }
-    super.dispose();
+  void initState() {
+    super.initState();
+    _rebuildSegments();
   }
 
   @override
-  Widget build(BuildContext context) {
+  void didUpdateWidget(covariant _DirectMessageText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text ||
+        oldWidget.externalLinkLauncher != widget.externalLinkLauncher) {
+      _rebuildSegments();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  void _disposeRecognizers() {
     for (final recognizer in _recognizers) {
       recognizer.dispose();
     }
     _recognizers.clear();
-    final style = context.appTypography.statusBody.copyWith(
-      color: widget.textColor,
-    );
-    final spans = <TextSpan>[];
+  }
+
+  void _rebuildSegments() {
+    _disposeRecognizers();
+    final segments = <_DirectMessageTextSegment>[];
     var offset = 0;
     for (final match in _urlPattern.allMatches(widget.text)) {
       final uri = _parseHttpUrl(match.group(0)!);
       if (uri == null) continue;
       if (match.start > offset) {
-        spans.add(TextSpan(text: widget.text.substring(offset, match.start)));
+        segments.add(
+          _DirectMessageTextSegment(
+            text: widget.text.substring(offset, match.start),
+          ),
+        );
       }
       final recognizer = TapGestureRecognizer()
         ..onTap = () => unawaited(widget.externalLinkLauncher(uri));
       _recognizers.add(recognizer);
-      spans.add(
-        TextSpan(
-          text: match.group(0),
-          style: style.copyWith(color: widget.linkColor),
+      segments.add(
+        _DirectMessageTextSegment(
+          text: match.group(0)!,
           recognizer: recognizer,
         ),
       );
       offset = match.end;
     }
     if (offset < widget.text.length) {
-      spans.add(TextSpan(text: widget.text.substring(offset)));
+      segments.add(
+        _DirectMessageTextSegment(text: widget.text.substring(offset)),
+      );
     }
-    if (spans.isEmpty) spans.add(TextSpan(text: widget.text));
+    if (segments.isEmpty) {
+      segments.add(_DirectMessageTextSegment(text: widget.text));
+    }
+    _segments = segments;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.appTypography.statusBody.copyWith(
+      color: widget.textColor,
+    );
+    final linkStyle = style.copyWith(
+      color: widget.linkColor,
+      decoration: widget.underlineLinks ? TextDecoration.underline : null,
+      decorationColor: widget.underlineLinks ? widget.linkColor : null,
+    );
+    final spans = <TextSpan>[
+      for (final segment in _segments)
+        if (segment.recognizer == null)
+          TextSpan(text: segment.text)
+        else
+          TextSpan(
+            text: segment.text,
+            style: linkStyle,
+            recognizer: segment.recognizer,
+          ),
+    ];
 
     return Text.rich(TextSpan(style: style, children: spans));
   }

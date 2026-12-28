@@ -7,6 +7,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:video_player/video_player.dart';
 
+/// Factory creating a [VideoPlayerController] for a local video file.
+typedef VideoPlayerControllerFactory = VideoPlayerController Function(
+  File file,
+);
+
+/// Builds the video rendering surface for an initialized
+/// [VideoPlayerController].
+typedef VideoPlayerSurfaceBuilder = Widget Function(
+  VideoPlayerController controller,
+);
+
+Widget _defaultVideoSurfaceBuilder(VideoPlayerController controller) =>
+    VideoPlayer(controller);
+
 /// Loops a muted local video preview over `[start, end]` and scrubs smoothly
 /// when the user drags the timeline.
 class VideoGifPreview extends StatefulWidget {
@@ -21,6 +35,8 @@ class VideoGifPreview extends StatefulWidget {
     required this.isExporting,
     required this.onTogglePlayback,
     required this.onPositionChanged,
+    this.controllerFactory = VideoPlayerController.file,
+    this.videoSurfaceBuilder = _defaultVideoSurfaceBuilder,
     super.key,
   });
 
@@ -34,6 +50,8 @@ class VideoGifPreview extends StatefulWidget {
   final bool isExporting;
   final VoidCallback onTogglePlayback;
   final ValueChanged<Duration> onPositionChanged;
+  final VideoPlayerControllerFactory controllerFactory;
+  final VideoPlayerSurfaceBuilder videoSurfaceBuilder;
 
   @override
   State<VideoGifPreview> createState() => _VideoGifPreviewState();
@@ -109,7 +127,7 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
   }
 
   Future<void> _initializeController() async {
-    final controller = VideoPlayerController.file(File(widget.videoPath));
+    final controller = widget.controllerFactory(File(widget.videoPath));
     _controller = controller;
     try {
       await controller.initialize();
@@ -253,14 +271,21 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
                 alignment: Alignment.center,
                 children: [
                   if (_initialized && controller != null)
-                    VideoPlayer(controller)
+                    widget.videoSurfaceBuilder(controller)
                   else if (_failed)
                     Center(
-                      child: Icon(
-                        RemixIcons.film_line,
-                        size: sizing.scaled(40),
-                        color: AppColors.imageViewerForeground.withValues(
-                          alpha: 0.5,
+                      child: IconButton(
+                        key: const Key('video-gif-preview-retry'),
+                        tooltip: context.l10n.retryButtonLabel,
+                        onPressed: widget.isExporting
+                            ? null
+                            : () => unawaited(_disposeAndReinitialize()),
+                        icon: Icon(
+                          RemixIcons.refresh_line,
+                          size: sizing.scaled(32),
+                          color: AppColors.imageViewerForeground.withValues(
+                            alpha: 0.85,
+                          ),
                         ),
                       ),
                     )

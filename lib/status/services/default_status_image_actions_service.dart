@@ -27,10 +27,15 @@ class DefaultStatusImageActionsService implements StatusImageActionsService {
   final Future<ShareResult> Function(ShareParams) _shareImage;
 
   @override
-  Future<void> share(String imageUrl) async {
+  Future<void> share(String imageUrl, {Rect? sharePositionOrigin}) async {
     try {
       final file = await _cacheManager.getSingleFile(imageUrl);
-      await _shareImage(ShareParams(files: [XFile(file.path)]));
+      await _shareImage(
+        ShareParams(
+          files: [XFile(file.path)],
+          sharePositionOrigin: sharePositionOrigin,
+        ),
+      );
     } on Object {
       throw const StatusImageShareFailure();
     }

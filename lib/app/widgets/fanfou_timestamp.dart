@@ -4,11 +4,13 @@
 String formatFanfouTimestamp(
   String source, {
   bool compactCalendarDate = false,
+  DateTime? now,
 }) {
   final createdAt = tryParseFanfouCreatedAt(source);
   if (createdAt == null) return source;
 
-  final difference = DateTime.now().difference(createdAt);
+  final reference = now ?? DateTime.now();
+  final difference = reference.difference(createdAt);
   if (difference.isNegative || difference.inMinutes < 1) {
     return '刚刚';
   }
@@ -22,8 +24,7 @@ String formatFanfouTimestamp(
     return '昨天';
   }
 
-  final now = DateTime.now();
-  if (createdAt.year == now.year) {
+  if (createdAt.year == reference.year) {
     return compactCalendarDate
         ? '${createdAt.month}月${createdAt.day}日'
         : '${createdAt.month} 月 ${createdAt.day} 日';
@@ -37,15 +38,15 @@ String formatFanfouTimestamp(
 ///
 /// Mirrors the WeChat chat style: clock time for today, a `yesterday`
 /// prefix for the previous day, and calendar dates beyond that.
-String formatConversationTimestamp(String source) {
+String formatConversationTimestamp(String source, {DateTime? now}) {
   final createdAt = tryParseFanfouCreatedAt(source);
   if (createdAt == null) return source;
 
   String twoDigits(int value) => value.toString().padLeft(2, '0');
   final clockTime =
       '${twoDigits(createdAt.hour)}:${twoDigits(createdAt.minute)}';
-  final now = DateTime.now();
-  final startOfToday = DateTime(now.year, now.month, now.day);
+  final reference = now ?? DateTime.now();
+  final startOfToday = DateTime(reference.year, reference.month, reference.day);
   final startOfThatDay = DateTime(
     createdAt.year,
     createdAt.month,
@@ -55,7 +56,7 @@ String formatConversationTimestamp(String source) {
 
   if (dayDifference <= 0) return clockTime;
   if (dayDifference == 1) return '昨天 $clockTime';
-  if (createdAt.year == now.year) {
+  if (createdAt.year == reference.year) {
     return '${createdAt.month}月${createdAt.day}日 $clockTime';
   }
   return '${createdAt.year}年${createdAt.month}月${createdAt.day}日 $clockTime';

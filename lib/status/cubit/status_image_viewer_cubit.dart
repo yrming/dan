@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'package:bloc/bloc.dart';
 import 'package:dan/status/services/status_image_actions_service.dart';
 import 'package:equatable/equatable.dart';
@@ -13,7 +15,10 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
   final StatusImageActionsService _imageActionsService;
 
   /// Shares the viewed image through the system share sheet.
-  Future<void> shareRequested(String imageUrl) async {
+  Future<void> shareRequested(
+    String imageUrl, {
+    Rect? sharePositionOrigin,
+  }) async {
     if (_shouldIgnoreRequest(imageUrl)) return;
 
     if (state.action == StatusImageViewerAction.share &&
@@ -22,7 +27,10 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
     }
 
     try {
-      await _imageActionsService.share(imageUrl);
+      await _imageActionsService.share(
+        imageUrl,
+        sharePositionOrigin: sharePositionOrigin,
+      );
     } on Object {
       if (isClosed) return;
       emit(
