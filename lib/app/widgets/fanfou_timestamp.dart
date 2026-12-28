@@ -98,10 +98,7 @@ DateTime? tryParseFanfouCreatedAt(String source) {
 }
 
 DateTime? _parseTwitterDate(String source) {
-  final match = RegExp(
-    r'^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+'
-    r'(\d{2}):(\d{2}):(\d{2})\s+([+-]\d{4}|GMT|UTC)\s+(\d{4})$',
-  ).firstMatch(source);
+  final match = _twitterDatePattern.firstMatch(source);
   if (match == null) return null;
 
   return _dateTimeFromParts(
@@ -116,10 +113,7 @@ DateTime? _parseTwitterDate(String source) {
 }
 
 DateTime? _parseRfc1123Date(String source) {
-  final match = RegExp(
-    r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
-    r'(\d{2}):(\d{2}):(\d{2})\s+([+-]\d{4}|GMT|UTC)$',
-  ).firstMatch(source);
+  final match = _rfc1123DatePattern.firstMatch(source);
   if (match == null) return null;
 
   return _dateTimeFromParts(
@@ -174,7 +168,7 @@ Duration? _timeZoneOffset(String? source) {
     return Duration.zero;
   }
 
-  final match = RegExp(r'^([+-])(\d{2})(\d{2})$').firstMatch(source);
+  final match = _timeZoneOffsetPattern.firstMatch(source);
   if (match == null) return null;
 
   final hours = int.tryParse(match.group(2)!);
@@ -182,6 +176,18 @@ Duration? _timeZoneOffset(String? source) {
   final offset = Duration(hours: hours ?? 0, minutes: minutes ?? 0);
   return match.group(1) == '-' ? -offset : offset;
 }
+
+final _twitterDatePattern = RegExp(
+  r'^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+'
+  r'(\d{2}):(\d{2}):(\d{2})\s+([+-]\d{4}|GMT|UTC)\s+(\d{4})$',
+);
+
+final _rfc1123DatePattern = RegExp(
+  r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
+  r'(\d{2}):(\d{2}):(\d{2})\s+([+-]\d{4}|GMT|UTC)$',
+);
+
+final _timeZoneOffsetPattern = RegExp(r'^([+-])(\d{2})(\d{2})$');
 
 const _monthByName = {
   'Jan': 1,

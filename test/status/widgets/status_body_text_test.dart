@@ -1,6 +1,7 @@
 import 'package:dan/app/navigation/routes.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/l10n/l10n.dart';
+import 'package:dan/status/models/status_text.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -189,6 +190,21 @@ void main() {
           leadingDistribution: TextLeadingDistribution.even,
         ),
       );
+    });
+
+    test('caches parsed status HTML and plain text results', () {
+      const html =
+          '你好 &amp; @<a href="https://fanfou.com/u1">alice</a> '
+          '<a href="https://example.com">link</a>';
+
+      final firstParts = parseStatusHtml(html);
+      final secondParts = parseStatusHtml(html);
+      expect(identical(firstParts, secondParts), isTrue);
+
+      final firstPlain = statusHtmlToPlainText(html);
+      final secondPlain = statusHtmlToPlainText(html);
+      expect(firstPlain, '你好 & @alice link');
+      expect(identical(firstPlain, secondPlain), isTrue);
     });
   });
 }

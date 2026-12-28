@@ -293,7 +293,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   String? _resolvedImageUrl;
   ImageProvider<Object>? _resolvedImageProvider;
   double? _initialScale;
-  double _dismissProgress = 0;
+  final ValueNotifier<double> _dismissProgress = ValueNotifier(0);
   double _slideOffset = 0;
   bool _isSlidingOut = false;
   bool _isSlideResetAnimating = false;
@@ -399,6 +399,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   void dispose() {
     _openingPreviewAnimation?.removeStatusListener(_handleOpeningPreviewStatus);
     _removeImageStreamListener();
+    _dismissProgress.dispose();
     _photoController.dispose();
     _zoomAnimationController.removeListener(_handleZoomAnimationTick);
     _zoomCurve.dispose();
@@ -414,8 +415,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         ? imageUrl
         : semanticLabel;
     final heroTag = widget.heroTag.trim();
-    final backgroundOpacity = 1 - _dismissProgress;
-    final imageScale = 1 - (_dismissProgress * _maximumDismissScaleReduction);
     final statusPhotoBorderRadius = widget.onClose == null
         ? statusPhotoBorderRadiusFor(context.appStatusPhotoStyle)
         : xStatusPhotoBorderRadius;
@@ -440,11 +439,14 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            AnimatedContainer(
-              duration: slideAnimationDuration,
-              curve: Easing.standard,
-              color: AppColors.imageViewerBackground.withValues(
-                alpha: backgroundOpacity,
+            ValueListenableBuilder<double>(
+              valueListenable: _dismissProgress,
+              builder: (context, dismissProgress, _) => AnimatedContainer(
+                duration: slideAnimationDuration,
+                curve: Easing.standard,
+                color: AppColors.imageViewerBackground.withValues(
+                  alpha: 1 - dismissProgress,
+                ),
               ),
             ),
             if (imageUrl.isEmpty && widget.imageProvider == null)
@@ -495,6 +497,41 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                             Offset.zero & viewportSize,
                           );
 
+                    // Keep the same Hero mounted for the entire flight.
+                    // Replacing the loading Hero when decoding finishes
+                    // would reveal a second image underneath it.
+                    final photoContent = _keepOpeningPreview
+                        ? _buildLoadingPreview(heroTag)
+                        : InteractivePhotoCanvas(
+                            key: ValueKey(
+                              'status-image-viewer-photo-$_reloadCount',
+                            ),
+                            imageProvider: imageProvider,
+                            imageSize: imageSize,
+                            hasError: _hasImageError,
+                            controller: _photoController,
+                            semanticLabel: resolvedSemanticLabel,
+                            heroTag: heroTag.isEmpty ? null : heroTag,
+                            heroFlightShuttleBuilder: isDismissing
+                                ? (_, _, _, _, toHeroContext) =>
+                                      _buildRoundedHeroShuttle(
+                                        toHeroContext: toHeroContext,
+                                        borderRadius: statusPhotoBorderRadius,
+                                      )
+                                : null,
+                            initialScale: initialScale,
+                            minScale: initialScale,
+                            maxScale: maxScale,
+                            basePosition: basePosition,
+                            disableGestures: isDismissing,
+                            loadingBuilder: (_) =>
+                                _buildLoadingPreview(heroTag),
+                            errorBuilder: (_) =>
+                                _ImageViewerFailureIcon(onTap: _reloadImage),
+                            onTap: _close,
+                            onDoubleTapAt: _handleDoubleTapAt,
+                          );
+
                     return GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onLongPressStart: isDismissing
@@ -504,78 +541,52 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                           // Consume a draft long press without treating its
                           // release as a tap to close the preview.
                           : (_) {},
-                      child: AnimatedSlide(
-                        duration: slideAnimationDuration,
-                        curve: Easing.standard,
-                        offset: Offset(0, _dismissProgress),
-                        onEnd: _handleSlideAnimationEnd,
-                        child: AnimatedScale(
-                          duration: slideAnimationDuration,
-                          curve: Easing.standard,
-                          scale: imageScale,
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(
-                              end: isDismissing && imageBounds != null
-                                  ? statusPhotoBorderRadius / imageScale
-                                  : 0,
-                            ),
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _dismissProgress,
+                        child: photoContent,
+                        builder: (context, dismissProgress, child) {
+                          final imageScale =
+                              1 -
+                              (dismissProgress * _maximumDismissScaleReduction);
+                          return AnimatedSlide(
                             duration: slideAnimationDuration,
                             curve: Easing.standard,
-                            builder: (context, borderRadius, child) {
-                              if (borderRadius <= 0 || imageBounds == null) {
-                                return child!;
-                              }
+                            offset: Offset(0, dismissProgress),
+                            onEnd: _handleSlideAnimationEnd,
+                            child: AnimatedScale(
+                              duration: slideAnimationDuration,
+                              curve: Easing.standard,
+                              scale: imageScale,
+                              child: TweenAnimationBuilder<double>(
+                                tween: Tween(
+                                  end: isDismissing && imageBounds != null
+                                      ? statusPhotoBorderRadius / imageScale
+                                      : 0,
+                                ),
+                                duration: slideAnimationDuration,
+                                curve: Easing.standard,
+                                builder: (context, borderRadius, innerChild) {
+                                  if (borderRadius <= 0 ||
+                                      imageBounds == null) {
+                                    return innerChild!;
+                                  }
 
-                              return ClipRRect(
-                                key: const Key(
-                                  'status-image-viewer-rounded-photo',
-                                ),
-                                clipper: _StatusImageViewerClipper(
-                                  imageBounds: imageBounds,
-                                  borderRadius: borderRadius,
-                                ),
-                                child: child,
-                              );
-                            },
-                            // Keep the same Hero mounted for the entire flight.
-                            // Replacing the loading Hero when decoding finishes
-                            // would reveal a second image underneath it.
-                            child: _keepOpeningPreview
-                                ? _buildLoadingPreview(heroTag)
-                                : InteractivePhotoCanvas(
-                                    key: ValueKey(
-                                      'status-image-viewer-photo-$_reloadCount',
+                                  return ClipRRect(
+                                    key: const Key(
+                                      'status-image-viewer-rounded-photo',
                                     ),
-                                    imageProvider: imageProvider,
-                                    imageSize: imageSize,
-                                    hasError: _hasImageError,
-                                    controller: _photoController,
-                                    semanticLabel: resolvedSemanticLabel,
-                                    heroTag: heroTag.isEmpty ? null : heroTag,
-                                    heroFlightShuttleBuilder: isDismissing
-                                        ? (_, _, _, _, toHeroContext) =>
-                                              _buildRoundedHeroShuttle(
-                                                toHeroContext: toHeroContext,
-                                                borderRadius:
-                                                    statusPhotoBorderRadius,
-                                              )
-                                        : null,
-                                    initialScale: initialScale,
-                                    minScale: initialScale,
-                                    maxScale: maxScale,
-                                    basePosition: basePosition,
-                                    disableGestures: isDismissing,
-                                    loadingBuilder: (_) =>
-                                        _buildLoadingPreview(heroTag),
-                                    errorBuilder: (_) =>
-                                        _ImageViewerFailureIcon(
-                                          onTap: _reloadImage,
-                                        ),
-                                    onTap: _close,
-                                    onDoubleTapAt: _handleDoubleTapAt,
-                                  ),
-                          ),
-                        ),
+                                    clipper: _StatusImageViewerClipper(
+                                      imageBounds: imageBounds,
+                                      borderRadius: borderRadius,
+                                    ),
+                                    child: innerChild,
+                                  );
+                                },
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     );
                   },
@@ -894,11 +905,11 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       final viewportHeight = _viewportSize?.height ?? 0;
       if (viewportHeight <= 0) return;
       final slideOffset = totalDelta.dy.clamp(0.0, viewportHeight);
+      _slideOffset = slideOffset;
+      _dismissProgress.value = slideOffset / viewportHeight;
       setState(() {
         _isSlidingOut = true;
         _isSlideResetAnimating = false;
-        _slideOffset = slideOffset;
-        _dismissProgress = slideOffset / viewportHeight;
       });
       widget.onDismissGestureChanged?.call(true);
       return;
@@ -908,12 +919,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     if (viewportHeight <= 0) return;
 
     final slideOffset = (_slideOffset + delta.dy).clamp(0.0, viewportHeight);
-    setState(() {
-      _isSlidingOut = true;
-      _isSlideResetAnimating = false;
-      _slideOffset = slideOffset;
-      _dismissProgress = slideOffset / viewportHeight;
-    });
+    _slideOffset = slideOffset;
+    _dismissProgress.value = slideOffset / viewportHeight;
   }
 
   void _handlePointerUp(PointerUpEvent event) {
@@ -964,27 +971,29 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
 
   void _resetSlide() {
     if (!mounted) return;
-    if (_dismissProgress <= 0) {
+    if (_dismissProgress.value <= 0) {
+      _slideOffset = 0;
+      _dismissProgress.value = 0;
       setState(() {
         _isSlidingOut = false;
         _isSlideResetAnimating = false;
-        _slideOffset = 0;
-        _dismissProgress = 0;
       });
       widget.onDismissGestureChanged?.call(false);
       return;
     }
 
+    _slideOffset = 0;
+    _dismissProgress.value = 0;
     setState(() {
       _isSlidingOut = false;
       _isSlideResetAnimating = true;
-      _slideOffset = 0;
-      _dismissProgress = 0;
     });
   }
 
   void _handleSlideAnimationEnd() {
-    if (!_isSlideResetAnimating || _dismissProgress != 0 || !mounted) return;
+    if (!_isSlideResetAnimating || _dismissProgress.value != 0 || !mounted) {
+      return;
+    }
     setState(() => _isSlideResetAnimating = false);
     widget.onDismissGestureChanged?.call(false);
   }

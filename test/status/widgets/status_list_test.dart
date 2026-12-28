@@ -832,6 +832,67 @@ void main() {
         expect(physics?.parent, isA<AlwaysScrollableScrollPhysics>());
       },
     );
+
+    testWidgets(
+      'skips list rebuilds for transient favorite progress and toast updates',
+      (tester) async {
+        final states = StreamController<StatusListState>.broadcast();
+        addTearDown(states.close);
+        final initialState = StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_status],
+          hasMore: false,
+        );
+        whenListen(statusListBloc, states.stream, initialState: initialState);
+
+        await tester.pumpApp(
+          BlocProvider<StatusListBloc>.value(
+            value: statusListBloc,
+            child: const StatusList(),
+          ),
+        );
+        await tester.pump();
+
+        final initialScrollView = tester.widget<CustomScrollView>(
+          find.byType(CustomScrollView),
+        );
+
+        states.add(
+          initialState.copyWith(updatingFavoriteStatusIds: {_status.id}),
+        );
+        await tester.pump();
+        expect(
+          identical(
+            tester.widget<CustomScrollView>(find.byType(CustomScrollView)),
+            initialScrollView,
+          ),
+          isTrue,
+        );
+
+        states.add(
+          initialState.copyWith(
+            updatingFavoriteStatusIds: const {},
+            favoriteSuccess: const StatusFavoriteSuccess(
+              statusId: 'status-a',
+              isFavorited: true,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          identical(
+            tester.widget<CustomScrollView>(find.byType(CustomScrollView)),
+            initialScrollView,
+          ),
+          isTrue,
+        );
+        final l10n = tester.element(find.byType(StatusList)).l10n;
+        expect(find.text(l10n.statusFavoriteSuccess), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 4));
+      },
+    );
   });
 }
 

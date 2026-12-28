@@ -162,24 +162,30 @@ void main() {
 
     group('setFollowing', () {
       for (final following in [true, false]) {
-        test(
-          'forwards following=$following and invalidates cached profiles',
-          () async {
-            subject.cacheUser(_profile);
-            when(
-              () => userApiClient.setFollowing('peer', following: following),
-            ).thenAnswer((_) async => following);
-            expect(
-              await subject.setFollowing('peer', following: following),
-              following,
-            );
-            expect(subject.getCachedUser(_profile.id), isNull);
-            verify(
-              () => userApiClient.setFollowing('peer', following: following),
-            ).called(1);
-            verifyNoMoreInteractions(userApiClient);
-          },
-        );
+        test('forwards following=$following and invalidates only the targeted '
+            'cached profile', () async {
+          const peer = UserProfile(
+            id: 'peer',
+            name: 'Peer',
+            screenName: 'peer',
+          );
+          subject
+            ..cacheUser(_profile)
+            ..cacheUser(peer);
+          when(
+            () => userApiClient.setFollowing('peer', following: following),
+          ).thenAnswer((_) async => following);
+          expect(
+            await subject.setFollowing('peer', following: following),
+            following,
+          );
+          expect(subject.getCachedUser('peer'), isNull);
+          expect(subject.getCachedUser(_profile.id), _profile);
+          verify(
+            () => userApiClient.setFollowing('peer', following: following),
+          ).called(1);
+          verifyNoMoreInteractions(userApiClient);
+        });
       }
       for (final message in [' 已发出关注请求，请等待确认。 ', '', '  ', null]) {
         test(
@@ -236,6 +242,72 @@ void main() {
           ..clearCache();
 
         expect(subject.getCachedUser(_profile.id), isNull);
+      });
+
+      test(
+        'setFollowing invalidates only the targeted user cache entry',
+        () async {
+          const other = UserProfile(
+            id: 'other-user',
+            name: 'Other',
+            screenName: 'other',
+          );
+          subject
+            ..cacheUser(_profile)
+            ..cacheUser(other);
+          when(
+            () => userApiClient.setFollowing(_profile.id, following: true),
+          ).thenAnswer((_) async => true);
+
+          await subject.setFollowing(_profile.id, following: true);
+
+          expect(subject.getCachedUser(_profile.id), isNull);
+          expect(subject.getCachedUser(other.id), other);
+        },
+      );
+
+      test(
+        'setBlocked invalidates only the targeted user cache entry',
+        () async {
+          const other = UserProfile(
+            id: 'other-user',
+            name: 'Other',
+            screenName: 'other',
+          );
+          subject
+            ..cacheUser(_profile)
+            ..cacheUser(other);
+          when(
+            () => userApiClient.setBlocked(_profile.id, blocked: true),
+          ).thenAnswer((_) async => true);
+
+          await subject.setBlocked(_profile.id, blocked: true);
+
+          expect(subject.getCachedUser(_profile.id), isNull);
+          expect(subject.getCachedUser(other.id), other);
+        },
+      );
+
+      test('invalidateUser prevents an in-flight getUser from caching stale '
+          'data for that user only', () async {
+        const other = UserProfile(
+          id: 'other-user',
+          name: 'Other',
+          screenName: 'other',
+        );
+        subject.cacheUser(other);
+        final completer = Completer<UserResponse>();
+        when(
+          () => userApiClient.getUser(_profile.id),
+        ).thenAnswer((_) => completer.future);
+
+        final future = subject.getUser(_profile.id);
+        subject.invalidateUser(_profile.id);
+        completer.complete(_response);
+
+        await future;
+        expect(subject.getCachedUser(_profile.id), isNull);
+        expect(subject.getCachedUser(other.id), other);
       });
 
       test(

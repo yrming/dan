@@ -476,6 +476,7 @@ void main() {
           verify(() => repository.setFollowing('a', following: true)).called(1);
           verify(() => repository.setFollowing('a', following: false))
               .called(1);
+          verify(() => repository.invalidateUser('me')).called(2);
           verifyNoMoreInteractions(repository);
         },
       );

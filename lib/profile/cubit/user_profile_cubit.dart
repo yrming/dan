@@ -73,9 +73,11 @@ class UserProfileCubit extends Cubit<UserProfileState> {
     final currentProfile = state.profile;
     emit(UserProfileLoadInProgress(profile: currentProfile));
     try {
-      final profile = await _userRepository.getUser(_userId);
+      final profileFuture = _userRepository.getUser(_userId);
+      final followedByFuture = _loadFollowedBy();
+      final profile = await profileFuture;
       await _persistAuthenticatedAccount(profile);
-      final followedBy = await _loadFollowedBy();
+      final followedBy = await followedByFuture;
       if (isClosed) return;
       emit(UserProfileLoadSuccess(profile: profile, followedBy: followedBy));
     } on Object catch (_) {
@@ -102,6 +104,7 @@ class UserProfileCubit extends Cubit<UserProfileState> {
         _userId,
         following: following,
       );
+      _userRepository.invalidateUser(_activeAccountId);
       if (isClosed) return;
       final latest = state;
       if (latest is! UserProfileLoadSuccess) return;
@@ -215,6 +218,7 @@ class UserProfileCubit extends Cubit<UserProfileState> {
         _userId,
         blocked: blocked,
       );
+      _userRepository.invalidateUser(_activeAccountId);
       final relationship = await Future.wait<bool?>([
         _loadFollowing(),
         _loadFollowedBy(),

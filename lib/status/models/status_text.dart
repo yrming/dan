@@ -1,7 +1,16 @@
 import 'package:html/parser.dart' as html_parser;
 
+const _maxStatusHtmlCacheEntries = 500;
+final _parsedStatusHtmlCache = <String, List<StatusTextPart>>{};
+
 /// Parses the visible text and entities in an API-formatted status.
 List<StatusTextPart> parseStatusHtml(String source) {
+  final cached = _parsedStatusHtmlCache.remove(source);
+  if (cached != null) {
+    _parsedStatusHtmlCache[source] = cached;
+    return cached;
+  }
+
   final parts = <StatusTextPart>[];
   var offset = 0;
 
@@ -38,7 +47,12 @@ List<StatusTextPart> parseStatusHtml(String source) {
     offset = entity.match.end;
   }
 
-  return List.unmodifiable(parts);
+  final result = List<StatusTextPart>.unmodifiable(parts);
+  _parsedStatusHtmlCache[source] = result;
+  while (_parsedStatusHtmlCache.length > _maxStatusHtmlCacheEntries) {
+    _parsedStatusHtmlCache.remove(_parsedStatusHtmlCache.keys.first);
+  }
+  return result;
 }
 
 _StatusTextEntity? _nextStatusEntity(String source, int offset) {
@@ -84,6 +98,9 @@ void _addPlainPart(List<StatusTextPart> parts, String source) {
 }
 
 String _decodeHtmlText(String source) {
+  if (source.isEmpty || (!source.contains('&') && !source.contains('<'))) {
+    return source;
+  }
   return html_parser.parseFragment(source).text ?? '';
 }
 

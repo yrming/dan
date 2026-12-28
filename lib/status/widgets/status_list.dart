@@ -9,6 +9,7 @@ import 'package:dan/status/models/status_list_layout.dart';
 import 'package:dan/status/widgets/monthly_status_photos.dart';
 import 'package:dan/status/widgets/status_list_item.dart';
 import 'package:dan/status/widgets/status_list_skeleton.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
@@ -188,6 +189,15 @@ class _StatusListState extends State<StatusList> {
           ),
         ],
         child: BlocConsumer<StatusListBloc, StatusListState>(
+          buildWhen: (previous, current) =>
+              previous.status != current.status ||
+              !listEquals(previous.statuses, current.statuses) ||
+              previous.loadMoreStatus != current.loadMoreStatus ||
+              previous.hasProfileCountMismatch !=
+                  current.hasProfileCountMismatch ||
+              (current.status == StatusListStatus.failure &&
+                  previous.requestFailureMessage !=
+                      current.requestFailureMessage),
           listenWhen: (previous, current) =>
               (previous.actionFailure != current.actionFailure &&
                   current.actionFailure?.action == StatusAction.favorite) ||

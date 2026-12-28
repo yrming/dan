@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authentication_repository/authentication_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dan/profile/profile.dart';
@@ -107,6 +109,45 @@ void main() {
           activeAccountId: 'active-account',
         ),
         act: (cubit) => cubit.load(),
+        expect: () => const [
+          UserProfileLoadInProgress(),
+          UserProfileLoadSuccess(profile: _profile, followedBy: true),
+        ],
+      );
+
+      blocTest<UserProfileCubit, UserProfileState>(
+        'starts profile and followed-by requests concurrently',
+        build: () => UserProfileCubit(
+          userRepository: userRepository,
+          userId: _profile.id,
+          activeAccountId: 'active-account',
+        ),
+        act: (cubit) async {
+          final profileCompleter = Completer<UserProfile>();
+          final followedByCompleter = Completer<bool>();
+          when(() => userRepository.getUser(_profile.id))
+              .thenAnswer((_) => profileCompleter.future);
+          when(
+            () => userRepository.isFollowing(
+              userId: _profile.id,
+              targetUserId: 'active-account',
+            ),
+          ).thenAnswer((_) => followedByCompleter.future);
+
+          final loadFuture = cubit.load();
+          // Both requests are already in flight before getUser resolves.
+          verify(() => userRepository.getUser(_profile.id)).called(1);
+          verify(
+            () => userRepository.isFollowing(
+              userId: _profile.id,
+              targetUserId: 'active-account',
+            ),
+          ).called(1);
+
+          followedByCompleter.complete(true);
+          profileCompleter.complete(_profile);
+          await loadFuture;
+        },
         expect: () => const [
           UserProfileLoadInProgress(),
           UserProfileLoadSuccess(profile: _profile, followedBy: true),

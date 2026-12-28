@@ -211,9 +211,23 @@ class _StatusBodyTextState extends State<StatusBodyText> {
   }
 }
 
+const _maxPlainTextCacheEntries = 500;
+final _statusPlainTextCache = <String, String>{};
+
 /// Converts status HTML into the plain text presented to accessibility tools.
 String statusHtmlToPlainText(String source) {
-  return parseStatusHtml(source).map((part) => part.text).join();
+  if (source.isEmpty) return '';
+  final cached = _statusPlainTextCache.remove(source);
+  if (cached != null) {
+    _statusPlainTextCache[source] = cached;
+    return cached;
+  }
+  final plainText = parseStatusHtml(source).map((part) => part.text).join();
+  _statusPlainTextCache[source] = plainText;
+  while (_statusPlainTextCache.length > _maxPlainTextCacheEntries) {
+    _statusPlainTextCache.remove(_statusPlainTextCache.keys.first);
+  }
+  return plainText;
 }
 
 Future<bool> _launchExternalLink(Uri uri) {

@@ -137,6 +137,9 @@ class FollowListCubit extends Cubit<FollowListState> {
         userId,
         following: following,
       );
+      if (_accountId != null) {
+        _repository.invalidateUser(_accountId);
+      }
       if (isClosed) return;
       emit(
         state.copyWith(

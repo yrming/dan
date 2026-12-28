@@ -24,6 +24,7 @@ class UserRepository {
   final UserApiClient _userApiClient;
   final LinkedHashMap<String, UserProfile> _cache =
       LinkedHashMap<String, UserProfile>();
+  final Map<String, int> _userInvalidationEpochs = <String, int>{};
   int _cacheEpoch = 0;
 
   /// Clears all cached user profiles (e.g. when switching or signing out of an
@@ -31,6 +32,15 @@ class UserRepository {
   void clearCache() {
     _cacheEpoch += 1;
     _cache.clear();
+    _userInvalidationEpochs.clear();
+  }
+
+  /// Evicts one cached user profile and invalidates any in-flight fetch for
+  /// [userId] without discarding unrelated cached profiles.
+  void invalidateUser(String userId) {
+    _cache.remove(userId);
+    _userInvalidationEpochs[userId] =
+        (_userInvalidationEpochs[userId] ?? 0) + 1;
   }
 
   /// Loads unread notification counters for the active account.
@@ -80,10 +90,12 @@ class UserRepository {
   /// Loads a complete user profile and refreshes the cache.
   Future<UserProfile> getUser(String userId) async {
     final epoch = _cacheEpoch;
+    final userEpoch = _userInvalidationEpochs[userId] ?? 0;
     try {
       final response = await _userApiClient.getUser(userId);
       final user = _mapUser(response);
-      if (epoch == _cacheEpoch) {
+      if (epoch == _cacheEpoch &&
+          userEpoch == (_userInvalidationEpochs[user.id] ?? 0)) {
         _cache.remove(user.id);
         _putCache(user);
       }
@@ -133,7 +145,7 @@ class UserRepository {
   Future<bool> setBlocked(String userId, {required bool blocked}) async {
     try {
       final result = await _userApiClient.setBlocked(userId, blocked: blocked);
-      clearCache();
+      invalidateUser(userId);
       return result;
     } on UserApiClientApiFailure catch (error) {
       throw BlockActionFailure(message: error.message);
@@ -149,7 +161,7 @@ class UserRepository {
         userId,
         following: following,
       );
-      clearCache();
+      invalidateUser(userId);
       return result;
     } on UserApiClientApiFailure catch (error) {
       final message = error.message?.trim();
@@ -169,7 +181,7 @@ class UserRepository {
   Future<UserProfile> removeBlockedUser(String userId) async {
     try {
       final profile = _mapUser(await _userApiClient.removeBlockedUser(userId));
-      clearCache();
+      invalidateUser(userId);
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw BlockActionFailure(message: error.message);
