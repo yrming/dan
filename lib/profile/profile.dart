@@ -11,4 +11,3 @@ export 'view/user_profile_view.dart';
 export 'widgets/follow_list_skeleton.dart';
 export 'widgets/profile_header.dart';
 export 'widgets/profile_menu_section.dart';
-export 'widgets/profile_section.dart';

@@ -252,7 +252,6 @@
     "followRequestAccept": "接受",
     "followRequestIgnore": "忽略",
     "appearanceFontSizeTitle": "字体大小",
-    "appearanceFontSizeStandard": "标准",
     "appearanceFontSizeValue": "{size} 号",
     "@appearanceFontSizeValue": {
         "description": "当前应用字号",

@@ -78,10 +78,6 @@ void main() {
             findsOneWidget,
           );
           expect(slider.semanticFormatterCallback!(16), '16 号');
-          expect(
-            find.text(context.l10n.appearanceFontSizeStandard),
-            findsNothing,
-          );
           verifyNever(() => cubit.updateFontSize(any()));
         });
       }
