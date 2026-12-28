@@ -1097,6 +1097,146 @@ void main() {
         expect(pageController.page?.round(), 2);
       },
     );
+
+    for (final style in StatusPhotoStyle.values) {
+      testWidgets(
+        'flies a Hero preview on first tap from a ${style.name} StatusPhoto '
+        'before the full image decodes',
+        (tester) async {
+          final thumbImage = await tester.runAsync(
+            () => _createTestImage(width: 400, height: 300),
+          );
+          addTearDown(thumbImage!.dispose);
+          addTearDown(() {
+            PaintingBinding.instance.imageCache.clear();
+            PaintingBinding.instance.imageCache.clearLiveImages();
+          });
+
+          const photoUrl = 'https://example.com/first-tap-hero-photo.png';
+          const heroTag = 'status-photo-home-first-tap-$photoUrl';
+          final dpr = tester.view.devicePixelRatio;
+          final cacheWidth = style == StatusPhotoStyle.x
+              ? tester.view.physicalSize.width.ceil()
+              : null;
+          final cacheHeight = style == StatusPhotoStyle.wechat
+              ? (wechatStatusPhotoMaxHeight * dpr).ceil()
+              : null;
+
+          final thumbKey = await ResizeImage.resizeIfNeeded(
+            cacheWidth,
+            cacheHeight,
+            const CachedNetworkImageProvider(photoUrl),
+          ).obtainKey(ImageConfiguration.empty);
+          PaintingBinding.instance.imageCache.putIfAbsent(
+            thumbKey,
+            () => OneFrameImageStreamCompleter(
+              SynchronousFuture(ImageInfo(image: thumbImage.clone())),
+            ),
+          );
+
+          final pendingCompleter = Completer<ImageInfo>();
+          final fullKey = await const CachedNetworkImageProvider(photoUrl)
+              .obtainKey(ImageConfiguration.empty);
+          PaintingBinding.instance.imageCache.putIfAbsent(
+            fullKey,
+            () => OneFrameImageStreamCompleter(pendingCompleter.future),
+          );
+
+          final router = GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, _) => Scaffold(
+                  body: Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      width: 240,
+                      child: switch (style) {
+                        StatusPhotoStyle.wechat => StatusPhoto.wechat(
+                          imageUrl: photoUrl,
+                          semanticLabel: _semanticLabel,
+                          heroTag: heroTag,
+                          onTap: () => unawaited(
+                            context.pushNamed<void>(
+                              AppRouteName.statusImageViewer,
+                              queryParameters: {
+                                'url': photoUrl,
+                                'heroTag': heroTag,
+                              },
+                            ),
+                          ),
+                        ),
+                        StatusPhotoStyle.x => StatusPhoto.x(
+                          imageUrl: photoUrl,
+                          semanticLabel: _semanticLabel,
+                          heroTag: heroTag,
+                          onTap: () => unawaited(
+                            context.pushNamed<void>(
+                              AppRouteName.statusImageViewer,
+                              queryParameters: {
+                                'url': photoUrl,
+                                'heroTag': heroTag,
+                              },
+                            ),
+                          ),
+                        ),
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              GoRoute(
+                name: AppRouteName.statusImageViewer,
+                path: '/status-image',
+                pageBuilder: (_, state) => CustomTransitionPage<void>(
+                  key: state.pageKey,
+                  opaque: false,
+                  transitionsBuilder: (_, animation, _, child) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: RepositoryProvider<StatusImageActionsService>.value(
+                    value: imageActionsService,
+                    child: StatusImageViewerPage(
+                      imageUrl: state.uri.queryParameters['url'] ?? '',
+                      heroTag: state.uri.queryParameters['heroTag'] ?? '',
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+
+          await tester.pumpRouterApp(router);
+          await tester.pump();
+          final thumbnailRect = tester.getRect(find.byType(StatusPhoto));
+
+          final flyingImage = find.byElementPredicate((element) {
+            if (element.widget is! CachedNetworkImage) return false;
+            var insideHero = false;
+            element.visitAncestorElements((ancestor) {
+              if (ancestor.widget is Hero) insideHero = true;
+              return !insideHero;
+            });
+            return !insideHero;
+          });
+
+          await tester.tap(find.byType(StatusPhoto));
+          await tester.pump();
+          await tester.pump(Durations.short2);
+
+          // Hero shuttle flies immediately using the already-cached thumbnail.
+          expect(flyingImage, findsOneWidget);
+          final flyingWidget = tester.widget<CachedNetworkImage>(flyingImage);
+          expect(flyingWidget.imageUrl, photoUrl);
+          expect(flyingWidget.memCacheWidth, cacheWidth);
+          expect(flyingWidget.memCacheHeight, cacheHeight);
+          expect(
+            tester.getRect(flyingImage).width,
+            greaterThan(thumbnailRect.width),
+          );
+        },
+      );
+    }
   });
 
   group('statusImageViewerUsesWidthFitFor', () {

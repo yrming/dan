@@ -317,6 +317,14 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     }
   }
 
+  String? get _effectivePreviewImageUrl {
+    final preview = widget.previewImageUrl?.trim();
+    if (preview != null && preview.isNotEmpty) return preview;
+    final imageUrl = widget.imageUrl.trim();
+    if (imageUrl.isNotEmpty) return imageUrl;
+    return null;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -327,8 +335,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     // before the real entrance animation starts. Include that first frame.
     if (_openingPreviewAnimation == null &&
         _imageSize == null &&
-        widget.previewImageUrl != null &&
-        widget.heroTag.isNotEmpty &&
+        _effectivePreviewImageUrl != null &&
+        widget.heroTag.trim().isNotEmpty &&
         animation != null &&
         (route!.offstage ||
             animation.status == AnimationStatus.forward ||
@@ -640,14 +648,15 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   }
 
   Widget _buildLoadingPreview(String heroTag) {
-    final previewImageUrl = widget.previewImageUrl;
-    if (previewImageUrl == null || heroTag.isEmpty) {
+    final previewSpec = _resolvePreviewCacheSpec();
+    if (previewSpec == null || heroTag.isEmpty) {
       return const SizedBox.expand();
     }
 
     // InteractivePhotoCanvas only creates its Hero once the full image is
     // decoded. Keep a matching Hero available on the first frame using the
-    // cached album image.
+    // already-cached thumbnail or preview image so first-tap Hero flights
+    // always run without waiting for full-resolution decoding.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _close,
@@ -655,8 +664,9 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         tag: heroTag,
         transitionOnUserGestures: true,
         child: CachedNetworkImage(
-          imageUrl: previewImageUrl,
-          memCacheHeight: (200 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+          imageUrl: previewSpec.url,
+          memCacheWidth: previewSpec.memCacheWidth,
+          memCacheHeight: previewSpec.memCacheHeight,
           fit: BoxFit.contain,
           fadeInDuration: Duration.zero,
           fadeOutDuration: Duration.zero,
@@ -665,6 +675,59 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         ),
       ),
     );
+  }
+
+  ({String url, int? memCacheWidth, int? memCacheHeight})?
+  _resolvePreviewCacheSpec() {
+    final fallbackUrl = _effectivePreviewImageUrl;
+    if (fallbackUrl == null) return null;
+
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final cacheHeight = (wechatStatusPhotoMaxHeight * dpr).ceil();
+    final cacheWidth = viewportWidth.isFinite && viewportWidth > 0
+        ? (viewportWidth * dpr).ceil()
+        : null;
+
+    final previewUrl = widget.previewImageUrl?.trim();
+    final fullUrl = widget.imageUrl.trim();
+    final candidateUrls = <String>[
+      if (previewUrl != null && previewUrl.isNotEmpty) previewUrl,
+      if (fullUrl.isNotEmpty && fullUrl != previewUrl) fullUrl,
+    ];
+
+    final imageCache = PaintingBinding.instance.imageCache;
+    bool isCachedInMemory(ImageProvider<Object> provider) {
+      Object? cacheKey;
+      unawaited(
+        provider.obtainKey(ImageConfiguration.empty).then((key) {
+          cacheKey = key;
+        }),
+      );
+      if (cacheKey == null) return false;
+      final status = imageCache.statusForKey(cacheKey!);
+      return status.keepAlive || status.live;
+    }
+
+    for (final url in candidateUrls) {
+      final base = CachedNetworkImageProvider(url);
+      if (cacheWidth != null &&
+          isCachedInMemory(
+            ResizeImage.resizeIfNeeded(cacheWidth, null, base),
+          )) {
+        return (url: url, memCacheWidth: cacheWidth, memCacheHeight: null);
+      }
+      if (isCachedInMemory(
+        ResizeImage.resizeIfNeeded(null, cacheHeight, base),
+      )) {
+        return (url: url, memCacheWidth: null, memCacheHeight: cacheHeight);
+      }
+      if (isCachedInMemory(base)) {
+        return (url: url, memCacheWidth: null, memCacheHeight: null);
+      }
+    }
+
+    return (url: fallbackUrl, memCacheWidth: null, memCacheHeight: cacheHeight);
   }
 
   void _resetPhotoView() {
