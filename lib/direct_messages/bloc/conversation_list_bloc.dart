@@ -212,6 +212,7 @@ class ConversationListBloc
           status: conversations.isEmpty
               ? ConversationListStatus.empty
               : ConversationListStatus.success,
+          refreshStatus: ConversationRefreshStatus.idle,
           loadMoreStatus: ConversationLoadMoreStatus.idle,
           conversations: conversations,
           hasMore: page.hasMore,
@@ -220,6 +221,23 @@ class ConversationListBloc
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone || requestVersion != _requestVersion) return;
+      final resetRefresh =
+          state.refreshStatus == ConversationRefreshStatus.inProgress;
+      final resetLoadMore =
+          state.loadMoreStatus == ConversationLoadMoreStatus.inProgress;
+      if (resetRefresh || resetLoadMore) {
+        emit(
+          state.copyWith(
+            refreshStatus: resetRefresh
+                ? ConversationRefreshStatus.idle
+                : state.refreshStatus,
+            loadMoreStatus: resetLoadMore
+                ? ConversationLoadMoreStatus.idle
+                : state.loadMoreStatus,
+          ),
+        );
+      }
     }
   }
 

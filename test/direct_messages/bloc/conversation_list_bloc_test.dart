@@ -572,6 +572,40 @@ void main() {
       );
 
       blocTest<ConversationListBloc, ConversationListState>(
+        'clears superseded in-progress refresh and load-more flags when a '
+        'message-change reload fails',
+        setUp: () {
+          when(
+            () => directMessageRepository.getConversationList(
+              limit: any(named: 'limit'),
+              page: any(named: 'page'),
+            ),
+          ).thenThrow(const DirectMessageRepositoryUnknownFailure());
+        },
+        build: buildBloc,
+        seed: () => ConversationListState(
+          status: ConversationListStatus.success,
+          conversations: shortPage,
+          refreshStatus: ConversationRefreshStatus.inProgress,
+          loadMoreStatus: ConversationLoadMoreStatus.inProgress,
+        ),
+        act: (bloc) => bloc.add(
+          const ConversationListMessageChanged(
+            change: DirectMessageDeleted(
+              accountId: 'account-a',
+              messageId: 'dm-0',
+            ),
+          ),
+        ),
+        expect: () => [
+          ConversationListState(
+            status: ConversationListStatus.success,
+            conversations: shortPage,
+          ),
+        ],
+      );
+
+      blocTest<ConversationListBloc, ConversationListState>(
         'ignores deletions before the list has loaded',
         build: buildBloc,
         seed: () => const ConversationListState(),
