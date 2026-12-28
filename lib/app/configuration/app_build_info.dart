@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// Installed application metadata, loaded at the composition root.
@@ -21,11 +22,13 @@ class AppBuildInfo {
       final info = await (loader ?? PackageInfo.fromPlatform)();
       return AppBuildInfo(version: info.version, buildNumber: info.buildNumber);
     } on Object catch (error, stackTrace) {
-      log(
-        'Unable to read package information.',
-        error: error,
-        stackTrace: stackTrace,
-      );
+      if (kDebugMode) {
+        log(
+          'Unable to read package information.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
       return const AppBuildInfo();
     }
   }

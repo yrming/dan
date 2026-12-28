@@ -66,11 +66,13 @@ Future<void> main() async {
   try {
     initialAppearanceSettings = await appearanceRepository.load();
   } on Object catch (error, stackTrace) {
-    log(
-      'Unable to restore appearance settings.',
-      error: error,
-      stackTrace: stackTrace,
-    );
+    if (kDebugMode) {
+      log(
+        'Unable to restore appearance settings.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     initialAppearanceSettings = const AppearanceSettings();
   }
 

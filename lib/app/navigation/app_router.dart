@@ -22,6 +22,7 @@ import 'package:dan/user_statuses/user_statuses.dart';
 import 'package:dan/video_gif/video_gif.dart';
 import 'package:direct_message_repository/direct_message_repository.dart'
     as conversation_repository;
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show Durations, Easing;
 import 'package:status_repository/status_repository.dart' as status_repository;
@@ -588,6 +589,7 @@ Widget _buildLoggedPage({
   required GoRouterState state,
   required Widget child,
 }) {
+  if (!kDebugMode) return child;
   return _PageEntryLogger(
     routeName: routeName,
     location: state.uri.path,
@@ -734,10 +736,12 @@ class _PageEntryLoggerState extends State<_PageEntryLogger> {
   @override
   void initState() {
     super.initState();
-    log(
-      'enter page: ${widget.routeName} (${widget.location})',
-      name: 'navigation',
-    );
+    if (kDebugMode) {
+      log(
+        'enter page: ${widget.routeName} (${widget.location})',
+        name: 'navigation',
+      );
+    }
   }
 
   @override
