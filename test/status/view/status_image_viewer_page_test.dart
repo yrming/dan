@@ -1242,6 +1242,115 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'falls back to largeUrl when originUrl fails and saves the loaded URL',
+      (tester) async {
+        final fallbackImage = await tester.runAsync(
+          () => _createTestImage(width: 400, height: 300),
+        );
+        addTearDown(fallbackImage!.dispose);
+        addTearDown(() {
+          PaintingBinding.instance.imageCache.clear();
+          PaintingBinding.instance.imageCache.clearLiveImages();
+        });
+
+        const originUrl = 'https://example.com/broken-origin.jpg';
+        const largeUrl = 'https://example.com/broken-origin.jpg@596w_1l.jpg';
+        final originError = Completer<ImageInfo>();
+        final originKey = await const CachedNetworkImageProvider(originUrl)
+            .obtainKey(ImageConfiguration.empty);
+        PaintingBinding.instance.imageCache.putIfAbsent(
+          originKey,
+          () => OneFrameImageStreamCompleter(originError.future),
+        );
+        final largeKey = await const CachedNetworkImageProvider(largeUrl)
+            .obtainKey(ImageConfiguration.empty);
+        PaintingBinding.instance.imageCache.putIfAbsent(
+          largeKey,
+          () => OneFrameImageStreamCompleter(
+            SynchronousFuture(ImageInfo(image: fallbackImage.clone())),
+          ),
+        );
+        when(() => imageActionsService.saveToGallery(largeUrl))
+            .thenAnswer((_) async {});
+
+        await tester.pumpApp(
+          RepositoryProvider<StatusImageActionsService>.value(
+            value: imageActionsService,
+            child: const StatusImageViewerPage(
+              imageUrl: originUrl,
+              fallbackImageUrls: [originUrl, largeUrl],
+              previewImageUrl: largeUrl,
+              heroTag: 'fallback-hero',
+            ),
+          ),
+        );
+
+        originError.completeError(StateError('origin 404'));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+        final renderedImage = tester.widget<Image>(find.byType(Image));
+        expect(renderedImage.image, const CachedNetworkImageProvider(largeUrl));
+
+        await tester.longPress(find.byType(InteractivePhotoCanvas));
+        await tester.pumpAndSettle();
+        final l10n = tester.element(find.byType(StatusImageViewerView)).l10n;
+        await tester.tap(find.text(l10n.statusImageViewerSaveLabel));
+        await tester.pumpAndSettle();
+
+        verify(() => imageActionsService.saveToGallery(largeUrl)).called(1);
+      },
+    );
+
+    testWidgets('shows broken image only after all fallback URLs fail', (
+      tester,
+    ) async {
+      addTearDown(() {
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+      });
+
+      const originUrl = 'https://example.com/all-fail-origin.jpg';
+      const largeUrl = 'https://example.com/all-fail-origin.jpg@596w_1l.jpg';
+      final originError = Completer<ImageInfo>();
+      final largeError = Completer<ImageInfo>();
+      final originKey = await const CachedNetworkImageProvider(originUrl)
+          .obtainKey(ImageConfiguration.empty);
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        originKey,
+        () => OneFrameImageStreamCompleter(originError.future),
+      );
+      final largeKey = await const CachedNetworkImageProvider(largeUrl)
+          .obtainKey(ImageConfiguration.empty);
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        largeKey,
+        () => OneFrameImageStreamCompleter(largeError.future),
+      );
+
+      await tester.pumpApp(
+        RepositoryProvider<StatusImageActionsService>.value(
+          value: imageActionsService,
+          child: const StatusImageViewerPage(
+            imageUrl: originUrl,
+            fallbackImageUrls: [originUrl, largeUrl],
+            heroTag: 'all-fail-hero',
+          ),
+        ),
+      );
+
+      originError.completeError(StateError('origin 404'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+
+      largeError.completeError(StateError('large 404'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    });
   });
 
   group('statusImageViewerUsesWidthFitFor', () {

@@ -49,6 +49,19 @@ final class StatusPhotoUrls extends Equatable {
   String get origin =>
       _requireUrl(originUrl ?? largeUrl ?? imageUrl ?? thumbnailUrl);
 
+  /// Distinct photo URLs ordered from highest to lowest resolution
+  /// (`origin` -> `large` -> `image` -> `thumbnail`).
+  List<String> get fallbackChain {
+    final urls = <String>[];
+    for (final url in [originUrl, largeUrl, imageUrl, thumbnailUrl]) {
+      final trimmed = url?.trim();
+      if (trimmed != null && trimmed.isNotEmpty && !urls.contains(trimmed)) {
+        urls.add(trimmed);
+      }
+    }
+    return List.unmodifiable(urls);
+  }
+
   @override
   List<Object?> get props => [thumbnailUrl, imageUrl, largeUrl, originUrl];
 }

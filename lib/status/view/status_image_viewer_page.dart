@@ -12,9 +12,11 @@ import 'package:dan/status/services/status_image_actions_service.dart';
 import 'package:dan/status/widgets/interactive_photo_canvas.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:dan/status/widgets/status_photo.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
@@ -37,6 +39,7 @@ class StatusImageViewerPage extends StatelessWidget {
     required this.imageUrl,
     required this.heroTag,
     this.previewImageUrl,
+    this.fallbackImageUrls = const [],
     this.semanticLabel,
     this.imageProvider,
     this.userId,
@@ -52,6 +55,9 @@ class StatusImageViewerPage extends StatelessWidget {
   /// Cached thumbnail or feed image URL used for Hero flight while [imageUrl]
   /// loads.
   final String? previewImageUrl;
+
+  /// Ordered fallback image URLs tried automatically when [imageUrl] fails.
+  final List<String> fallbackImageUrls;
 
   /// Accessible description for the image.
   final String? semanticLabel;
@@ -96,6 +102,10 @@ class StatusImageViewerPage extends StatelessWidget {
             )
           : StatusImageViewerView(
               imageUrl: imageUrl,
+              fallbackImageUrls: [
+                ...fallbackImageUrls,
+                ...?selectedStatus?.photo?.fallbackChain,
+              ],
               heroTag: heroTag,
               semanticLabel: semanticLabel,
               imageProvider: imageProvider,
@@ -165,6 +175,7 @@ class _StatusImageGalleryViewState extends State<_StatusImageGalleryView> {
             child: StatusImageViewerView(
               key: ValueKey(status.id),
               imageUrl: status.photo!.origin,
+              fallbackImageUrls: status.photo!.fallbackChain,
               imageProvider: widget.imageProvider,
               isActive: index == _index,
               onDismissGestureChanged: (isDismissing) {
@@ -204,6 +215,7 @@ class StatusImageViewerView extends StatefulWidget {
   const new({
     required this.imageUrl,
     required this.heroTag,
+    this.fallbackImageUrls = const [],
     this.semanticLabel,
     this.imageProvider,
     this.onViewStatus,
@@ -222,6 +234,7 @@ class StatusImageViewerView extends StatefulWidget {
     this.semanticLabel,
     super.key,
   }) : imageUrl = '',
+       fallbackImageUrls = const [],
        previewImageUrl = null,
        createdAt = null,
        isActive = true,
@@ -230,6 +243,9 @@ class StatusImageViewerView extends StatefulWidget {
 
   /// Full-size image URL to display.
   final String imageUrl;
+
+  /// Ordered fallback image URLs tried automatically when [imageUrl] fails.
+  final List<String> fallbackImageUrls;
 
   /// Accessible description for the image.
   final String? semanticLabel;
@@ -284,6 +300,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   bool _isSlideResetAnimating = false;
   bool _isClosing = false;
   int _reloadCount = 0;
+  int _activeUrlIndex = 0;
   final _activePointers = <int>{};
   Animation<double>? _openingPreviewAnimation;
   bool _keepOpeningPreview = false;
@@ -310,12 +327,37 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   void didUpdateWidget(covariant StatusImageViewerView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.imageUrl != oldWidget.imageUrl ||
+        widget.previewImageUrl != oldWidget.previewImageUrl ||
+        !listEquals(widget.fallbackImageUrls, oldWidget.fallbackImageUrls) ||
         widget.imageProvider != oldWidget.imageProvider) {
+      _activeUrlIndex = 0;
       _resolveImageSizeIfNeeded();
       _initialScale = null;
       _reloadCount = 0;
       _resetPhotoView();
     }
+  }
+
+  List<String> get _candidateUrls {
+    final urls = <String>[];
+    void addIfValid(String? candidate) {
+      final trimmed = candidate?.trim();
+      if (trimmed != null && trimmed.isNotEmpty && !urls.contains(trimmed)) {
+        urls.add(trimmed);
+      }
+    }
+
+    addIfValid(widget.imageUrl);
+    widget.fallbackImageUrls.forEach(addIfValid);
+    addIfValid(widget.previewImageUrl);
+    return urls;
+  }
+
+  String get _activeImageUrl {
+    final candidates = _candidateUrls;
+    if (candidates.isEmpty) return '';
+    final index = _activeUrlIndex.clamp(0, candidates.length - 1);
+    return candidates[index];
   }
 
   String? get _effectivePreviewImageUrl {
@@ -367,7 +409,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
 
   @override
   Widget build(BuildContext context) {
-    final imageUrl = widget.imageUrl.trim();
+    final imageUrl = _activeImageUrl;
     final semanticLabel = widget.semanticLabel?.trim();
     final resolvedSemanticLabel = semanticLabel == null || semanticLabel.isEmpty
         ? imageUrl
@@ -528,7 +570,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                                         _buildLoadingPreview(heroTag),
                                     errorBuilder: (_) =>
                                         _ImageViewerFailureIcon(
-                                          onTap: () => _reloadImage(imageUrl),
+                                          onTap: _reloadImage,
                                         ),
                                     onTap: _close,
                                     onDoubleTapAt: _handleDoubleTapAt,
@@ -948,12 +990,24 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     widget.onDismissGestureChanged?.call(false);
   }
 
-  Future<void> _reloadImage(String imageUrl) async {
-    await _imageProviderFor(imageUrl).evict();
+  Future<void> _reloadImage() async {
+    final candidates = _candidateUrls;
+    if (widget.imageProvider != null) {
+      await widget.imageProvider!.evict();
+    } else {
+      await Future.wait([
+        for (final url in candidates) ...[
+          CachedNetworkImageProvider(url).evict(),
+          _evictDiskCache(url),
+        ],
+      ]);
+    }
     if (!mounted) return;
 
     _resolvedImageUrl = null;
+    _resolvedImageProvider = null;
     setState(() {
+      _activeUrlIndex = 0;
       _imageSize = null;
       _hasImageError = false;
       _initialScale = null;
@@ -962,8 +1016,16 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     _resolveImageSizeIfNeeded();
   }
 
+  Future<void> _evictDiskCache(String url) async {
+    try {
+      await DefaultCacheManager().removeFile(url);
+    } on Object {
+      // Ignore disk cache removal failures in test or headless environments.
+    }
+  }
+
   void _resolveImageSizeIfNeeded() {
-    final imageUrl = widget.imageUrl.trim();
+    final imageUrl = _activeImageUrl;
     final imageProvider = _imageProviderFor(imageUrl);
     if (_resolvedImageUrl == imageUrl &&
         _resolvedImageProvider == imageProvider) {
@@ -977,6 +1039,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     _hasImageError = false;
     if (imageUrl.isEmpty && widget.imageProvider == null) return;
 
+    var isSync = true;
     final stream = imageProvider.resolve(
       createLocalImageConfiguration(context),
     );
@@ -990,26 +1053,65 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         _removeImageStreamListener();
         if (!mounted) return;
 
-        _resetPhotoView();
-        setState(() {
+        if (isSync) {
           _imageSize = size;
           _hasImageError = false;
           _initialScale = null;
-        });
+        } else {
+          _resetPhotoView();
+          setState(() {
+            _imageSize = size;
+            _hasImageError = false;
+            _initialScale = null;
+          });
+        }
       },
-      onError: (_, _) {
+      onError: (error, _) {
         _removeImageStreamListener();
+        if (kDebugMode) {
+          debugPrint('StatusImageViewer failed to load $imageUrl: $error');
+        }
+        if (widget.imageProvider == null && imageUrl.isNotEmpty) {
+          unawaited(imageProvider.evict());
+          unawaited(_evictDiskCache(imageUrl));
+        }
         if (!mounted) return;
-        setState(() {
+
+        final canFallback =
+            widget.imageProvider == null &&
+            _activeUrlIndex + 1 < _candidateUrls.length;
+        if (canFallback) {
+          if (isSync) {
+            _activeUrlIndex += 1;
+            _imageSize = null;
+            _hasImageError = false;
+          } else {
+            setState(() {
+              _activeUrlIndex += 1;
+              _imageSize = null;
+              _hasImageError = false;
+            });
+          }
+          _resolveImageSizeIfNeeded();
+          return;
+        }
+
+        if (isSync) {
           _imageSize = null;
           _hasImageError = true;
-        });
+        } else {
+          setState(() {
+            _imageSize = null;
+            _hasImageError = true;
+          });
+        }
       },
     );
 
     _imageStream = stream;
     _imageStreamListener = listener;
     stream.addListener(listener);
+    isSync = false;
   }
 
   void _removeImageStreamListener() {
@@ -1070,7 +1172,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
               icon: RemixIcons.download_line,
               onPressed: () => unawaited(
                 context.read<StatusImageViewerCubit>().saveToGalleryRequested(
-                  widget.imageUrl,
+                  _activeImageUrl,
                 ),
               ),
             ),
@@ -1080,7 +1182,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
               icon: RemixIcons.share_box_line,
               onPressed: () => unawaited(
                 context.read<StatusImageViewerCubit>().shareRequested(
-                  widget.imageUrl,
+                  _activeImageUrl,
                   sharePositionOrigin: sharePositionOrigin,
                 ),
               ),

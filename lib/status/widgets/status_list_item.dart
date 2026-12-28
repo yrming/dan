@@ -112,6 +112,7 @@ class StatusListItem extends StatelessWidget {
         status: status,
         imageUrl: photo.origin,
         previewUrl: photo.large,
+        photo: photo,
         heroScope: heroScope,
       );
     }
@@ -363,6 +364,7 @@ Future<void> _openStatusImageViewer(
   required String imageUrl,
   required String heroScope,
   String? previewUrl,
+  status_repository.StatusPhotoUrls? photo,
 }) async {
   final heroTag = _statusPhotoHeroTag(
     scope: heroScope,
@@ -378,6 +380,7 @@ Future<void> _openStatusImageViewer(
       'semanticLabel': statusHtmlToPlainText(status.text),
       'heroTag': heroTag,
     },
+    extra: photo,
   );
 }
 

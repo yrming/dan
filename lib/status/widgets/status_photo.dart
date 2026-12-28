@@ -6,6 +6,7 @@ import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/status/widgets/wechat_status_photo.dart';
 import 'package:dan/status/widgets/x_status_photo.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:material_ui/material_ui.dart';
 
 export 'package:appearance_repository/appearance_repository.dart'
@@ -203,6 +204,7 @@ class _StatusPhotoState extends State<StatusPhoto> {
         cacheHeight: cacheHeight,
       ).evict(),
       CachedNetworkImageProvider(widget.imageUrl).evict(),
+      _evictDiskCache(widget.imageUrl),
     ]);
     if (!mounted) return;
 
@@ -215,6 +217,14 @@ class _StatusPhotoState extends State<StatusPhoto> {
       _resolvedCacheHeight = null;
     });
     _resolveImageSizeIfNeeded();
+  }
+
+  Future<void> _evictDiskCache(String url) async {
+    try {
+      await DefaultCacheManager().removeFile(url);
+    } on Object {
+      // Ignore disk cache removal failures in test or headless environments.
+    }
   }
 
   @override

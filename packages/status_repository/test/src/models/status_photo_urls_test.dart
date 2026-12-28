@@ -75,5 +75,24 @@ void main() {
 
       expect(photo.origin, 'https://example.com/photo-large.png');
     });
+
+    test(
+      'returns deduplicated fallbackChain ordered from origin to thumbnail',
+      () {
+        const photo = StatusPhotoUrls(
+          thumbnailUrl: 'https://example.com/photo-thumb.png',
+          imageUrl: 'https://example.com/photo.png',
+          largeUrl: 'https://example.com/photo-large.png',
+          originUrl: 'https://example.com/photo-large.png',
+        );
+
+        expect(photo.fallbackChain, [
+          'https://example.com/photo-large.png',
+          'https://example.com/photo.png',
+          'https://example.com/photo-thumb.png',
+        ]);
+        expect(photo.fallbackChain.clear, throwsUnsupportedError);
+      },
+    );
   });
 }

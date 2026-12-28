@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -8,6 +7,7 @@ import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/widgets/status_photo.dart';
 import 'package:dan/status/widgets/wechat_status_list_item.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
@@ -57,7 +57,7 @@ class StatusImageRenderer {
         avatar = await loadImage(avatarUrl);
       }
       if (status.photo case final statusPhoto?) {
-        photo = await loadImage(statusPhoto.origin);
+        photo = await _loadPhotoWithFallback(statusPhoto.fallbackChain);
       }
       return await _renderPng(
         view,
@@ -89,6 +89,26 @@ class StatusImageRenderer {
       avatar?.dispose();
       photo?.dispose();
     }
+  }
+
+  Future<ui.Image> _loadPhotoWithFallback(List<String> urls) async {
+    Object? lastError;
+    StackTrace? lastStackTrace;
+    for (final url in urls) {
+      try {
+        return await loadImage(url);
+      } on Object catch (error, stackTrace) {
+        lastError = error;
+        lastStackTrace = stackTrace;
+        if (kDebugMode) {
+          debugPrint('StatusImageRenderer failed to load $url: $error');
+        }
+      }
+    }
+    Error.throwWithStackTrace(
+      lastError ?? StateError('No photo URL available to load.'),
+      lastStackTrace ?? StackTrace.current,
+    );
   }
 }
 
