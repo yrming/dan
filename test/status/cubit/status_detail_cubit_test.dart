@@ -601,6 +601,36 @@ void main() {
         verify: (_) =>
             verify(() => repository.deleteStatus(reply.id)).called(1),
       );
+
+      blocTest<StatusDetailCubit, StatusDetailState>(
+        'toggles favorite state on a context reply',
+        setUp: () {
+          when(() => repository.favoriteStatus(reply.id, currentStatus: reply))
+              .thenAnswer((_) async => reply.copyWith(isFavorited: true));
+        },
+        build: () => buildSubject(initialStatus: _status),
+        seed: () => StatusDetailState(
+          status: StatusDetailStatus.success,
+          statusDetail: _status,
+          replies: [reply, nestedReply],
+        ),
+        act: (cubit) => cubit.toggleReplyFavorite(reply.id),
+        expect: () => [
+          isA<StatusDetailState>()
+              .having(
+                (s) => s.favoriteActionStatus,
+                'favoriteActionStatus',
+                StatusFavoriteActionStatus.favorited,
+              )
+              .having((s) => s.replies, 'updated replies', [
+                reply.copyWith(isFavorited: true),
+                nestedReply,
+              ]),
+        ],
+        verify: (_) => verify(
+          () => repository.favoriteStatus(reply.id, currentStatus: reply),
+        ).called(1),
+      );
     });
   });
 }

@@ -225,17 +225,18 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
     Emitter<StatusListState> emit,
   ) {
     if (event.change.accountId != _accountId) return;
-    if ((_feed == StatusFeed.search ||
-            _feed == StatusFeed.searchMine ||
-            _feed == StatusFeed.searchUser) &&
-        state.status != StatusListStatus.success &&
+    if (state.status != StatusListStatus.success &&
         state.status != StatusListStatus.empty) {
       return;
     }
     final statuses = switch (event.change) {
       StatusCreated(:final status) => _applyCreatedStatus(status),
       StatusDeleted(:final statusId) =>
-        state.statuses.where((status) => status.id != statusId).toList(),
+        state.statuses.any((status) => status.id == statusId)
+            ? state.statuses
+                  .where((status) => status.id != statusId)
+                  .toList(growable: false)
+            : state.statuses,
       StatusUpdated(:final status) => _applyUpdatedStatus(status),
     };
     if (identical(statuses, state.statuses)) return;
@@ -305,6 +306,7 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
           event.statusId,
         },
         actionFailure: null,
+        favoriteSuccess: null,
       ),
     );
     try {

@@ -302,6 +302,10 @@ bool _shouldStripJpegSegment(
 }) {
   final decoded = image.decodePng(bytes);
   if (decoded == null) throw const StatusRepositoryPhotoPreparationFailure();
+  // Strip any decoded metadata fields before re-encoding.
+  decoded
+    ..textData = null
+    ..exif = image.ExifData();
   final clean = Uint8List.fromList(image.encodePng(decoded));
   if (clean.length <= maxBytes) return (bytes: clean, extension: 'png');
   return (

@@ -151,7 +151,8 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
         await controller.play();
       }
     } on Object {
-      if (identical(_controller, controller)) {
+      final isCurrent = identical(_controller, controller);
+      if (isCurrent) {
         _controller = null;
       }
       try {
@@ -159,7 +160,7 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
       } on Object {
         // Best-effort cleanup after initialization error.
       }
-      if (mounted) {
+      if (mounted && isCurrent) {
         setState(() => _failed = true);
       }
     }

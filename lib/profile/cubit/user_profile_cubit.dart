@@ -158,7 +158,9 @@ class UserProfileCubit extends Cubit<UserProfileState> {
   }
 
   /// Checks the latest blocking status before opening the profile menu.
-  Future<void> loadBlocked() async {
+  ///
+  /// Returns `true` only when this call successfully refreshed the status.
+  Future<bool> loadBlocked() async {
     final current = state;
     if (isClosed ||
         _activeAccountId == null ||
@@ -166,20 +168,20 @@ class UserProfileCubit extends Cubit<UserProfileState> {
         current is! UserProfileLoadSuccess ||
         current.isFollowingUpdating ||
         current.isBlockActionInProgress) {
-      return;
+      return false;
     }
     emit(current.copyWith(isBlockActionInProgress: true));
     try {
       final blocked = await _userRepository.isBlocked(_userId);
-      if (isClosed) return;
+      if (isClosed) return false;
       final latest = state;
-      if (latest is! UserProfileLoadSuccess) return;
+      if (latest is! UserProfileLoadSuccess) return false;
       emit(latest.copyWith(isBlocked: blocked, isBlockActionInProgress: false));
-      return;
+      return true;
     } on Object catch (error) {
-      if (isClosed) return;
+      if (isClosed) return false;
       final latest = state;
-      if (latest is! UserProfileLoadSuccess) return;
+      if (latest is! UserProfileLoadSuccess) return false;
       emit(
         latest.copyWith(
           isBlockActionInProgress: false,
@@ -190,7 +192,7 @@ class UserProfileCubit extends Cubit<UserProfileState> {
               : null,
         ),
       );
-      return;
+      return false;
     }
   }
 

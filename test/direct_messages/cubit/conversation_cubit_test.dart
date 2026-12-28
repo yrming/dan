@@ -545,6 +545,32 @@ void main() {
           verifyNever(() => directMessageRepository.deleteMessage(any()));
         },
       );
+
+      blocTest<ConversationCubit, ConversationState>(
+        'clears stale deletion failure when a later send fails',
+        setUp: () {
+          when(() => directMessageRepository.sendMessage('user-b', 'hi'))
+              .thenThrow(const DirectMessageRepositoryUnknownFailure());
+        },
+        build: buildCubit,
+        seed: () => const ConversationLoadSuccess(
+          messages: [incomingMessage],
+          deletionStatus: ConversationDeletionStatus.failure,
+          failureMessage: '没有权限删除',
+        ),
+        act: (cubit) => cubit.sendMessage('hi'),
+        expect: () => [
+          const ConversationLoadSuccess(
+            messages: [incomingMessage],
+            sendStatus: ConversationSendStatus.inProgress,
+            failureMessage: '没有权限删除',
+          ),
+          const ConversationLoadSuccess(
+            messages: [incomingMessage],
+            sendStatus: ConversationSendStatus.failure,
+          ),
+        ],
+      );
     });
   });
 }

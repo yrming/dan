@@ -12,7 +12,7 @@ part 'conversation_list_state.dart';
 class ConversationListBloc
     extends Bloc<ConversationListEvent, ConversationListState> {
   /// Creates a conversation list bloc.
-  new({required this._directMessageRepository})
+  new({required this._directMessageRepository, this._accountId})
     : super(const ConversationListState()) {
     on<ConversationListConversationOpened>(_onConversationOpened);
     on<ConversationListInitialLoadRequested>(
@@ -40,6 +40,8 @@ class ConversationListBloc
   }
 
   final DirectMessageRepository _directMessageRepository;
+  final String? _accountId;
+  int _requestVersion = 0;
 
   late final StreamSubscription<DirectMessageChange>
   _messageChangesSubscription;
@@ -74,14 +76,15 @@ class ConversationListBloc
     ConversationListInitialLoadRequested event,
     Emitter<ConversationListState> emit,
   ) async {
+    final requestVersion = ++_requestVersion;
     emit(const ConversationListState(status: ConversationListStatus.loading));
     try {
       final page = await _fetchPage(page: 1);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       emit(_stateFromFirstPage(page));
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       emit(
         ConversationListState(
           status: ConversationListStatus.failure,
@@ -97,6 +100,7 @@ class ConversationListBloc
     ConversationListRefreshRequested event,
     Emitter<ConversationListState> emit,
   ) async {
+    final requestVersion = ++_requestVersion;
     emit(
       state.copyWith(
         refreshStatus: ConversationRefreshStatus.inProgress,
@@ -105,7 +109,7 @@ class ConversationListBloc
     );
     try {
       final page = await _fetchPage(page: 1);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       final conversations = List<DirectMessageConversation>.unmodifiable(
         page.conversations,
       );
@@ -122,7 +126,7 @@ class ConversationListBloc
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       emit(
         state.copyWith(
           refreshStatus: ConversationRefreshStatus.failure,
@@ -146,11 +150,12 @@ class ConversationListBloc
       return;
     }
 
+    final requestVersion = _requestVersion;
     final requestPage = state.nextPage!;
     emit(state.copyWith(loadMoreStatus: ConversationLoadMoreStatus.inProgress));
     try {
       final page = await _fetchPage(page: requestPage);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       final conversations = _mergeConversations(
         state.conversations,
         page.conversations,
@@ -168,7 +173,7 @@ class ConversationListBloc
       );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       emit(
         state.copyWith(
           loadMoreStatus: ConversationLoadMoreStatus.failure,
@@ -186,6 +191,7 @@ class ConversationListBloc
     ConversationListMessageChanged event,
     Emitter<ConversationListState> emit,
   ) async {
+    if (_accountId != null && event.change.accountId != _accountId) return;
     if (event.change is! DirectMessageDeleted &&
         event.change is! DirectMessageSent) {
       return;
@@ -194,9 +200,10 @@ class ConversationListBloc
         state.status != ConversationListStatus.empty) {
       return;
     }
+    final requestVersion = ++_requestVersion;
     try {
       final page = await _fetchPage(page: 1);
-      if (emit.isDone) return;
+      if (emit.isDone || requestVersion != _requestVersion) return;
       final conversations = List<DirectMessageConversation>.unmodifiable(
         page.conversations,
       );
@@ -205,6 +212,7 @@ class ConversationListBloc
           status: conversations.isEmpty
               ? ConversationListStatus.empty
               : ConversationListStatus.success,
+          loadMoreStatus: ConversationLoadMoreStatus.idle,
           conversations: conversations,
           hasMore: page.hasMore,
           nextPage: page.nextPage,

@@ -1007,6 +1007,25 @@ void main() {
         ),
         expect: () => [StatusListState(status: StatusListStatus.empty)],
       );
+
+      for (final status in [
+        StatusListStatus.initial,
+        StatusListStatus.loading,
+        StatusListStatus.failure,
+      ]) {
+        blocTest<StatusListBloc, StatusListState>(
+          'ignores deletions while feed is in $status state',
+          build: buildSubject,
+          seed: () => StatusListState(status: status),
+          act: (_) => statusChanges.add(
+            const status_repository.StatusDeleted(
+              accountId: 'account-a',
+              statusId: 'status-a',
+            ),
+          ),
+          expect: () => <StatusListState>[],
+        );
+      }
     });
 
     group('status mutations', () {

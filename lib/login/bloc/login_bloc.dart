@@ -23,6 +23,16 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
 
   final AuthenticationRepository _authenticationRepository;
   final OAuthAuthorizationService _oauthAuthorizationService;
+  bool _hasActiveOAuthFlow = false;
+
+  @override
+  Future<void> close() {
+    if (_hasActiveOAuthFlow) {
+      _hasActiveOAuthFlow = false;
+      _authenticationRepository.cancelOAuthAuthorization();
+    }
+    return super.close();
+  }
 
   Future<void> _onOAuthRequested(
     LoginOAuthRequested event,
@@ -30,22 +40,29 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
   ) async {
     if (state.isInProgress) return;
 
+    _hasActiveOAuthFlow = true;
     emit(state.copyWith(status: LoginSubmissionStatus.oauthInProgress));
     try {
       final authorizationUri = await _authenticationRepository
           .beginOAuthAuthorization(
             callbackUri: _oauthAuthorizationService.callbackUri,
           );
+      if (emit.isDone) return;
       final callbackUri = await _oauthAuthorizationService.authorize(
         authorizationUri,
       );
+      if (emit.isDone) return;
       await _authenticationRepository.completeOAuthAuthorization(callbackUri);
+      if (emit.isDone) return;
       emit(const LoginState(status: LoginSubmissionStatus.success));
     } on OAuthAuthorizationCancelled {
+      if (emit.isDone) return;
       emit(state.copyWith(status: LoginSubmissionStatus.initial));
     } on OAuthAuthorizationLaunchFailure {
+      if (emit.isDone) return;
       emit(state.copyWith(status: LoginSubmissionStatus.oauthFailure));
     } on AuthenticationFailure catch (failure) {
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           status: _statusForFailure(failure),
@@ -55,9 +72,13 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
         ),
       );
     } on Object {
+      if (emit.isDone) return;
       emit(state.copyWith(status: LoginSubmissionStatus.failure));
     } finally {
-      _authenticationRepository.cancelOAuthAuthorization();
+      if (_hasActiveOAuthFlow && !isClosed) {
+        _hasActiveOAuthFlow = false;
+        _authenticationRepository.cancelOAuthAuthorization();
+      }
     }
   }
 

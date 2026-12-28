@@ -22,64 +22,70 @@ class LoginView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      appBar: onClose == null
-          ? null
-          : AppSubpageAppBar(
-              title: context.l10n.addAccountPageTitle,
-              toolbarHeight: context.appSizing.appBarToolbarHeight,
-              showBottomDivider: false,
-              automaticallyImplyLeading: false,
-              leading: IconButton(
-                tooltip: context.l10n.addAccountCloseLabel,
-                onPressed: onClose,
-                icon: const Icon(Icons.close),
+    final isInProgress = context.select<LoginBloc, bool>(
+      (bloc) => bloc.state.isInProgress,
+    );
+    return PopScope(
+      canPop: !isInProgress,
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        appBar: onClose == null
+            ? null
+            : AppSubpageAppBar(
+                title: context.l10n.addAccountPageTitle,
+                toolbarHeight: context.appSizing.appBarToolbarHeight,
+                showBottomDivider: false,
+                automaticallyImplyLeading: false,
+                leading: IconButton(
+                  tooltip: context.l10n.addAccountCloseLabel,
+                  onPressed: isInProgress ? null : onClose,
+                  icon: const Icon(Icons.close),
+                ),
               ),
-            ),
-      body: SafeArea(
-        child: BlocBuilder<LoginBloc, LoginState>(
-          builder: (context, state) {
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final sizing = context.appSizing;
-                final verticalInset = sizing.scaled(AppSpacing.xxl);
-                final minimumHeight = constraints.maxHeight > verticalInset
-                    ? constraints.maxHeight - verticalInset
-                    : 0.0;
-                return SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsetsDirectional.symmetric(
-                    horizontal: sizing.scaled(AppSpacing.lg),
-                    vertical: sizing.scaled(AppSpacing.lg),
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: sizing.scaled(420),
-                        minHeight: minimumHeight,
-                      ),
-                      child: IntrinsicHeight(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Spacer(),
-                            _Brand(
-                              logoLabel: context.l10n.loginBrandLogoLabel,
-                              tagline: context.l10n.loginTagline,
-                            ),
-                            const Spacer(),
-                            _OAuthOptions(state: state),
-                          ],
+        body: SafeArea(
+          child: BlocBuilder<LoginBloc, LoginState>(
+            builder: (context, state) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final sizing = context.appSizing;
+                  final verticalInset = sizing.scaled(AppSpacing.xxl);
+                  final minimumHeight = constraints.maxHeight > verticalInset
+                      ? constraints.maxHeight - verticalInset
+                      : 0.0;
+                  return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsetsDirectional.symmetric(
+                      horizontal: sizing.scaled(AppSpacing.lg),
+                      vertical: sizing.scaled(AppSpacing.lg),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: sizing.scaled(420),
+                          minHeight: minimumHeight,
+                        ),
+                        child: IntrinsicHeight(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Spacer(),
+                              _Brand(
+                                logoLabel: context.l10n.loginBrandLogoLabel,
+                                tagline: context.l10n.loginTagline,
+                              ),
+                              const Spacer(),
+                              _OAuthOptions(state: state),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
-            );
-          },
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );

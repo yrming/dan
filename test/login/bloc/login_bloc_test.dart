@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authentication_repository/authentication_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dan/authentication/authentication.dart';
@@ -165,6 +167,30 @@ void main() {
           ],
         );
       }
+
+      test(
+        'does not launch browser or cancel a newer OAuth flow after close',
+        () async {
+          final authUriCompleter = Completer<Uri>();
+          when(
+            () => authenticationRepository.beginOAuthAuthorization(
+              callbackUri: _callbackUri,
+            ),
+          ).thenAnswer((_) => authUriCompleter.future);
+
+          final bloc = buildSubject()..add(const LoginOAuthRequested());
+          await Future<void>.delayed(Duration.zero);
+
+          await bloc.close();
+          verify(authenticationRepository.cancelOAuthAuthorization).called(1);
+
+          authUriCompleter.complete(_authorizationUri);
+          await Future<void>.delayed(Duration.zero);
+
+          verifyNever(() => oauthAuthorizationService.authorize(any()));
+          verifyNever(authenticationRepository.cancelOAuthAuthorization);
+        },
+      );
     });
   });
 }

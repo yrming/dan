@@ -181,6 +181,9 @@ class _StatusDetailContent extends StatelessWidget {
                         status: reply,
                         isContextReply: true,
                         photoHeroScope: AppRouteName.statusDetail,
+                        onStatusFavoriteToggle: () => context
+                            .read<StatusDetailCubit>()
+                            .toggleReplyFavorite(reply.id),
                         onStatusDelete: () => context
                             .read<StatusDetailCubit>()
                             .deleteReply(reply.id),

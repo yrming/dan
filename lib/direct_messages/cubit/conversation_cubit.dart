@@ -17,11 +17,14 @@ class ConversationCubit extends Cubit<ConversationState> {
   final String _userId;
   final String? _activeAccountId;
   final String? _initialPeerScreenName;
+  bool _isLoading = false;
 
   static const _pageSize = 20;
 
   /// Loads the messages exchanged with the peer account.
   Future<void> load() async {
+    if (_isLoading) return;
+    _isLoading = true;
     emit(ConversationLoadInProgress(peerScreenName: _initialPeerScreenName));
     try {
       final page = await _directMessageRepository.getConversation(
@@ -49,6 +52,8 @@ class ConversationCubit extends Cubit<ConversationState> {
               : null,
         ),
       );
+    } finally {
+      _isLoading = false;
     }
   }
 
@@ -67,6 +72,10 @@ class ConversationCubit extends Cubit<ConversationState> {
     emit(
       currentState.copyWith(
         historyLoadStatus: ConversationHistoryLoadStatus.inProgress,
+        deletionStatus:
+            currentState.deletionStatus == ConversationDeletionStatus.failure
+            ? ConversationDeletionStatus.idle
+            : currentState.deletionStatus,
       ),
     );
     try {
@@ -124,7 +133,15 @@ class ConversationCubit extends Cubit<ConversationState> {
       return;
     }
 
-    emit(currentState.copyWith(sendStatus: ConversationSendStatus.inProgress));
+    emit(
+      currentState.copyWith(
+        sendStatus: ConversationSendStatus.inProgress,
+        deletionStatus:
+            currentState.deletionStatus == ConversationDeletionStatus.failure
+            ? ConversationDeletionStatus.idle
+            : currentState.deletionStatus,
+      ),
+    );
     try {
       final message = await _directMessageRepository.sendMessage(
         _userId,

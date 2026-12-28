@@ -164,6 +164,8 @@ class DirectMessageRepository {
         );
       }
       return await action(client);
+    } on DirectMessageRepositoryFailure {
+      rethrow;
     } on fanfou.FanfouApiException catch (error) {
       throw DirectMessageRepositoryApiFailure(
         statusCode: error.statusCode,

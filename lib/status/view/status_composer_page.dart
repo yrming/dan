@@ -293,10 +293,11 @@ class _StatusComposerViewState extends State<StatusComposerView> {
               StatusComposerSubmissionStatus.inProgress;
           return PopScope(
             canPop:
-                _allowPop ||
-                widget.mode != StatusComposerMode.compose ||
-                state.submissionStatus ==
-                    StatusComposerSubmissionStatus.success,
+                !isPublishing &&
+                (_allowPop ||
+                    widget.mode != StatusComposerMode.compose ||
+                    state.submissionStatus ==
+                        StatusComposerSubmissionStatus.success),
             onPopInvokedWithResult: (didPop, result) {
               if (!didPop) unawaited(_requestClose());
             },

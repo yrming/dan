@@ -1,5 +1,6 @@
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/view/app_subpage_app_bar.dart';
+import 'package:dan/authentication/authentication.dart';
 import 'package:dan/direct_messages/bloc/conversation_list_bloc.dart';
 import 'package:dan/direct_messages/view/conversation_list_view.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -14,6 +15,12 @@ class ConversationListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final authBloc = context.read<AuthenticationBloc?>();
+    final accountId = switch (authBloc?.state) {
+      AuthenticationAuthenticated(:final snapshot) =>
+        snapshot.activeAccount?.id,
+      _ => null,
+    };
     return Scaffold(
       appBar: AppSubpageAppBar(
         title: context.l10n.directMessagesPageTitle,
@@ -22,6 +29,7 @@ class ConversationListPage extends StatelessWidget {
       body: BlocProvider(
         create: (context) => ConversationListBloc(
           directMessageRepository: context.read<DirectMessageRepository>(),
+          accountId: accountId,
         )..add(const ConversationListInitialLoadRequested()),
         child: const ConversationListView(),
       ),

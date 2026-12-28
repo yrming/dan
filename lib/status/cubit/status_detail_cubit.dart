@@ -260,6 +260,57 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
     }
   }
 
+  /// Toggles the favorite state of a conversation reply.
+  Future<void> toggleReplyFavorite(String statusId) async {
+    final index = state.replies.indexWhere((reply) => reply.id == statusId);
+    if (index == -1 || _isUpdatingFavorite || isClosed) return;
+    final reply = state.replies[index];
+    _isUpdatingFavorite = true;
+    emit(
+      state.copyWith(favoriteActionStatus: StatusFavoriteActionStatus.initial),
+    );
+    try {
+      final updated = reply.isFavorited
+          ? await _statusRepository.unfavoriteStatus(
+              reply.id,
+              currentStatus: reply,
+            )
+          : await _statusRepository.favoriteStatus(
+              reply.id,
+              currentStatus: reply,
+            );
+      if (isClosed) return;
+      if (_selectedStatus?.id == updated.id) {
+        _selectedStatus = updated;
+      }
+      final replies = [
+        for (final current in state.replies)
+          if (current.id == updated.id) updated else current,
+      ];
+      emit(
+        state.copyWith(
+          replies: replies,
+          favoriteActionStatus: updated.isFavorited
+              ? StatusFavoriteActionStatus.favorited
+              : StatusFavoriteActionStatus.unfavorited,
+        ),
+      );
+    } on Object catch (error, stackTrace) {
+      addError(error, stackTrace);
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          favoriteActionStatus: StatusFavoriteActionStatus.failure,
+          favoriteActionMessage: error is StatusRepositoryApiFailure
+              ? error.message
+              : null,
+        ),
+      );
+    } finally {
+      _isUpdatingFavorite = false;
+    }
+  }
+
   /// Deletes the original status displayed at the top of the page.
   Future<void> delete() =>
       _statusRepository.deleteStatus(state.statusDetail?.id ?? _statusId);
