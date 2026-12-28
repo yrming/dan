@@ -277,6 +277,151 @@ void main() {
       );
     });
 
+    group('finishScrubbing, updatePlayhead, and togglePlayback', () {
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'finishes scrubbing by snapping playhead to start and resuming '
+        'playback',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          start: const Duration(seconds: 2),
+          end: const Duration(seconds: 6),
+          playhead: const Duration(seconds: 5),
+          isScrubbing: true,
+        ),
+        act: (cubit) {
+          cubit
+            ..finishScrubbing()
+            ..finishScrubbing(resumePlayback: false);
+        },
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            start: const Duration(seconds: 2),
+            end: const Duration(seconds: 6),
+            playhead: const Duration(seconds: 2),
+            isPlaying: true,
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            start: const Duration(seconds: 2),
+            end: const Duration(seconds: 6),
+            playhead: const Duration(seconds: 2),
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'ignores finishScrubbing when videoInfo is absent or exporting',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          exportStatus: VideoGifExportStatus.exporting,
+          isScrubbing: true,
+        ),
+        act: (cubit) => cubit.finishScrubbing(),
+        expect: () => const <VideoGifEditorState>[],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'clamps playhead to [start, end] and ignores duplicate positions',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          start: const Duration(seconds: 2),
+          end: const Duration(seconds: 6),
+          playhead: const Duration(seconds: 2),
+          isPlaying: true,
+        ),
+        act: (cubit) {
+          cubit
+            ..updatePlayhead(const Duration(seconds: 1))
+            ..updatePlayhead(const Duration(seconds: 4))
+            ..updatePlayhead(const Duration(seconds: 4))
+            ..updatePlayhead(const Duration(seconds: 9));
+        },
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            start: const Duration(seconds: 2),
+            end: const Duration(seconds: 6),
+            playhead: const Duration(seconds: 4),
+            isPlaying: true,
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            start: const Duration(seconds: 2),
+            end: const Duration(seconds: 6),
+            playhead: const Duration(seconds: 6),
+            isPlaying: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'ignores updatePlayhead while scrubbing',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isScrubbing: true,
+        ),
+        act: (cubit) => cubit.updatePlayhead(const Duration(seconds: 3)),
+        expect: () => const <VideoGifEditorState>[],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'toggles playback when ready and ignores while scrubbing or exporting',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isPlaying: true,
+        ),
+        act: (cubit) {
+          cubit
+            ..togglePlayback()
+            ..togglePlayback();
+        },
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+            isPlaying: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'ignores togglePlayback while scrubbing',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isScrubbing: true,
+        ),
+        act: (cubit) => cubit.togglePlayback(),
+        expect: () => const <VideoGifEditorState>[],
+      );
+    });
+
     group('exportGif', () {
       final result = VideoGifResult(
         filePath: '/tmp/out.gif',
@@ -361,6 +506,42 @@ void main() {
           ),
         ],
         errors: () => [isA<VideoGifSizeLimitExceededFailure>()],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'emits failure when GIF encoding throws an unexpected error',
+        setUp: () {
+          when(
+            () => repository.generateGif(
+              videoInfo: longClip,
+              start: Duration.zero,
+              end: const Duration(seconds: 5),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenThrow(StateError('encode failed'));
+        },
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+        ),
+        act: (cubit) => cubit.exportGif(),
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.failure,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+        ],
+        errors: () => [isA<StateError>()],
       );
     });
   });

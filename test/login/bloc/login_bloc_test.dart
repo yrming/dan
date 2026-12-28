@@ -171,6 +171,24 @@ void main() {
         );
       }
 
+      blocTest<LoginBloc, LoginState>(
+        'emits failure and cancels OAuth flow on an unexpected non-auth error',
+        setUp: () {
+          _stubOAuthStart(authenticationRepository);
+          when(() => oauthAuthorizationService.authorize(_authorizationUri))
+              .thenThrow(StateError('unexpected platform error'));
+        },
+        build: buildSubject,
+        act: (bloc) => bloc.add(const LoginOAuthRequested()),
+        expect: () => const <LoginState>[
+          LoginState(status: LoginSubmissionStatus.oauthInProgress),
+          LoginState(status: LoginSubmissionStatus.failure),
+        ],
+        verify: (_) {
+          verify(authenticationRepository.cancelOAuthAuthorization).called(1);
+        },
+      );
+
       test(
         'does not launch browser or cancel a newer OAuth flow after close',
         () async {

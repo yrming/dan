@@ -763,6 +763,79 @@ void main() {
       );
 
       blocTest<StatusListBloc, StatusListState>(
+        'retains existing content and exposes API message on refresh failure',
+        setUp: () {
+          when(() => statusRepository.getHomeTimeline(sinceId: _statusA.id))
+              .thenThrow(
+                const status_repository.StatusRepositoryApiFailure(
+                  statusCode: 503,
+                  message: '服务暂不可用',
+                ),
+              );
+        },
+        build: buildSubject,
+        seed: () => StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_statusA],
+          nextCursor: 'cursor-a',
+        ),
+        act: (bloc) => bloc.add(const StatusListRefreshRequested()),
+        expect: () => [
+          StatusListState(
+            status: StatusListStatus.success,
+            refreshStatus: StatusRefreshStatus.inProgress,
+            statuses: const [_statusA],
+            nextCursor: 'cursor-a',
+          ),
+          StatusListState(
+            status: StatusListStatus.success,
+            refreshStatus: StatusRefreshStatus.failure,
+            statuses: const [_statusA],
+            nextCursor: 'cursor-a',
+            requestFailureMessage: '服务暂不可用',
+          ),
+        ],
+        errors: () => [isA<status_repository.StatusRepositoryApiFailure>()],
+      );
+
+      blocTest<StatusListBloc, StatusListState>(
+        'retains existing content and exposes load-more failure with API '
+        'message',
+        setUp: () {
+          when(() => statusRepository.getHomeTimeline(maxId: 'cursor-a'))
+              .thenThrow(
+                const status_repository.StatusRepositoryApiFailure(
+                  statusCode: 429,
+                  message: '请求过于频繁',
+                ),
+              );
+        },
+        build: buildSubject,
+        seed: () => StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_statusA],
+          nextCursor: 'cursor-a',
+        ),
+        act: (bloc) => bloc.add(const StatusListLoadMoreRequested()),
+        expect: () => [
+          StatusListState(
+            status: StatusListStatus.success,
+            loadMoreStatus: StatusLoadMoreStatus.inProgress,
+            statuses: const [_statusA],
+            nextCursor: 'cursor-a',
+          ),
+          StatusListState(
+            status: StatusListStatus.success,
+            loadMoreStatus: StatusLoadMoreStatus.failure,
+            statuses: const [_statusA],
+            nextCursor: 'cursor-a',
+            requestFailureMessage: '请求过于频繁',
+          ),
+        ],
+        errors: () => [isA<status_repository.StatusRepositoryApiFailure>()],
+      );
+
+      blocTest<StatusListBloc, StatusListState>(
         'retains existing content and exposes refresh failure',
         setUp: () {
           when(
@@ -1069,6 +1142,90 @@ void main() {
             ),
           ).called(1);
         },
+      );
+
+      blocTest<StatusListBloc, StatusListState>(
+        'unfavorites a favorited status and emits unfavorite success',
+        setUp: () {
+          when(
+            () => statusRepository.unfavoriteStatus(
+              _statusA.id,
+              currentStatus: _statusA,
+            ),
+          ).thenAnswer((_) async => _unfavoritedStatusA);
+        },
+        build: buildSubject,
+        seed: () => StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_statusA],
+        ),
+        act: (bloc) =>
+            bloc.add(const StatusListStatusFavoriteToggled('status-a')),
+        expect: () => [
+          StatusListState(
+            status: StatusListStatus.success,
+            statuses: const [_statusA],
+            updatingFavoriteStatusIds: const {'status-a'},
+          ),
+          StatusListState(
+            status: StatusListStatus.success,
+            statuses: const [_statusA],
+            favoriteSuccess: const StatusFavoriteSuccess(
+              statusId: 'status-a',
+              isFavorited: false,
+            ),
+          ),
+        ],
+        verify: (_) {
+          verify(
+            () => statusRepository.unfavoriteStatus(
+              _statusA.id,
+              currentStatus: _statusA,
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<StatusListBloc, StatusListState>(
+        'exposes favorite failure with API message when toggling favorite '
+        'throws',
+        setUp: () {
+          when(
+            () => statusRepository.favoriteStatus(
+              _statusB.id,
+              currentStatus: _statusB,
+            ),
+          ).thenThrow(
+            const status_repository.StatusRepositoryApiFailure(
+              statusCode: 403,
+              message: '无法收藏该消息',
+            ),
+          );
+        },
+        build: buildSubject,
+        seed: () => StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_statusB],
+        ),
+        act: (bloc) =>
+            bloc.add(const StatusListStatusFavoriteToggled('status-b')),
+        expect: () => [
+          StatusListState(
+            status: StatusListStatus.success,
+            statuses: const [_statusB],
+            updatingFavoriteStatusIds: const {'status-b'},
+          ),
+          StatusListState(
+            status: StatusListStatus.success,
+            statuses: const [_statusB],
+            actionFailure: const StatusActionFailure(
+              statusId: 'status-b',
+              action: StatusAction.favorite,
+              message: '无法收藏该消息',
+            ),
+          ),
+        ],
+        errors: () => [isA<status_repository.StatusRepositoryApiFailure>()],
       );
 
       blocTest<StatusListBloc, StatusListState>(

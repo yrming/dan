@@ -824,6 +824,21 @@ void main() {
         act: (cubit) => cubit.attachPhoto(generatedGif),
         expect: () => [StatusComposerState(photo: generatedGif)],
       );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'clears pending video path and resets video selection status',
+        build: buildSubject,
+        seed: () => const StatusComposerState(
+          videoSelectionStatus: StatusVideoSelectionStatus.selected,
+          pendingVideoPath: '/tmp/source.mp4',
+        ),
+        act: (cubit) {
+          cubit
+            ..consumePendingVideo()
+            ..consumePendingVideo();
+        },
+        expect: () => const [StatusComposerState()],
+      );
     });
   });
 }

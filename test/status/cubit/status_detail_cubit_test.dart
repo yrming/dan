@@ -660,6 +660,91 @@ void main() {
           () => repository.favoriteStatus(reply.id, currentStatus: reply),
         ).called(1),
       );
+
+      blocTest<StatusDetailCubit, StatusDetailState>(
+        'emits failure with API message when toggleFavorite throws',
+        setUp: () {
+          when(
+            () => repository.favoriteStatus(_status.id, currentStatus: _status),
+          ).thenThrow(
+            const status_repository.StatusRepositoryApiFailure(
+              statusCode: 403,
+              message: '收藏失败',
+            ),
+          );
+        },
+        build: () => buildSubject(initialStatus: _status),
+        act: (cubit) => cubit.toggleFavorite(),
+        expect: () => [
+          StatusDetailState(
+            status: StatusDetailStatus.success,
+            statusDetail: _status,
+          ),
+          StatusDetailState(
+            status: StatusDetailStatus.success,
+            statusDetail: _status,
+            favoriteActionStatus: StatusFavoriteActionStatus.failure,
+            favoriteActionMessage: '收藏失败',
+          ),
+        ],
+        errors: () => [isA<status_repository.StatusRepositoryApiFailure>()],
+      );
+
+      blocTest<StatusDetailCubit, StatusDetailState>(
+        'unfavorites a favorited reply and emits failure on API error',
+        setUp: () {
+          final favoritedReply = reply.copyWith(isFavorited: true);
+          when(
+            () => repository.unfavoriteStatus(
+              reply.id,
+              currentStatus: favoritedReply,
+            ),
+          ).thenAnswer((_) async => reply.copyWith(isFavorited: false));
+          when(
+            () => repository.favoriteStatus(
+              nestedReply.id,
+              currentStatus: nestedReply,
+            ),
+          ).thenThrow(
+            const status_repository.StatusRepositoryApiFailure(
+              statusCode: 500,
+              message: '回复收藏失败',
+            ),
+          );
+        },
+        build: () => buildSubject(initialStatus: _status),
+        seed: () => StatusDetailState(
+          status: StatusDetailStatus.success,
+          statusDetail: _status,
+          replies: [reply.copyWith(isFavorited: true), nestedReply],
+        ),
+        act: (cubit) async {
+          await cubit.toggleReplyFavorite(reply.id);
+          await cubit.toggleReplyFavorite(nestedReply.id);
+        },
+        expect: () => [
+          isA<StatusDetailState>()
+              .having(
+                (s) => s.favoriteActionStatus,
+                'unfavorited',
+                StatusFavoriteActionStatus.unfavorited,
+              )
+              .having((s) => s.replies.first.isFavorited, 'isFavorited', false),
+          isA<StatusDetailState>().having(
+            (s) => s.favoriteActionStatus,
+            'reset before failure',
+            StatusFavoriteActionStatus.initial,
+          ),
+          isA<StatusDetailState>()
+              .having(
+                (s) => s.favoriteActionStatus,
+                'failure',
+                StatusFavoriteActionStatus.failure,
+              )
+              .having((s) => s.favoriteActionMessage, 'message', '回复收藏失败'),
+        ],
+        errors: () => [isA<status_repository.StatusRepositoryApiFailure>()],
+      );
     });
   });
 }
