@@ -27,6 +27,12 @@ class StatusDraftStorage {
   /// Injects the platform-specific application directory lookup.
   const StatusDraftStorage({required this.directory});
 
+  /// Subdirectory under the application directory storing per-account drafts.
+  ///
+  /// Keep in sync with `AppDelegate.statusDraftsDirectoryName` in
+  /// `ios/Runner/AppDelegate.swift` so iCloud backup exclusion stays active.
+  static const draftsDirectoryName = 'status_drafts';
+
   static const _supportedExtensions = ['jpg', 'jpeg', 'png', 'gif'];
   static final Random _random = Random();
 
@@ -39,7 +45,7 @@ class StatusDraftStorage {
     }
     final root = await directory();
     final key = base64Url.encode(utf8.encode(accountId));
-    return Directory('${root.path}/status_drafts/$key');
+    return Directory('${root.path}/$draftsDirectoryName/$key');
   }
 
   String _validatedExtension(String? photoPath) {

@@ -15,6 +15,10 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
   }
 
+  // Keep in sync with StatusDraftStorage.draftsDirectoryName in
+  // packages/status_draft_storage/lib/src/status_draft_storage.dart.
+  private static let statusDraftsDirectoryName = "status_drafts"
+
   private func excludeStatusDraftsFromBackup() {
     let fileManager = FileManager.default
     guard let appSupportDirectory = try? fileManager.url(
@@ -26,7 +30,7 @@ import UIKit
       return
     }
     var draftsDirectory = appSupportDirectory.appendingPathComponent(
-      "status_drafts",
+      Self.statusDraftsDirectoryName,
       isDirectory: true
     )
     do {
