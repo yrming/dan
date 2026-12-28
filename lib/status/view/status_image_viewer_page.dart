@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dan/app/navigation/routes.dart';
@@ -24,6 +25,9 @@ const _dismissFlingVelocity = 1000.0;
 const _minimumFlingDistance = 24.0;
 const _maximumDismissScaleReduction = 0.15;
 const _zoomComparisonTolerance = 0.01;
+const _minimumDoubleTapZoomFactor = 2.5;
+const _maxScaleMultiplier = 4.0;
+const _doubleTapZoomDuration = Duration(milliseconds: 220);
 
 /// Shows a status image in an immersive viewer.
 class StatusImageViewerPage extends StatelessWidget {
@@ -252,12 +256,17 @@ class StatusImageViewerView extends StatefulWidget {
   State<StatusImageViewerView> createState() => _StatusImageViewerViewState();
 }
 
-class _StatusImageViewerViewState extends State<StatusImageViewerView> {
+class _StatusImageViewerViewState extends State<StatusImageViewerView>
+    with SingleTickerProviderStateMixin {
   late final PhotoViewController _photoViewController;
   late final PhotoViewScaleStateController _scaleStateController;
+  late final AnimationController _zoomAnimationController;
+  late final CurvedAnimation _zoomCurve;
   late final StreamSubscription<PhotoViewControllerValue>
   _photoViewSubscription;
 
+  Animation<double>? _zoomScaleAnimation;
+  Animation<Offset>? _zoomPositionAnimation;
   ImageStream? _imageStream;
   ImageStreamListener? _imageStreamListener;
   Size? _imageSize;
@@ -273,6 +282,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView> {
   bool _isClosing = false;
   int _reloadCount = 0;
   Offset _photoPosition = Offset.zero;
+  Offset? _lastTapLocalPosition;
   final _activePointers = <int>{};
   Animation<double>? _openingPreviewAnimation;
   bool _keepOpeningPreview = false;
@@ -286,6 +296,14 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView> {
     super.initState();
     _photoViewController = PhotoViewController();
     _scaleStateController = PhotoViewScaleStateController();
+    _zoomAnimationController = AnimationController(
+      vsync: this,
+      duration: _doubleTapZoomDuration,
+    )..addListener(_handleZoomAnimationTick);
+    _zoomCurve = CurvedAnimation(
+      parent: _zoomAnimationController,
+      curve: Curves.easeOutCubic,
+    );
     _photoViewSubscription = _photoViewController.outputStateStream.listen(
       _handlePhotoViewValue,
     );
@@ -337,6 +355,9 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView> {
     _openingPreviewAnimation?.removeStatusListener(_handleOpeningPreviewStatus);
     _removeImageStreamListener();
     unawaited(_photoViewSubscription.cancel());
+    _zoomAnimationController.removeListener(_handleZoomAnimationTick);
+    _zoomCurve.dispose();
+    _zoomAnimationController.dispose();
     _photoViewController.dispose();
     _scaleStateController.dispose();
     super.dispose();
@@ -508,7 +529,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView> {
                                     initialScale: initialScale,
                                     minScale: initialScale,
                                     maxScale:
-                                        PhotoViewComputedScale.covered * 4,
+                                        PhotoViewComputedScale.covered *
+                                        _maxScaleMultiplier,
                                     scaleStateCycle: _cycleScaleState,
                                     basePosition: basePosition,
                                     filterQuality: FilterQuality.medium,
@@ -660,30 +682,97 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView> {
   /// double-tap a no-op. Resetting the scale state afterwards keeps the
   /// double-tap cycle starting from the initial scale.
   void _resetPhotoView() {
+    _zoomAnimationController.stop();
     _photoViewController.reset();
     _scaleStateController.reset();
   }
 
-  /// Returns the next scale state for a double-tap.
+  /// Handles PhotoView's double-tap gesture with a custom animated zoom.
   ///
-  /// Double-tapping toggles between the fit-to-screen state and a single
-  /// zoomed-in state, instead of PhotoView's default three-step cycle
-  /// (fit → covering → original size), whose covering → original size step is
-  /// an imperceptible change for many images.
+  /// Returning [current] leaves PhotoView's built-in scale-state animation
+  /// idle so we can smoothly zoom to a guaranteed minimum 2.5x factor (or
+  /// full-screen covering scale for wide images) anchored around the tapped
+  /// position.
   PhotoViewScaleState _cycleScaleState(PhotoViewScaleState current) {
-    if (current != PhotoViewScaleState.initial) {
-      return PhotoViewScaleState.initial;
-    }
-
     final imageSize = _imageSize;
     final viewportSize = _viewportSize;
     if (imageSize == null || viewportSize == null) {
-      return PhotoViewScaleState.covering;
+      return current == PhotoViewScaleState.initial
+          ? PhotoViewScaleState.covering
+          : PhotoViewScaleState.initial;
     }
 
-    return statusImageViewerZoomScaleStateFor(
+    _animateDoubleTapZoom(imageSize: imageSize, viewportSize: viewportSize);
+    return current;
+  }
+
+  void _animateDoubleTapZoom({
+    required Size imageSize,
+    required Size viewportSize,
+  }) {
+    final initialScale = statusImageViewerInitialScaleFor(
       imageSize: imageSize,
       viewportSize: viewportSize,
+    );
+    final rawCurrentScale = _photoViewController.scale;
+    final currentScale =
+        rawCurrentScale != null &&
+            rawCurrentScale.isFinite &&
+            rawCurrentScale > 0
+        ? rawCurrentScale
+        : initialScale;
+    final currentPosition = _photoViewController.position;
+    final isZoomedIn = currentScale > initialScale + _zoomComparisonTolerance;
+
+    final targetScale = isZoomedIn
+        ? initialScale
+        : statusImageViewerDoubleTapScaleFor(
+            imageSize: imageSize,
+            viewportSize: viewportSize,
+          );
+    final usesWidthFit = statusImageViewerUsesWidthFitFor(
+      imageSize: imageSize,
+      viewportSize: viewportSize,
+    );
+    final basePosition = usesWidthFit ? Alignment.topCenter : Alignment.center;
+    final tapPoint =
+        _lastTapLocalPosition ??
+        Offset(viewportSize.width / 2, viewportSize.height / 2);
+
+    final targetPosition = isZoomedIn && !usesWidthFit
+        ? Offset.zero
+        : statusImageViewerZoomPositionFor(
+            imageSize: imageSize,
+            viewportSize: viewportSize,
+            basePosition: basePosition,
+            fromScale: currentScale,
+            toScale: targetScale,
+            currentPosition: currentPosition,
+            focalPoint: tapPoint,
+          );
+
+    _zoomScaleAnimation = Tween<double>(
+      begin: currentScale,
+      end: targetScale,
+    ).animate(_zoomCurve);
+    _zoomPositionAnimation = Tween<Offset>(
+      begin: currentPosition,
+      end: targetPosition,
+    ).animate(_zoomCurve);
+
+    _scaleStateController.setInvisibly(
+      isZoomedIn ? PhotoViewScaleState.initial : PhotoViewScaleState.zoomedIn,
+    );
+    _zoomAnimationController.forward(from: 0);
+  }
+
+  void _handleZoomAnimationTick() {
+    final scaleAnimation = _zoomScaleAnimation;
+    final positionAnimation = _zoomPositionAnimation;
+    if (scaleAnimation == null || positionAnimation == null) return;
+    _photoViewController.updateMultiple(
+      scale: scaleAnimation.value,
+      position: positionAnimation.value,
     );
   }
 
@@ -707,6 +796,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView> {
   }
 
   void _handlePointerDown(PointerDownEvent event) {
+    _zoomAnimationController.stop();
+    _lastTapLocalPosition = event.localPosition;
     _activePointers.add(event.pointer);
     if (_activePointers.length != 1) {
       _cancelSlideTracking(resetSlide: _isSlidingOut);
@@ -1011,23 +1102,77 @@ double statusImageViewerInitialScaleFor({
       : heightScale;
 }
 
-/// Returns the scale state a double-tap zooms to from the fit-to-screen state.
+/// Returns the target PhotoView scale for a double-tap from the initial scale.
 ///
-/// Regular images zoom to [PhotoViewScaleState.covering] (fill the screen).
-/// Width-fitted images already fill the width at the fit scale, so covering is
-/// the same as the fit scale and [PhotoViewScaleState.originalSize] is used
-/// instead for a meaningful zoom.
+/// Uses the larger of the full-screen covering scale and 2.5x the initial
+/// scale (clamped to the viewer's maximum scale) so portrait photos, phone
+/// screenshots, and narrow long images all zoom noticeably.
 @visibleForTesting
-PhotoViewScaleState statusImageViewerZoomScaleStateFor({
+double statusImageViewerDoubleTapScaleFor({
   required Size imageSize,
   required Size viewportSize,
 }) {
-  return statusImageViewerUsesWidthFitFor(
-        imageSize: imageSize,
-        viewportSize: viewportSize,
-      )
-      ? PhotoViewScaleState.originalSize
-      : PhotoViewScaleState.covering;
+  if (!_isValidSize(imageSize) || !_isValidSize(viewportSize)) return 1;
+
+  final initialScale = statusImageViewerInitialScaleFor(
+    imageSize: imageSize,
+    viewportSize: viewportSize,
+  );
+  final widthScale = viewportSize.width / imageSize.width;
+  final heightScale = viewportSize.height / imageSize.height;
+  final coveringScale = math.max(widthScale, heightScale);
+  final maxScale = coveringScale * _maxScaleMultiplier;
+  return math
+      .max(coveringScale, initialScale * _minimumDoubleTapZoomFactor)
+      .clamp(initialScale, maxScale);
+}
+
+/// Computes the clamped PhotoView position that keeps [focalPoint] visually
+/// anchored when zooming from [fromScale] to [toScale].
+@visibleForTesting
+Offset statusImageViewerZoomPositionFor({
+  required Size imageSize,
+  required Size viewportSize,
+  required Alignment basePosition,
+  required double fromScale,
+  required double toScale,
+  required Offset currentPosition,
+  required Offset focalPoint,
+}) {
+  if (!_isValidSize(imageSize) ||
+      !_isValidSize(viewportSize) ||
+      fromScale <= 0 ||
+      toScale <= 0) {
+    return Offset.zero;
+  }
+
+  final anchor = Offset(
+    (basePosition.x + 1) / 2 * viewportSize.width,
+    (basePosition.y + 1) / 2 * viewportSize.height,
+  );
+  final scaleRatio = toScale / fromScale;
+  final rawPosition =
+      (focalPoint - anchor) * (1 - scaleRatio) + currentPosition * scaleRatio;
+
+  final computedWidth = imageSize.width * toScale;
+  final computedHeight = imageSize.height * toScale;
+  final widthDiff = computedWidth - viewportSize.width;
+  final heightDiff = computedHeight - viewportSize.height;
+
+  final clampedX = widthDiff <= 0
+      ? 0.0
+      : rawPosition.dx.clamp(
+          -((basePosition.x - 1).abs() / 2) * widthDiff,
+          ((basePosition.x + 1).abs() / 2) * widthDiff,
+        );
+  final clampedY = heightDiff <= 0
+      ? 0.0
+      : rawPosition.dy.clamp(
+          -((basePosition.y - 1).abs() / 2) * heightDiff,
+          ((basePosition.y + 1).abs() / 2) * heightDiff,
+        );
+
+  return Offset(clampedX, clampedY);
 }
 
 bool _isValidSize(Size size) {

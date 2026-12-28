@@ -452,15 +452,85 @@ void main() {
       final photoView = tester.widget<PhotoView>(find.byType(PhotoView));
       final controller = photoView.controller!;
       const fitScale = 0.5;
-      const coveringScale = 600 / 900;
+      const zoomedScale = fitScale * 2.5;
 
-      // First double-tap zooms in to fill the screen.
+      // First double-tap zooms in by at least 2.5x.
       await _doubleTap(tester);
-      expect(controller.scale, moreOrLessEquals(coveringScale));
+      expect(controller.scale, moreOrLessEquals(zoomedScale));
 
       // Second double-tap zooms back out to fit-to-screen.
       await _doubleTap(tester);
       expect(controller.scale, moreOrLessEquals(fitScale));
+      expect(controller.position, Offset.zero);
+    });
+
+    testWidgets(
+      'double-tap zooms a 9:16 portrait image and a narrow long image by 2.5x',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        for (final size in const [Size(1080, 1920), Size(320, 1200)]) {
+          final image = await tester.runAsync(
+            () => _createTestImage(
+              width: size.width.toInt(),
+              height: size.height.toInt(),
+            ),
+          );
+          final imageProvider = _TestImageProvider(image!);
+          addTearDown(() async {
+            await imageProvider.evict();
+          });
+
+          await pumpViewer(tester, imageProvider: imageProvider);
+          await tester.pump();
+          await tester.pump();
+
+          final photoView = tester.widget<PhotoView>(find.byType(PhotoView));
+          final controller = photoView.controller!;
+          final expectedFit = statusImageViewerInitialScaleFor(
+            imageSize: size,
+            viewportSize: const Size(390, 844),
+          );
+
+          await _doubleTap(tester);
+          expect(controller.scale, moreOrLessEquals(expectedFit * 2.5));
+
+          await _doubleTap(tester);
+          expect(controller.scale, moreOrLessEquals(expectedFit));
+        }
+      },
+    );
+
+    testWidgets('double-tapping off-center zooms toward the tapped point', (
+      tester,
+    ) async {
+      final image = await tester.runAsync(
+        () => _createTestImage(width: 1600, height: 900),
+      );
+      final imageProvider = _TestImageProvider(image!);
+      addTearDown(() async {
+        await imageProvider.evict();
+      });
+      await pumpViewer(tester, imageProvider: imageProvider);
+      await tester.pump();
+      await tester.pump();
+
+      final controller = tester
+          .widget<PhotoView>(find.byType(PhotoView))
+          .controller!;
+
+      // Double-tap near the top-left quadrant (viewport is 800x600).
+      await _doubleTapAt(tester, const Offset(150, 150));
+      expect(controller.scale, moreOrLessEquals(1.25));
+      expect(controller.position.dx, greaterThan(0));
+      expect(controller.position.dy, greaterThan(0));
+
+      await _doubleTapAt(tester, const Offset(150, 150));
+      expect(controller.scale, moreOrLessEquals(0.5));
+      expect(controller.position, Offset.zero);
     });
 
     testWidgets('returns to the previous route after a downward slide', (
@@ -945,32 +1015,65 @@ void main() {
     });
   });
 
-  group('statusImageViewerZoomScaleStateFor', () {
-    test('returns covering for regular portrait and landscape images', () {
-      expect(
-        statusImageViewerZoomScaleStateFor(
-          imageSize: const Size(1200, 1600),
-          viewportSize: const Size(390, 844),
-        ),
-        PhotoViewScaleState.covering,
+  group('statusImageViewerDoubleTapScaleFor', () {
+    test('uses covering scale when it exceeds 2.5x initial scale', () {
+      final scale = statusImageViewerDoubleTapScaleFor(
+        imageSize: const Size(1600, 900),
+        viewportSize: const Size(390, 844),
       );
-      expect(
-        statusImageViewerZoomScaleStateFor(
-          imageSize: const Size(1600, 900),
-          viewportSize: const Size(390, 844),
-        ),
-        PhotoViewScaleState.covering,
-      );
+
+      expect(scale, moreOrLessEquals(844 / 900));
     });
 
-    test('returns originalSize for width-fitted long images', () {
+    test('guarantees at least 2.5x zoom for portrait and long images', () {
+      const viewport = Size(390, 844);
+      for (final imageSize in const [
+        Size(1080, 1920), // 9:16 portrait
+        Size(1170, 2532), // 9:19.5 screenshot
+        Size(450, 1800), // narrow long image
+        Size(320, 1200), // narrower than viewport
+        Size(1080, 4000), // tall high-res image
+      ]) {
+        final fitScale = statusImageViewerInitialScaleFor(
+          imageSize: imageSize,
+          viewportSize: viewport,
+        );
+        final targetScale = statusImageViewerDoubleTapScaleFor(
+          imageSize: imageSize,
+          viewportSize: viewport,
+        );
+        expect(targetScale, moreOrLessEquals(fitScale * 2.5));
+      }
+    });
+
+    test('returns 1 for invalid dimensions', () {
       expect(
-        statusImageViewerZoomScaleStateFor(
-          imageSize: const Size(1080, 4000),
+        statusImageViewerDoubleTapScaleFor(
+          imageSize: Size.zero,
           viewportSize: const Size(390, 844),
         ),
-        PhotoViewScaleState.originalSize,
+        1,
       );
+    });
+  });
+
+  group('statusImageViewerZoomPositionFor', () {
+    test('keeps the tapped point anchored and clamps to image bounds', () {
+      final position = statusImageViewerZoomPositionFor(
+        imageSize: const Size(1080, 1920),
+        viewportSize: const Size(390, 844),
+        basePosition: Alignment.center,
+        fromScale: 390 / 1080,
+        toScale: (390 / 1080) * 2.5,
+        currentPosition: Offset.zero,
+        focalPoint: Offset.zero,
+      );
+
+      // Clamped to top-left corner of the scaled image.
+      const scaledWidth = 1080 * (390 / 1080) * 2.5;
+      const scaledHeight = 1920 * (390 / 1080) * 2.5;
+      expect(position.dx, moreOrLessEquals((scaledWidth - 390) / 2));
+      expect(position.dy, moreOrLessEquals((scaledHeight - 844) / 2));
     });
   });
 
@@ -1068,6 +1171,14 @@ Future<void> _doubleTap(WidgetTester tester) async {
   await tester.tap(find.byType(PhotoView));
   await tester.pump(const Duration(milliseconds: 60));
   await tester.tap(find.byType(PhotoView));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> _doubleTapAt(WidgetTester tester, Offset position) async {
+  await tester.tapAt(position);
+  await tester.pump(const Duration(milliseconds: 60));
+  await tester.tapAt(position);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
