@@ -22,6 +22,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.toastBackground,
     required this.toastForeground,
     required this.directMessageLinkText,
+    required this.directMessageOutgoingLinkText,
     this.wechatLinkText,
     this.wechatStatusActionBackground,
   });
@@ -43,6 +44,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     skeletonHighlight: Color(0xFFF2F2F2),
     wechatLinkText: wechatLightLink,
     directMessageLinkText: directMessageLightLink,
+    directMessageOutgoingLinkText: directMessageLightLink,
     wechatStatusActionBackground: Color(0xFFF7F7F7),
     divider: Color(0xFFE5E5E5),
     toastBackground: Color(0xFF313131),
@@ -66,6 +68,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     skeletonHighlight: Color(0xFF3A3A3A),
     wechatLinkText: wechatDarkLink,
     directMessageLinkText: directMessageDarkLink,
+    directMessageOutgoingLinkText: directMessageDarkOutgoingLink,
     wechatStatusActionBackground: Color(0xFF202020),
     divider: Color(0xFF252525),
     toastBackground: Color(0xFF242424),
@@ -87,8 +90,11 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// Direct-message link color for light mode.
   static const directMessageLightLink = Color(0xFF44677E);
 
-  /// Direct-message link color for dark mode.
+  /// Direct-message link color for dark mode incoming bubbles.
   static const directMessageDarkLink = Color(0xFF93B8FF);
+
+  /// Direct-message link color for dark mode outgoing bubbles.
+  static const directMessageDarkOutgoingLink = Color(0xFF213D54);
 
   /// Fully transparent color.
   static const transparent = Color(0x00000000);
@@ -147,8 +153,11 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// WeChat linked or socially referenced text, when available.
   final Color? wechatLinkText;
 
-  /// Link text color used in direct-message bubbles.
+  /// Link text color used in incoming direct-message bubbles.
   final Color directMessageLinkText;
+
+  /// Link text color used in outgoing direct-message bubbles.
+  final Color directMessageOutgoingLinkText;
 
   /// WeChat status action button background, when available.
   final Color? wechatStatusActionBackground;
@@ -179,6 +188,7 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? skeletonHighlight,
     Color? wechatLinkText,
     Color? directMessageLinkText,
+    Color? directMessageOutgoingLinkText,
     Color? wechatStatusActionBackground,
     Color? divider,
     Color? toastBackground,
@@ -205,6 +215,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       wechatLinkText: wechatLinkText ?? this.wechatLinkText,
       directMessageLinkText:
           directMessageLinkText ?? this.directMessageLinkText,
+      directMessageOutgoingLinkText:
+          directMessageOutgoingLinkText ?? this.directMessageOutgoingLinkText,
       wechatStatusActionBackground:
           wechatStatusActionBackground ?? this.wechatStatusActionBackground,
       divider: divider ?? this.divider,
@@ -267,6 +279,11 @@ final class AppColors extends ThemeExtension<AppColors> {
       directMessageLinkText: Color.lerp(
         directMessageLinkText,
         other.directMessageLinkText,
+        t,
+      )!,
+      directMessageOutgoingLinkText: Color.lerp(
+        directMessageOutgoingLinkText,
+        other.directMessageOutgoingLinkText,
         t,
       )!,
       wechatStatusActionBackground: Color.lerp(

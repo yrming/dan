@@ -29,6 +29,10 @@ void main() {
       expect(AppColors.danLight.wechatLinkText, const Color(0xFF576B95));
       expect(AppColors.danLight.directMessageLinkText, const Color(0xFF44677E));
       expect(
+        AppColors.danLight.directMessageOutgoingLinkText,
+        const Color(0xFF44677E),
+      );
+      expect(
         AppColors.danLight.wechatStatusActionBackground,
         const Color(0xFFF7F7F7),
       );
@@ -56,6 +60,10 @@ void main() {
       );
       expect(AppColors.danDark.wechatLinkText, const Color(0xFF7D90A9));
       expect(AppColors.danDark.directMessageLinkText, const Color(0xFF93B8FF));
+      expect(
+        AppColors.danDark.directMessageOutgoingLinkText,
+        const Color(0xFF213D54),
+      );
       expect(
         AppColors.danDark.wechatStatusActionBackground,
         const Color(0xFF202020),
@@ -98,10 +106,27 @@ void main() {
         AppColors.danLight.directMessageLinkText,
       );
       expect(
+        result.directMessageOutgoingLinkText,
+        AppColors.danLight.directMessageOutgoingLinkText,
+      );
+      expect(
         result.wechatStatusActionBackground,
         AppColors.danLight.wechatStatusActionBackground,
       );
       expect(result.divider, AppColors.danLight.divider);
+    });
+
+    test('interpolates direct-message outgoing link colors during lerp', () {
+      final lerped = AppColors.danLight.lerp(AppColors.danDark, 0.5);
+
+      expect(
+        lerped.directMessageOutgoingLinkText,
+        Color.lerp(
+          AppColors.danLight.directMessageOutgoingLinkText,
+          AppColors.danDark.directMessageOutgoingLinkText,
+          0.5,
+        ),
+      );
     });
   });
 }

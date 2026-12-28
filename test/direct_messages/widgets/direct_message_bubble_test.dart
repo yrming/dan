@@ -175,7 +175,7 @@ void main() {
     testWidgets('uses the dark theme direct-message colors', (tester) async {
       const incoming = DirectMessage(
         id: 'dm-incoming',
-        text: '收到',
+        text: '收到 https://example.com/incoming',
         createdAt: 'Tue Jul 28 00:00:00 +0000 2026',
         senderId: 'user-b',
         recipientId: 'account-a',
@@ -216,6 +216,15 @@ void main() {
         (textWidgets[0].textSpan! as TextSpan).style!.color,
         const Color(0xFFF3F5F7),
       );
+      final incomingLinkSpan =
+          ((textWidgets[0].textSpan! as TextSpan).children!)
+              .cast<TextSpan>()
+              .singleWhere(
+                (span) => span.text == 'https://example.com/incoming',
+              );
+      expect(incomingLinkSpan.style!.color, AppColors.directMessageDarkLink);
+      expect(incomingLinkSpan.style!.decoration, isNull);
+
       expect(
         (textWidgets[1].textSpan! as TextSpan).style!.color,
         AppColors.danDark.textBase,
@@ -223,8 +232,8 @@ void main() {
       final linkSpan = ((textWidgets[1].textSpan! as TextSpan).children!)
           .cast<TextSpan>()
           .singleWhere((span) => span.text == message.text);
-      expect(linkSpan.style!.color, AppColors.danDark.textBase);
-      expect(linkSpan.style!.decoration, TextDecoration.underline);
+      expect(linkSpan.style!.color, AppColors.directMessageDarkOutgoingLink);
+      expect(linkSpan.style!.decoration, isNull);
     });
   });
 }

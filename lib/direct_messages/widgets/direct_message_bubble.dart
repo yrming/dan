@@ -53,17 +53,15 @@ class DirectMessageBubble extends StatelessWidget {
         ? colors.directMessageOutgoingBubble
         : colors.directMessageIncomingBubble;
     final textColor = colors.textBase;
-    final isDarkOutgoing =
-        isSentByActiveAccount &&
-        Theme.of(context).brightness == Brightness.dark;
-    final linkColor = isDarkOutgoing ? textColor : colors.directMessageLinkText;
+    final linkColor = isSentByActiveAccount
+        ? colors.directMessageOutgoingLinkText
+        : colors.directMessageLinkText;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final bubble = Flexible(
       child: _MessageBubble(
         color: bubbleColor,
         textColor: textColor,
         linkColor: linkColor,
-        underlineLinks: isDarkOutgoing,
         externalLinkLauncher: externalLinkLauncher,
         maxWidth: screenWidth * 0.72,
         text: message.text,
@@ -86,7 +84,6 @@ class _MessageBubble extends StatelessWidget {
     required this.color,
     required this.textColor,
     required this.linkColor,
-    required this.underlineLinks,
     required this.externalLinkLauncher,
     required this.maxWidth,
     required this.text,
@@ -96,7 +93,6 @@ class _MessageBubble extends StatelessWidget {
   final Color color;
   final Color textColor;
   final Color linkColor;
-  final bool underlineLinks;
   final DirectMessageExternalLinkLauncher externalLinkLauncher;
   final double maxWidth;
   final String text;
@@ -123,7 +119,6 @@ class _MessageBubble extends StatelessWidget {
           text: text,
           textColor: textColor,
           linkColor: linkColor,
-          underlineLinks: underlineLinks,
           externalLinkLauncher: externalLinkLauncher,
         ),
       ),
@@ -136,14 +131,12 @@ class _DirectMessageText extends StatefulWidget {
     required this.text,
     required this.textColor,
     required this.linkColor,
-    required this.underlineLinks,
     required this.externalLinkLauncher,
   });
 
   final String text;
   final Color textColor;
   final Color linkColor;
-  final bool underlineLinks;
   final DirectMessageExternalLinkLauncher externalLinkLauncher;
 
   @override
@@ -230,11 +223,7 @@ class _DirectMessageTextState extends State<_DirectMessageText> {
     final style = context.appTypography.statusBody.copyWith(
       color: widget.textColor,
     );
-    final linkStyle = style.copyWith(
-      color: widget.linkColor,
-      decoration: widget.underlineLinks ? TextDecoration.underline : null,
-      decorationColor: widget.underlineLinks ? widget.linkColor : null,
-    );
+    final linkStyle = style.copyWith(color: widget.linkColor);
     final spans = <TextSpan>[
       for (final segment in _segments)
         if (segment.recognizer == null)
