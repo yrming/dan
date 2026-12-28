@@ -163,9 +163,11 @@ final class SecureAuthenticationSessionStorage
     _validateAccountId(accountId);
     await _ensureInitialized();
     final state = await _readMetadataState();
-    final sessions = Map<String, AuthenticationSession>.of(
+    final previousSessions = Map<String, AuthenticationSession>.of(
       await _readSessions(),
-    )..remove(accountId);
+    );
+    final sessions = Map<String, AuthenticationSession>.of(previousSessions)
+      ..remove(accountId);
 
     final accounts = state.accounts
         .where((candidate) => candidate.id != accountId)
@@ -174,21 +176,37 @@ final class SecureAuthenticationSessionStorage
         ? null
         : state.activeAccountId;
 
-    await _writeMetadataState(
-      _StoredMetadataState(
-        activeAccountId: activeAccountId,
-        accounts: accounts,
-      ),
-    );
+    // Delete or update secrets before metadata so a secure-storage failure
+    // never drops the account on disk while leaving its token in the keychain.
     await _writeSessions(sessions);
+    try {
+      await _writeMetadataState(
+        _StoredMetadataState(
+          activeAccountId: activeAccountId,
+          accounts: accounts,
+        ),
+      );
+    } on Object {
+      try {
+        await _writeSessions(previousSessions);
+      } on Object {
+        // Preserve the original metadata write failure.
+      }
+      rethrow;
+    }
   });
 
   @override
   Future<void> clear() => _enqueue(() async {
     await _ensureInitialized();
-    await _preferences.remove(_stateKey);
-    await _deleteSecrets();
+    try {
+      await _deleteSecrets();
+    } on Object {
+      _cachedSessions = null;
+      rethrow;
+    }
     _cachedSessions = <String, AuthenticationSession>{};
+    await _preferences.remove(_stateKey);
     _legacyMigrationChecked = true;
   });
 

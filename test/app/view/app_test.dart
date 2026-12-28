@@ -1798,6 +1798,37 @@ void main() {
         expect(find.text(l10n.accountSwitchUnavailableFailure), findsNothing);
       },
     );
+
+    testWidgets('shows a toast when signing out fails', (tester) async {
+      final states = StreamController<AuthenticationState>.broadcast();
+      addTearDown(states.close);
+      whenListen(
+        authenticationBloc,
+        states.stream,
+        initialState: _authenticatedState,
+      );
+      await tester.pumpWidget(buildAppView());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final l10n = tester.element(find.byType(AppShell)).l10n;
+
+      states.add(
+        AuthenticationAuthenticated(
+          _authenticatedState.snapshot,
+          signOutFailureCount: 1,
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(l10n.signOutFailure), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.signOutFailure), findsNothing);
+    });
   });
 }
 

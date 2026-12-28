@@ -141,6 +141,73 @@ void main() {
     );
 
     blocTest<AuthenticationBloc, AuthenticationState>(
+      'emits incremented signOutFailureCount when sign out storage fails',
+      setUp: () {
+        when(() => authenticationRepository.currentAuthentication).thenReturn(
+          AuthenticationSnapshot.authenticated(
+            accounts: const [_account],
+            activeAccount: _account,
+          ),
+        );
+        when(() => authenticationRepository.removeAccount(_account.id))
+            .thenThrow(const AuthenticationStorageFailure());
+      },
+      seed: () => AuthenticationAuthenticated(
+        AuthenticationSnapshot.authenticated(
+          accounts: const [_account],
+          activeAccount: _account,
+        ),
+      ),
+      build: () => AuthenticationBloc(
+        authenticationRepository: authenticationRepository,
+      ),
+      act: (bloc) => bloc.add(const AuthenticationSignOutRequested()),
+      expect: () => <AuthenticationState>[
+        AuthenticationAuthenticated(
+          AuthenticationSnapshot.authenticated(
+            accounts: const [_account],
+            activeAccount: _account,
+          ),
+          signOutFailureCount: 1,
+        ),
+      ],
+      errors: () => [isA<AuthenticationStorageFailure>()],
+    );
+
+    blocTest<AuthenticationBloc, AuthenticationState>(
+      'emits AuthenticationRestoreFailure when sign out leaves no active '
+      'account among remaining accounts',
+      setUp: () {
+        var calls = 0;
+        when(() => authenticationRepository.currentAuthentication)
+            .thenAnswer((_) {
+              calls += 1;
+              if (calls == 1) {
+                return AuthenticationSnapshot.authenticated(
+                  accounts: const [_account],
+                  activeAccount: _account,
+                );
+              }
+              return AuthenticationSnapshot.unknown(accounts: const [_account]);
+            });
+        when(() => authenticationRepository.removeAccount(_account.id))
+            .thenThrow(const AuthenticationStorageFailure());
+      },
+      seed: () => AuthenticationAuthenticated(
+        AuthenticationSnapshot.authenticated(
+          accounts: const [_account],
+          activeAccount: _account,
+        ),
+      ),
+      build: () => AuthenticationBloc(
+        authenticationRepository: authenticationRepository,
+      ),
+      act: (bloc) => bloc.add(const AuthenticationSignOutRequested()),
+      expect: () => const <AuthenticationState>[AuthenticationRestoreFailure()],
+      errors: () => [isA<AuthenticationStorageFailure>()],
+    );
+
+    blocTest<AuthenticationBloc, AuthenticationState>(
       'switches accounts when an account switch is requested',
       setUp: () {
         when(() => authenticationRepository.switchAccount(_account.id))

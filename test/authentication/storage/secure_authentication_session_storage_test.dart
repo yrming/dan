@@ -189,9 +189,15 @@ void main() {
           await subject.upsertAccount(account: _account1, session: _session1);
           await subject.upsertAccount(account: _account2, session: _session2);
           await subject.setActiveAccountId(_account1.id);
+          operations.clear();
 
           await subject.deleteAccount(_account1.id);
 
+          // Secrets must be updated before metadata is written.
+          expect(
+            operations.indexOf('secure:write:$_sessionsKey'),
+            lessThan(operations.indexOf('prefs:write:$_stateKey')),
+          );
           expect(await subject.readAccounts(), [_account2]);
           expect(await subject.readActiveAccountId(), isNull);
           expect(await subject.readSession(_account1.id), isNull);
@@ -200,23 +206,103 @@ void main() {
             _session2.token,
           );
 
+          operations.clear();
           await subject.deleteAccount(_account2.id);
 
+          expect(
+            operations.indexOf('secure:delete:$_sessionsKey'),
+            lessThan(operations.indexOf('prefs:delete:$_stateKey')),
+          );
           expect(storedMetadata, isNull);
           expect(storedSecrets, isNull);
         },
       );
 
+      test('leaves metadata untouched when secure storage fails during '
+          'deleteAccount', () async {
+        await subject.upsertAccount(account: _account1, session: _session1);
+        await subject.setActiveAccountId(_account1.id);
+        final metadataBefore = storedMetadata;
+        final secretsBefore = storedSecrets;
+        final failure = PlatformException(code: 'delete_failed');
+        when(() => secureStorage.delete(key: _sessionsKey)).thenThrow(failure);
+
+        await expectLater(
+          subject.deleteAccount(_account1.id),
+          throwsA(same(failure)),
+        );
+
+        expect(storedMetadata, metadataBefore);
+        expect(storedSecrets, secretsBefore);
+        expect(await subject.readAccounts(), [_account1]);
+        expect(await subject.readActiveAccountId(), _account1.id);
+        expect(
+          (await subject.readSession(_account1.id))?.token,
+          _session1.token,
+        );
+      });
+
+      test(
+        'rolls back secrets when metadata deletion fails during deleteAccount',
+        () async {
+          await subject.upsertAccount(account: _account1, session: _session1);
+          await subject.setActiveAccountId(_account1.id);
+          final metadataBefore = storedMetadata;
+          final failure = StateError('prefs remove failed');
+          when(() => preferences.remove(_stateKey)).thenThrow(failure);
+
+          await expectLater(
+            subject.deleteAccount(_account1.id),
+            throwsA(same(failure)),
+          );
+
+          expect(storedMetadata, metadataBefore);
+          expect(await subject.readAccounts(), [_account1]);
+          expect(await subject.readActiveAccountId(), _account1.id);
+          expect(
+            (await subject.readSession(_account1.id))?.token,
+            _session1.token,
+          );
+        },
+      );
+
       test('clear removes both metadata and encrypted sessions', () async {
         await subject.upsertAccount(account: _account1, session: _session1);
+        operations.clear();
 
         await subject.clear();
 
+        expect(
+          operations.indexOf('secure:delete:$_sessionsKey'),
+          lessThan(operations.indexOf('prefs:delete:$_stateKey')),
+        );
         expect(storedMetadata, isNull);
         expect(storedSecrets, isNull);
         expect(await subject.readAccounts(), isEmpty);
         expect(await subject.readSession(_account1.id), isNull);
       });
+
+      test(
+        'leaves metadata untouched when secure storage fails during clear',
+        () async {
+          await subject.upsertAccount(account: _account1, session: _session1);
+          final metadataBefore = storedMetadata;
+          final secretsBefore = storedSecrets;
+          final failure = PlatformException(code: 'clear_failed');
+          when(() => secureStorage.delete(key: _sessionsKey))
+              .thenThrow(failure);
+
+          await expectLater(subject.clear(), throwsA(same(failure)));
+
+          expect(storedMetadata, metadataBefore);
+          expect(storedSecrets, secretsBefore);
+          expect(await subject.readAccounts(), [_account1]);
+          expect(
+            (await subject.readSession(_account1.id))?.token,
+            _session1.token,
+          );
+        },
+      );
     });
 
     group('v1 plaintext migration', () {

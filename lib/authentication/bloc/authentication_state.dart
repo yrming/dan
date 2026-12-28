@@ -37,6 +37,7 @@ final class AuthenticationAuthenticated extends AuthenticationState {
     this.accountSwitchFailureCount = 0,
     this.accountSwitchFailureMessage,
     this.accountSwitchFailureReason,
+    this.signOutFailureCount = 0,
   });
 
   /// Current accounts and active account.
@@ -51,12 +52,17 @@ final class AuthenticationAuthenticated extends AuthenticationState {
   /// Categorized reason for the latest failed switch, when applicable.
   final AccountSwitchFailureReason? accountSwitchFailureReason;
 
+  /// Monotonically incremented whenever a sign-out attempt fails while an
+  /// account remains active.
+  final int signOutFailureCount;
+
   @override
   List<Object?> get props => [
     snapshot,
     accountSwitchFailureCount,
     accountSwitchFailureMessage,
     accountSwitchFailureReason,
+    signOutFailureCount,
   ];
 }
 

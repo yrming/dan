@@ -207,6 +207,29 @@ class _AppViewState extends State<AppView> {
             );
           },
         ),
+        BlocListener<AuthenticationBloc, AuthenticationState>(
+          listenWhen: (previous, current) {
+            final previousCount = _signOutFailureCount(previous);
+            final currentCount = _signOutFailureCount(current);
+            return currentCount > 0 && currentCount != previousCount;
+          },
+          listener: (context, state) {
+            if (state is! AuthenticationAuthenticated) return;
+            final navigatorKey = _router.routerDelegate.navigatorKey;
+            final navigatorContext = navigatorKey.currentContext;
+            final overlay = navigatorKey.currentState?.overlay;
+            if (navigatorContext == null ||
+                !navigatorContext.mounted ||
+                overlay == null) {
+              return;
+            }
+            showAppToast(
+              navigatorContext,
+              navigatorContext.l10n.signOutFailure,
+              overlay: overlay,
+            );
+          },
+        ),
       ],
       child: BlocBuilder<AppearanceCubit, AppearanceState>(
         builder: (context, state) {
@@ -244,6 +267,14 @@ int _accountSwitchFailureCount(AuthenticationState state) {
   return switch (state) {
     AuthenticationAuthenticated(:final accountSwitchFailureCount) =>
       accountSwitchFailureCount,
+    _ => 0,
+  };
+}
+
+int _signOutFailureCount(AuthenticationState state) {
+  return switch (state) {
+    AuthenticationAuthenticated(:final signOutFailureCount) =>
+      signOutFailureCount,
     _ => 0,
   };
 }

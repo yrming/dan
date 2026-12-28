@@ -21,6 +21,7 @@ class AuthenticationBloc
 
   final AuthenticationRepository _authenticationRepository;
   int _accountSwitchFailureCount = 0;
+  int _signOutFailureCount = 0;
 
   Future<void> _onSignOutRequested(
     AuthenticationSignOutRequested event,
@@ -39,7 +40,20 @@ class AuthenticationBloc
       final current = _authenticationRepository.currentAuthentication;
       if (current.activeAccount == null && current.accounts.isNotEmpty) {
         emit(const AuthenticationRestoreFailure());
+        return;
       }
+      final currentState = state;
+      if (currentState is! AuthenticationAuthenticated) return;
+      _signOutFailureCount += 1;
+      emit(
+        AuthenticationAuthenticated(
+          currentState.snapshot,
+          accountSwitchFailureCount: currentState.accountSwitchFailureCount,
+          accountSwitchFailureMessage: currentState.accountSwitchFailureMessage,
+          accountSwitchFailureReason: currentState.accountSwitchFailureReason,
+          signOutFailureCount: _signOutFailureCount,
+        ),
+      );
     }
   }
 
@@ -65,6 +79,7 @@ class AuthenticationBloc
           accountSwitchFailureCount: _accountSwitchFailureCount,
           accountSwitchFailureMessage: message,
           accountSwitchFailureReason: reason,
+          signOutFailureCount: current.signOutFailureCount,
         ),
       );
     }
