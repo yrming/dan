@@ -174,7 +174,8 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
     if (!value.isInitialized) return;
     final position = value.position;
     if (widget.isPlaying &&
-        (position >= widget.end ||
+        (value.isCompleted ||
+            position >= widget.end ||
             position < widget.start - const Duration(milliseconds: 80))) {
       _scheduleSeek(widget.start, playAfterSeek: true);
       return;

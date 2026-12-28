@@ -103,10 +103,20 @@ class DirectMessageRepository {
       throw ArgumentError.value(text, 'text', 'Must not be empty.');
     }
 
+    final accountId = _activeAccountIdProvider();
     final response = await _withClient(
       (client) => client.directMessages.send(user: userId, text: text),
+      expectedAccountId: accountId,
     );
-    return _messageFromSdk(response);
+    final message = _messageFromSdk(response);
+    if (accountId != null &&
+        accountId.isNotEmpty &&
+        !_messageChangesController.isClosed) {
+      _messageChangesController.add(
+        DirectMessageSent(accountId: accountId, message: message),
+      );
+    }
+    return message;
   }
 
   /// Deletes the direct message [messageId].

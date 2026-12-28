@@ -14,6 +14,7 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
   private var channel: FlutterMethodChannel?
   private let tasksLock = NSLock()
   private var activeTasks: [UUID: Task<Void, Never>] = [:]
+  private var activeThumbnailTaskId: UUID?
   private var isDetached = false
 
   public static func register(with registrar: FlutterPluginRegistrar) {
@@ -36,6 +37,7 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
     isDetached = true
     let tasksToCancel = Array(activeTasks.values)
     activeTasks.removeAll()
+    activeThumbnailTaskId = nil
     tasksLock.unlock()
 
     for task in tasksToCancel {
@@ -48,9 +50,12 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
   private func runTrackedTask(
     result: @escaping FlutterResult,
     errorCode: String,
+    replacesPreviousThumbnailTask: Bool = false,
+    cancelledFallback: Any? = nil,
     work: @escaping () async throws -> Any
   ) {
     let taskId = UUID()
+    var supersededTask: Task<Void, Never>?
     tasksLock.lock()
     if isDetached {
       tasksLock.unlock()
@@ -63,6 +68,9 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
       )
       return
     }
+    if replacesPreviousThumbnailTask, let previousId = activeThumbnailTaskId {
+      supersededTask = activeTasks[previousId]
+    }
     let task = Task(priority: .userInitiated) { [weak self] in
       defer {
         self?.removeActiveTask(taskId)
@@ -71,6 +79,12 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
         let payload = try await work()
         guard !Task.isCancelled else {
           Self.cleanupOrphanedFramesFile(payload)
+          if let cancelledFallback {
+            await MainActor.run {
+              guard let self, !self.checkDetached() else { return }
+              result(cancelledFallback)
+            }
+          }
           return
         }
         await MainActor.run {
@@ -81,9 +95,22 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
           result(payload)
         }
       } catch is CancellationError {
-        // Cancelled on detach; do not invoke result on a detached channel.
+        if let cancelledFallback {
+          await MainActor.run {
+            guard let self, !self.checkDetached() else { return }
+            result(cancelledFallback)
+          }
+        }
       } catch {
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else {
+          if let cancelledFallback {
+            await MainActor.run {
+              guard let self, !self.checkDetached() else { return }
+              result(cancelledFallback)
+            }
+          }
+          return
+        }
         await MainActor.run {
           guard let self, !self.checkDetached() else { return }
           result(
@@ -97,12 +124,19 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
       }
     }
     activeTasks[taskId] = task
+    if replacesPreviousThumbnailTask {
+      activeThumbnailTaskId = taskId
+    }
     tasksLock.unlock()
+    supersededTask?.cancel()
   }
 
   private func removeActiveTask(_ id: UUID) {
     tasksLock.lock()
     activeTasks.removeValue(forKey: id)
+    if activeThumbnailTaskId == id {
+      activeThumbnailTaskId = nil
+    }
     tasksLock.unlock()
   }
 
@@ -156,7 +190,12 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
         )
         return
       }
-      runTrackedTask(result: result, errorCode: "thumbnail_error") {
+      runTrackedTask(
+        result: result,
+        errorCode: "thumbnail_error",
+        replacesPreviousThumbnailTask: true,
+        cancelledFallback: [[String: Any]]()
+      ) {
         try await Self.extractThumbnails(
           path: path,
           timestampsMs: timestamps,

@@ -430,6 +430,26 @@ void main() {
 
         expect(changes, isEmpty);
       });
+
+      test(
+        'publishes a $DirectMessageSent change when sendMessage succeeds',
+        () async {
+          when(
+            () => directMessagesApi.send(user: 'user-b', text: '你好'),
+          ).thenAnswer((_) async => _fanfouMessageWithUsers);
+
+          final changes = <DirectMessageChange>[];
+          final subscription = subject.messageChanges.listen(changes.add);
+          addTearDown(subscription.cancel);
+
+          final sent = await subject.sendMessage('user-b', '你好');
+          await Future<void>.delayed(Duration.zero);
+
+          expect(changes, [
+            DirectMessageSent(accountId: 'account-a', message: sent),
+          ]);
+        },
+      );
     });
   });
 }

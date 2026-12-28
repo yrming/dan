@@ -139,7 +139,9 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
         sinceId: state.statuses.isEmpty ? null : state.statuses.first.id,
       );
       if (emit.isDone || requestVersion != _requestVersion) return;
-      final statuses = page.statuses.isEmpty
+      final statuses = _feed == StatusFeed.favorites
+          ? List<Status>.unmodifiable(page.statuses)
+          : page.statuses.isEmpty
           ? state.statuses
           : _mergeStatuses(page.statuses, state.statuses);
       final hadStatuses = state.statuses.isNotEmpty;

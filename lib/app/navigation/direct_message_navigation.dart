@@ -32,4 +32,9 @@ Future<void> openDirectMessageConversationRoute(
         : {'screenName': peerScreenName},
     extra: conversation,
   );
+  if (!context.mounted) return;
+  final notificationCountsCubit = context.read<NotificationCountsCubit?>();
+  if (notificationCountsCubit != null) {
+    await notificationCountsCubit.refresh();
+  }
 }

@@ -89,7 +89,16 @@ class StatusDraftStorage {
       throw const FormatException('Unsupported draft photo format');
     }
 
-    final photo = File('${folder.path}/attachment.$rawExtension');
+    final attachmentFileName = decoded['attachmentFile'];
+    final resolvedFileName = switch (attachmentFileName) {
+      final String name
+          when name.isNotEmpty && !name.contains('/') && !name.contains(r'\') =>
+        name,
+      null => 'attachment.$rawExtension',
+      _ => throw const FormatException('Malformed draft attachment file.'),
+    };
+
+    final photo = File('${folder.path}/$resolvedFileName');
     if (encodedPhoto != null) {
       if (encodedPhoto is! String) {
         throw const FormatException('Malformed draft photo payload.');
@@ -121,8 +130,8 @@ class StatusDraftStorage {
     );
   }
 
-  /// Atomically replaces the draft, storing any attachment as a binary file
-  /// alongside lightweight JSON metadata.
+  /// Atomically replaces the draft, storing any attachment under a unique
+  /// binary filename before committing `draft.json` and pruning stale files.
   Future<void> write(String accountId, StoredStatusDraft draft) async {
     final folder = await _accountDirectory(accountId);
     final photoBytes = draft.photoBytes;
@@ -131,9 +140,12 @@ class StatusDraftStorage {
         : _validatedExtension(draft.photoPath);
     await folder.create(recursive: true);
 
+    String? attachmentFileName;
     if (photoBytes != null && extension != null) {
-      final tempPhoto = File('${folder.path}/attachment_${_uniqueToken()}.tmp');
-      final photoFile = File('${folder.path}/attachment.$extension');
+      final token = _uniqueToken();
+      final tempPhoto = File('${folder.path}/attachment_$token.tmp');
+      attachmentFileName = 'attachment_$token.$extension';
+      final photoFile = File('${folder.path}/$attachmentFileName');
       try {
         await tempPhoto.writeAsBytes(photoBytes, flush: true);
         await tempPhoto.rename(photoFile.path);
@@ -150,15 +162,19 @@ class StatusDraftStorage {
           'version': 2,
           'content': draft.content,
           'extension': ?extension,
+          'attachmentFile': ?attachmentFileName,
         }),
         flush: true,
       );
       await temporary.rename('${folder.path}/draft.json');
     } on Object {
       await _deleteBestEffort(temporary);
+      if (attachmentFileName != null) {
+        await _deleteBestEffort(File('${folder.path}/$attachmentFileName'));
+      }
       rethrow;
     }
-    await _cleanupStaleAttachments(folder, keepExtension: extension);
+    await _cleanupStaleAttachments(folder, keepFileName: attachmentFileName);
   }
 
   Future<void> _deleteBestEffort(File file) async {
@@ -172,14 +188,17 @@ class StatusDraftStorage {
 
   Future<void> _cleanupStaleAttachments(
     Directory folder, {
-    required String? keepExtension,
+    required String? keepFileName,
   }) async {
     try {
       await for (final entity in folder.list()) {
         if (entity is! File) continue;
         final name = entity.path.split(RegExp(r'[/\\]')).last;
-        if (!name.startsWith('attachment.')) continue;
-        if (keepExtension != null && name == 'attachment.$keepExtension') {
+        if (!name.startsWith('attachment.') &&
+            !name.startsWith('attachment_')) {
+          continue;
+        }
+        if (keepFileName != null && name == keepFileName) {
           continue;
         }
         try {

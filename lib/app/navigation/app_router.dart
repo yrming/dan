@@ -709,7 +709,7 @@ class _ImageViewerPageRoute extends PageRoute<void> {
     Widget child,
   ) {
     return FadeTransition(
-      opacity: CurvedAnimation(parent: animation, curve: Easing.standard),
+      opacity: animation.drive(CurveTween(curve: Easing.standard)),
       child: child,
     );
   }

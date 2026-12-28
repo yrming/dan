@@ -26,6 +26,7 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
   final String _videoPath;
   final Set<int> _inFlightSlots = <int>{};
   int _thumbnailGeneration = 0;
+  int _activeThumbnailRequestId = 0;
   bool _exportCancelled = false;
 
   @override
@@ -113,13 +114,17 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
       totalSlots - 1,
       lastSlot + _thumbnailRetainMarginSlots,
     );
-    final missingSlots = <int>[];
+    final allUncached = <int>[];
+    var hasNewUncachedSlot = false;
     for (var slot = startIndex; slot <= endIndex; slot++) {
-      if (!currentMap.containsKey(slot) && !_inFlightSlots.contains(slot)) {
-        missingSlots.add(slot);
+      if (!currentMap.containsKey(slot)) {
+        allUncached.add(slot);
+        if (!_inFlightSlots.contains(slot)) {
+          hasNewUncachedSlot = true;
+        }
       }
     }
-    if (missingSlots.isEmpty) {
+    if (!hasNewUncachedSlot) {
       if (currentMap.keys.any(
         (slot) => slot < retainStart || slot > retainEnd,
       )) {
@@ -133,14 +138,19 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
       return;
     }
 
+    // Native thumbnail extraction cancels superseded batches (latest-wins), so
+    // request every uncached visible slot and track only the latest request.
     final generation = _thumbnailGeneration;
-    _inFlightSlots.addAll(missingSlots);
+    final requestId = ++_activeThumbnailRequestId;
+    _inFlightSlots
+      ..clear()
+      ..addAll(allUncached);
     emit(state.copyWith(thumbnailsLoading: true));
 
     final durationMs = info.duration.inMilliseconds;
     final slotByTimestampMs = <int, List<int>>{};
     final timestamps = <Duration>[];
-    for (final slot in missingSlots) {
+    for (final slot in allUncached) {
       final tsMs = ((slot + 0.5) / totalSlots * durationMs)
           .round()
           .clamp(0, math.max(0, durationMs - 1))
@@ -157,34 +167,41 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
       );
       if (isClosed || generation != _thumbnailGeneration) return;
 
-      final merged = <int, VideoTimelineThumbnail>{
-        for (final entry in state.thumbnailsBySlot.entries)
-          if (entry.key >= retainStart && entry.key <= retainEnd)
-            entry.key: entry.value,
-      };
+      final isLatestRequest = requestId == _activeThumbnailRequestId;
+      final merged = isLatestRequest
+          ? <int, VideoTimelineThumbnail>{
+              for (final entry in state.thumbnailsBySlot.entries)
+                if (entry.key >= retainStart && entry.key <= retainEnd)
+                  entry.key: entry.value,
+            }
+          : Map<int, VideoTimelineThumbnail>.from(state.thumbnailsBySlot);
       for (final thumbnail in fetched) {
         final matchingSlots =
             slotByTimestampMs[thumbnail.timestamp.inMilliseconds];
         if (matchingSlots != null && matchingSlots.isNotEmpty) {
           for (final slot in matchingSlots) {
-            if (slot >= retainStart && slot <= retainEnd) {
+            if (!isLatestRequest ||
+                (slot >= retainStart && slot <= retainEnd)) {
               merged[slot] = thumbnail;
             }
           }
         }
       }
-      _inFlightSlots.removeAll(missingSlots);
+      if (isLatestRequest) {
+        _inFlightSlots.clear();
+      }
       emit(
         state.copyWith(
           thumbnailsBySlot: merged,
-          thumbnailsLoading: _inFlightSlots.isNotEmpty,
+          thumbnailsLoading: !isLatestRequest && state.thumbnailsLoading,
         ),
       );
     } on Object catch (error, stackTrace) {
       if (isClosed || generation != _thumbnailGeneration) return;
-      _inFlightSlots.removeAll(missingSlots);
+      if (requestId != _activeThumbnailRequestId) return;
+      _inFlightSlots.clear();
       addError(error, stackTrace);
-      emit(state.copyWith(thumbnailsLoading: _inFlightSlots.isNotEmpty));
+      emit(state.copyWith(thumbnailsLoading: false));
     }
   }
 

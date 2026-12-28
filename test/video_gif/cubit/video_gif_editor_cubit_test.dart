@@ -162,6 +162,64 @@ void main() {
           ).called(1);
         },
       );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        're-requests overlapping uncached slots when a newer scroll supersedes '
+        'an in-flight thumbnail batch',
+        setUp: () {
+          var callIndex = 0;
+          when(
+            () => repository.loadThumbnailsAtTimestamps(
+              videoPath: '/clip.mp4',
+              timestamps: any(named: 'timestamps'),
+              maxHeight: any(named: 'maxHeight'),
+            ),
+          ).thenAnswer((invocation) async {
+            callIndex += 1;
+            final timestamps =
+                invocation.namedArguments[#timestamps]! as List<Duration>;
+            if (callIndex == 1) {
+              // Simulate native cancelling the superseded first batch early.
+              return const [];
+            }
+            return [
+              for (final ts in timestamps)
+                VideoTimelineThumbnail(
+                  timestamp: ts,
+                  bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+                ),
+            ];
+          });
+        },
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+        ),
+        act: (cubit) async {
+          final first = cubit.ensureThumbnailsLoaded(
+            totalSlots: 20,
+            firstSlot: 0,
+            lastSlot: 2,
+            maxHeight: 220,
+          );
+          final second = cubit.ensureThumbnailsLoaded(
+            totalSlots: 20,
+            firstSlot: 2,
+            lastSlot: 5,
+            maxHeight: 220,
+          );
+          await Future.wait([first, second]);
+        },
+        verify: (cubit) {
+          expect(
+            cubit.state.thumbnailsBySlot.keys,
+            containsAll([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+          );
+          expect(cubit.state.thumbnailsLoading, isFalse);
+        },
+      );
     });
 
     group('updateRange', () {

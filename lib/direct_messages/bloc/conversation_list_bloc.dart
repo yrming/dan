@@ -77,9 +77,11 @@ class ConversationListBloc
     emit(const ConversationListState(status: ConversationListStatus.loading));
     try {
       final page = await _fetchPage(page: 1);
+      if (emit.isDone) return;
       emit(_stateFromFirstPage(page));
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
+      if (emit.isDone) return;
       emit(
         ConversationListState(
           status: ConversationListStatus.failure,
@@ -104,9 +106,9 @@ class ConversationListBloc
     try {
       final page = await _fetchPage(page: 1);
       if (emit.isDone) return;
-      final conversations = page.conversations.isEmpty
-          ? const <DirectMessageConversation>[]
-          : _mergeConversations(page.conversations, state.conversations);
+      final conversations = List<DirectMessageConversation>.unmodifiable(
+        page.conversations,
+      );
       emit(
         state.copyWith(
           status: conversations.isEmpty
@@ -178,23 +180,32 @@ class ConversationListBloc
     }
   }
 
-  /// Applies repository mutations, such as a deleted message refreshing the
-  /// affected conversation summaries in place.
+  /// Applies repository mutations (sent or deleted messages) by reloading the
+  /// authoritative first page of conversation summaries.
   Future<void> _onMessageChanged(
     ConversationListMessageChanged event,
     Emitter<ConversationListState> emit,
   ) async {
-    if (event.change is! DirectMessageDeleted) return;
-    if (state.status != ConversationListStatus.success) return;
+    if (event.change is! DirectMessageDeleted &&
+        event.change is! DirectMessageSent) {
+      return;
+    }
+    if (state.status != ConversationListStatus.success &&
+        state.status != ConversationListStatus.empty) {
+      return;
+    }
     try {
       final page = await _fetchPage(page: 1);
       if (emit.isDone) return;
+      final conversations = List<DirectMessageConversation>.unmodifiable(
+        page.conversations,
+      );
       emit(
         state.copyWith(
-          conversations: _mergeConversations(
-            page.conversations,
-            state.conversations,
-          ),
+          status: conversations.isEmpty
+              ? ConversationListStatus.empty
+              : ConversationListStatus.success,
+          conversations: conversations,
           hasMore: page.hasMore,
           nextPage: page.nextPage,
         ),

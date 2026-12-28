@@ -234,7 +234,7 @@ void main() {
 
     group('ConversationListRefreshRequested', () {
       blocTest<ConversationListBloc, ConversationListState>(
-        'merges refreshed conversations ahead of the existing list',
+        'replaces the list with the authoritative refreshed first page',
         setUp: () {
           when(
             () => directMessageRepository.getConversationList(
@@ -267,7 +267,7 @@ void main() {
           ),
           ConversationListState(
             status: ConversationListStatus.success,
-            conversations: [...shortSecondPage, ...fullPage],
+            conversations: shortSecondPage,
           ),
         ],
       );
@@ -534,6 +534,41 @@ void main() {
           ),
         ),
         expect: () => <ConversationListState>[],
+      );
+
+      blocTest<ConversationListBloc, ConversationListState>(
+        'reloads conversations when a direct message is sent',
+        setUp: () {
+          when(
+            () => directMessageRepository.getConversationList(
+              limit: any(named: 'limit'),
+              page: any(named: 'page'),
+            ),
+          ).thenAnswer(
+            (_) async => const DirectMessageConversationPage(
+              conversations: [refreshedConversation],
+              hasMore: false,
+              nextPage: null,
+            ),
+          );
+        },
+        build: buildBloc,
+        seed: () =>
+            const ConversationListState(status: ConversationListStatus.empty),
+        act: (bloc) => bloc.add(
+          ConversationListMessageChanged(
+            change: DirectMessageSent(
+              accountId: 'account-a',
+              message: refreshedConversation.lastMessage,
+            ),
+          ),
+        ),
+        expect: () => [
+          const ConversationListState(
+            status: ConversationListStatus.success,
+            conversations: [refreshedConversation],
+          ),
+        ],
       );
 
       blocTest<ConversationListBloc, ConversationListState>(

@@ -275,12 +275,10 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   double? _initialScale;
   double _dismissProgress = 0;
   double _slideOffset = 0;
-  bool _canSlideOut = true;
   bool _isSlidingOut = false;
   bool _isSlideResetAnimating = false;
   bool _isClosing = false;
   int _reloadCount = 0;
-  Offset _photoPosition = Offset.zero;
   final _activePointers = <int>{};
   Animation<double>? _openingPreviewAnimation;
   bool _keepOpeningPreview = false;
@@ -292,8 +290,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   @override
   void initState() {
     super.initState();
-    _photoController = InteractivePhotoController()
-      ..addListener(_handlePhotoControllerChanged);
+    _photoController = InteractivePhotoController();
     _zoomAnimationController = AnimationController(
       vsync: this,
       duration: _doubleTapZoomDuration,
@@ -311,7 +308,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         widget.imageProvider != oldWidget.imageProvider) {
       _resolveImageSizeIfNeeded();
       _initialScale = null;
-      _canSlideOut = true;
       _reloadCount = 0;
       _resetPhotoView();
     }
@@ -357,9 +353,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   void dispose() {
     _openingPreviewAnimation?.removeStatusListener(_handleOpeningPreviewStatus);
     _removeImageStreamListener();
-    _photoController
-      ..removeListener(_handlePhotoControllerChanged)
-      ..dispose();
+    _photoController.dispose();
     _zoomAnimationController.removeListener(_handleZoomAnimationTick);
     _zoomCurve.dispose();
     _zoomAnimationController.dispose();
@@ -426,19 +420,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                     final viewportSize = constraints.biggest;
                     final imageSize = _imageSize;
                     final imageProvider = _imageProviderFor(imageUrl);
-                    final viewportChanged = _viewportSize != viewportSize;
                     _viewportSize = viewportSize;
-                    if (viewportChanged && imageSize != null) {
-                      final nextInitialScale = statusImageViewerInitialScaleFor(
-                        imageSize: imageSize,
-                        viewportSize: viewportSize,
-                      );
-                      final currentScale =
-                          _photoController.scale ?? nextInitialScale;
-                      _canSlideOut =
-                          currentScale <=
-                          nextInitialScale + _zoomComparisonTolerance;
-                    }
                     final usesWidthFit =
                         imageSize != null &&
                         statusImageViewerUsesWidthFitFor(
@@ -469,7 +451,9 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
 
                     return GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onLongPressStart: widget.onClose == null
+                      onLongPressStart: isDismissing
+                          ? null
+                          : widget.onClose == null
                           ? (_) => unawaited(_showImageActions(context))
                           // Consume a draft long press without treating its
                           // release as a tap to close the preview.
@@ -800,11 +784,11 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     );
   }
 
-  void _handlePhotoControllerChanged() {
+  bool _isSlideOutEligible() {
     final value = _photoController.value;
-    _photoPosition = value.position;
+    if (value.position.dy < -_zoomComparisonTolerance) return false;
     final scale = value.scale;
-    if (scale == null || !scale.isFinite || scale <= 0) return;
+    if (scale == null || !scale.isFinite || scale <= 0) return true;
 
     final imageSize = _imageSize;
     final viewportSize = _viewportSize;
@@ -814,10 +798,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
             imageSize: imageSize,
             viewportSize: viewportSize,
           );
-    final canSlideOut = scale <= initialScale + _zoomComparisonTolerance;
-    if (canSlideOut == _canSlideOut || !mounted) return;
-
-    setState(() => _canSlideOut = canSlideOut);
+    return scale <= initialScale + _zoomComparisonTolerance;
   }
 
   void _handlePointerDown(PointerDownEvent event) {
@@ -848,10 +829,11 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     final lastPosition = _lastSlidePointerPosition;
     _lastSlidePointerPosition = event.position;
     _slideVelocityTracker?.addPosition(event.timeStamp, event.position);
-    if (lastPosition == null || !_canSlideOut) return;
+    if (lastPosition == null) return;
 
     final delta = event.position - lastPosition;
     if (!_isSlidingOut) {
+      if (!_isSlideOutEligible()) return;
       final startPosition = _slideStartPosition;
       final totalDelta = startPosition == null
           ? delta
@@ -859,8 +841,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       final isDraggingDown =
           totalDelta.dy > _slideActivationSlop &&
           totalDelta.dy.abs() > totalDelta.dx.abs();
-      final isAtTop = _photoPosition.dy >= -_zoomComparisonTolerance;
-      if (!isDraggingDown || !isAtTop) return;
+      if (!isDraggingDown) return;
 
       // Include the movement used to establish the direction so the first
       // frame of the dismissal does not get lost to gesture jitter.
@@ -971,7 +952,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       _imageSize = null;
       _hasImageError = false;
       _initialScale = null;
-      _canSlideOut = true;
       _reloadCount += 1;
     });
     _resolveImageSizeIfNeeded();
@@ -1010,7 +990,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
           _imageSize = size;
           _hasImageError = false;
           _initialScale = null;
-          _canSlideOut = true;
         });
       },
       onError: (_, _) {

@@ -368,6 +368,7 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
   }
 
   bool _shouldClaimGesture(Offset delta, Axis? galleryAxis) {
+    if (widget.disableGestures) return false;
     final imageSize = widget.imageSize;
     if (imageSize == null || _viewportSize.isEmpty) return false;
 
@@ -422,6 +423,7 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
   }
 
   void _handleScaleStart(ScaleStartDetails details) {
+    if (widget.disableGestures) return;
     _stopAnimations();
     _gestureStartScale = _effectiveScale;
     _gestureStartPosition = widget.controller.position;
@@ -430,6 +432,7 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
   }
 
   void _handleScaleUpdate(ScaleUpdateDetails details) {
+    if (widget.disableGestures) return;
     final imageSize = widget.imageSize;
     if (imageSize == null || _viewportSize.isEmpty) return;
 
@@ -467,6 +470,7 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
   }
 
   void _handleScaleEnd(ScaleEndDetails details) {
+    if (widget.disableGestures) return;
     final imageSize = widget.imageSize;
     if (imageSize == null || _viewportSize.isEmpty) return;
 
@@ -649,51 +653,51 @@ class _InteractivePhotoCanvasState extends State<InteractivePhotoCanvas>
           },
         );
 
-        final gestures = widget.disableGestures
-            ? const <Type, GestureRecognizerFactory>{}
-            : <Type, GestureRecognizerFactory>{
-                if (widget.onTap != null)
-                  TapGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<
-                        TapGestureRecognizer
-                      >(() => TapGestureRecognizer(debugOwner: this), (
-                        instance,
-                      ) {
-                        instance.onTap = widget.onTap;
-                      }),
-                if (widget.onDoubleTapAt != null)
-                  DoubleTapGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<
-                        DoubleTapGestureRecognizer
-                      >(() => DoubleTapGestureRecognizer(debugOwner: this), (
-                        instance,
-                      ) {
-                        instance
-                          ..onDoubleTapDown = (details) {
-                            _pendingDoubleTapPosition = details.localPosition;
-                          }
-                          ..onDoubleTap = _handleDoubleTap;
-                      }),
-                _EdgeAwareScaleGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                      _EdgeAwareScaleGestureRecognizer
-                    >(
-                      () => _EdgeAwareScaleGestureRecognizer(
-                        debugOwner: this,
-                        galleryAxis: galleryAxis,
-                        shouldClaimGesture: _shouldClaimGesture,
-                      ),
-                      (instance) {
-                        instance
-                          ..galleryAxis = galleryAxis
-                          ..shouldClaimGesture = _shouldClaimGesture
-                          ..dragStartBehavior = DragStartBehavior.start
-                          ..onStart = _handleScaleStart
-                          ..onUpdate = _handleScaleUpdate
-                          ..onEnd = _handleScaleEnd;
-                      },
-                    ),
-              };
+        // Always keep _EdgeAwareScaleGestureRecognizer mounted so a transient
+        // disableGestures toggle (such as slight downward drift before the
+        // second pinch finger lands) does not drop tracked pointers mid-pinch.
+        final gestures = <Type, GestureRecognizerFactory>{
+          if (!widget.disableGestures && widget.onTap != null)
+            TapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                  () => TapGestureRecognizer(debugOwner: this),
+                  (instance) {
+                    instance.onTap = widget.onTap;
+                  },
+                ),
+          if (!widget.disableGestures && widget.onDoubleTapAt != null)
+            DoubleTapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  DoubleTapGestureRecognizer
+                >(() => DoubleTapGestureRecognizer(debugOwner: this), (
+                  instance,
+                ) {
+                  instance
+                    ..onDoubleTapDown = (details) {
+                      _pendingDoubleTapPosition = details.localPosition;
+                    }
+                    ..onDoubleTap = _handleDoubleTap;
+                }),
+          _EdgeAwareScaleGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _EdgeAwareScaleGestureRecognizer
+              >(
+                () => _EdgeAwareScaleGestureRecognizer(
+                  debugOwner: this,
+                  galleryAxis: galleryAxis,
+                  shouldClaimGesture: _shouldClaimGesture,
+                ),
+                (instance) {
+                  instance
+                    ..galleryAxis = galleryAxis
+                    ..shouldClaimGesture = _shouldClaimGesture
+                    ..dragStartBehavior = DragStartBehavior.start
+                    ..onStart = _handleScaleStart
+                    ..onUpdate = _handleScaleUpdate
+                    ..onEnd = _handleScaleEnd;
+                },
+              ),
+        };
 
         return Listener(
           behavior: HitTestBehavior.opaque,

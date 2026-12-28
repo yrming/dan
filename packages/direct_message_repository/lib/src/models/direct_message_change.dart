@@ -1,3 +1,4 @@
+import 'package:direct_message_repository/src/models/direct_message.dart';
 import 'package:equatable/equatable.dart';
 
 /// Account-scoped direct-message mutation published by the repository.
@@ -13,6 +14,21 @@ sealed class DirectMessageChange extends Equatable {
 
   @override
   List<Object?> get props => [accountId];
+}
+
+/// A direct message was sent successfully.
+final class DirectMessageSent extends DirectMessageChange {
+  /// Creates a sent-message change.
+  const DirectMessageSent({required super.accountId, required this.message});
+
+  /// Sent direct message returned by the server.
+  final DirectMessage message;
+
+  @override
+  String get messageId => message.id;
+
+  @override
+  List<Object?> get props => [...super.props, message];
 }
 
 /// A direct message was deleted successfully.

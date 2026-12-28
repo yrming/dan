@@ -702,7 +702,7 @@ void main() {
       );
 
       blocTest<StatusListBloc, StatusListState>(
-        'restarts page-based favorites pagination after a refresh',
+        'replaces favorites and restarts pagination after a refresh',
         setUp: () {
           when(() => statusRepository.getFavorites(userId: 'account-a'))
               .thenAnswer(
@@ -729,9 +729,36 @@ void main() {
           ),
           StatusListState(
             status: StatusListStatus.success,
-            statuses: const [_statusB, _statusA],
+            statuses: const [_statusB],
             nextCursor: '2',
           ),
+        ],
+      );
+
+      blocTest<StatusListBloc, StatusListState>(
+        'transitions favorites to empty when refresh returns no statuses',
+        setUp: () {
+          when(() => statusRepository.getFavorites(userId: 'account-a'))
+              .thenAnswer(
+                (_) async => status_repository.StatusPage(
+                  statuses: const [],
+                  hasMore: false,
+                ),
+              );
+        },
+        build: () => buildSubject(StatusFeed.favorites),
+        seed: () => StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_statusA],
+        ),
+        act: (bloc) => bloc.add(const StatusListRefreshRequested()),
+        expect: () => [
+          StatusListState(
+            status: StatusListStatus.success,
+            refreshStatus: StatusRefreshStatus.inProgress,
+            statuses: const [_statusA],
+          ),
+          StatusListState(status: StatusListStatus.empty, hasMore: false),
         ],
       );
 

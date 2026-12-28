@@ -119,6 +119,15 @@ void main() {
         await tester.pump();
         expect(fakeController.seekCalls.last, const Duration(seconds: 1));
 
+        // Player completion slightly before end PTS also loops back to start.
+        fakeController.value = fakeController.value.copyWith(
+          position: const Duration(milliseconds: 3950),
+          isPlaying: false,
+          isCompleted: true,
+        );
+        await tester.pump();
+        expect(fakeController.seekCalls.last, const Duration(seconds: 1));
+
         // Tapping preview surface triggers playback toggle.
         await tester.tap(find.byKey(const Key('video-gif-preview-surface')));
         expect(toggleCount, 1);

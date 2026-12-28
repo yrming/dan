@@ -58,9 +58,10 @@ class StatusPhotoUploadPreparer {
         temporaryDirectory = await Directory.systemTemp.createTemp(
           'dan-status-photo-',
         );
-        final extension = format == StatusPhotoFormat.png ? 'png' : 'jpg';
-        final file = File('${temporaryDirectory.path}/upload.$extension');
-        await file.writeAsBytes(stripped, flush: true);
+        final file = File(
+          '${temporaryDirectory.path}/upload.${stripped.extension}',
+        );
+        await file.writeAsBytes(stripped.bytes, flush: true);
         return PreparedStatusPhoto(
           file: file,
           temporaryDirectory: temporaryDirectory,
@@ -121,14 +122,20 @@ Future<void> _removeTemporaryDirectory(Directory directory) async {
 ///
 /// Returns `null` when the file already contains no metadata segments/chunks
 /// so the caller can upload the original file directly without copying it.
-Future<Uint8List?> _stripSmallPhotoMetadata(
+Future<({Uint8List bytes, String extension})?> _stripSmallPhotoMetadata(
   String path,
   int maxBytes,
   StatusPhotoFormat format,
 ) async {
   final bytes = await File(path).readAsBytes();
   return switch (format) {
-    StatusPhotoFormat.jpeg => _stripJpegMetadata(bytes, maxBytes: maxBytes),
+    StatusPhotoFormat.jpeg => switch (_stripJpegMetadata(
+      bytes,
+      maxBytes: maxBytes,
+    )) {
+      final stripped? => (bytes: stripped, extension: 'jpg'),
+      null => null,
+    },
     StatusPhotoFormat.png => _stripPngMetadata(bytes, maxBytes: maxBytes),
     StatusPhotoFormat.gif => null,
   };
@@ -240,7 +247,10 @@ bool _shouldStripJpegSegment(
 /// Falls back to clean pixel re-encoding if chunk framing is malformed or
 /// truncated so metadata is never leaked and broken bitstreams are not
 /// uploaded.
-Uint8List? _stripPngMetadata(Uint8List bytes, {required int maxBytes}) {
+({Uint8List bytes, String extension})? _stripPngMetadata(
+  Uint8List bytes, {
+  required int maxBytes,
+}) {
   const signatureLength = 8;
   if (bytes.length < signatureLength) {
     throw const StatusRepositoryPhotoPreparationFailure();
@@ -283,15 +293,21 @@ Uint8List? _stripPngMetadata(Uint8List bytes, {required int maxBytes}) {
     return _reencodeCleanPng(bytes, maxBytes: maxBytes);
   }
 
-  return strippedAny ? output.takeBytes() : null;
+  return strippedAny ? (bytes: output.takeBytes(), extension: 'png') : null;
 }
 
-Uint8List _reencodeCleanPng(Uint8List bytes, {required int maxBytes}) {
+({Uint8List bytes, String extension}) _reencodeCleanPng(
+  Uint8List bytes, {
+  required int maxBytes,
+}) {
   final decoded = image.decodePng(bytes);
   if (decoded == null) throw const StatusRepositoryPhotoPreparationFailure();
   final clean = Uint8List.fromList(image.encodePng(decoded));
-  if (clean.length <= maxBytes) return clean;
-  return _encodeCleanJpegFromImage(decoded, maxBytes: maxBytes);
+  if (clean.length <= maxBytes) return (bytes: clean, extension: 'png');
+  return (
+    bytes: _encodeCleanJpegFromImage(decoded, maxBytes: maxBytes),
+    extension: 'jpg',
+  );
 }
 
 const _pngMetadataChunkTypes = <String>{'eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME'};

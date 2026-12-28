@@ -207,7 +207,9 @@ class _SearchViewState extends State<SearchView> {
                     border: inputBorder,
                     enabledBorder: inputBorder,
                     focusedBorder: inputBorder,
-                    suffixIconConstraints: const BoxConstraints(maxHeight: 40),
+                    suffixIconConstraints: BoxConstraints(
+                      maxHeight: controlHeight,
+                    ),
                     suffixIcon: BlocBuilder<StatusListBloc, StatusListState>(
                       bloc: _statusBloc,
                       builder: (context, state) =>
