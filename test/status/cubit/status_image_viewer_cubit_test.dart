@@ -136,5 +136,40 @@ void main() {
         },
       );
     });
+
+    group('evictCachedImage', () {
+      blocTest<StatusImageViewerCubit, StatusImageViewerState>(
+        'delegates disk cache eviction to $StatusImageActionsService',
+        setUp: () {
+          when(() => imageActionsService.evictCachedImage(any()))
+              .thenAnswer((_) async {});
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.evictCachedImage(imageUrl),
+        expect: () => <StatusImageViewerState>[],
+        verify: (_) {
+          verify(() => imageActionsService.evictCachedImage(imageUrl))
+              .called(1);
+        },
+      );
+
+      blocTest<StatusImageViewerCubit, StatusImageViewerState>(
+        'ignores blank URLs and swallows eviction errors',
+        setUp: () {
+          when(() => imageActionsService.evictCachedImage(any()))
+              .thenThrow(StateError('disk unavailable'));
+        },
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.evictCachedImage(blankImageUrl);
+          await cubit.evictCachedImage(imageUrl);
+        },
+        expect: () => <StatusImageViewerState>[],
+        verify: (_) {
+          verify(() => imageActionsService.evictCachedImage(imageUrl))
+              .called(1);
+        },
+      );
+    });
   });
 }

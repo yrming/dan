@@ -44,10 +44,22 @@ class _StatusComposerPhotoPickerState extends State<StatusComposerPhotoPicker> {
     }
   }
 
+  int? _viewportCacheWidth(BuildContext context) {
+    if (widget.photo.isGif) return null;
+    final width = MediaQuery.sizeOf(context).width;
+    if (!width.isFinite || width <= 0) return null;
+    final scaled = (width * MediaQuery.devicePixelRatioOf(context)).ceil();
+    return scaled > 0 ? scaled : null;
+  }
+
   void _resolveImage() {
     _removeImageListener();
-    final stream = MemoryImage(widget.photo.bytes)
-        .resolve(createLocalImageConfiguration(context));
+    final provider = ResizeImage.resizeIfNeeded(
+      _viewportCacheWidth(context),
+      null,
+      MemoryImage(widget.photo.bytes),
+    );
+    final stream = provider.resolve(createLocalImageConfiguration(context));
     final listener = ImageStreamListener(
       (info, _) {
         final size = Size(
@@ -126,6 +138,11 @@ class _StatusComposerPhotoPickerState extends State<StatusComposerPhotoPicker> {
                     key: const Key('status-composer-photo-preview'),
                     width: displaySize.width,
                     height: displaySize.height,
+                    cacheWidth: photo.isGif
+                        ? null
+                        : (displaySize.width *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .ceil(),
                     fit: fit,
                     alignment: alignment,
                     excludeFromSemantics: true,

@@ -41,6 +41,9 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
   Status? _selectedStatus;
   bool _isLoading = false;
   bool _isUpdatingFavorite = false;
+  int _contextVersion = 0;
+  int? _activeRefreshVersion;
+  final _deletedReplyIds = <String>{};
 
   /// Loads the selected status and resolves context only for a reply.
   Future<void> load() async {
@@ -52,6 +55,8 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
   Future<void> refresh() async {
     if (_isLoading || isClosed) return;
     _isLoading = true;
+    final requestVersion = ++_contextVersion;
+    _activeRefreshVersion = requestVersion;
     emit(
       state.copyWith(
         status: state.statusDetail == null
@@ -63,7 +68,7 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
     try {
       final selected =
           _selectedStatus ?? await _statusRepository.getStatus(_statusId);
-      if (isClosed) return;
+      if (isClosed || requestVersion != _contextVersion) return;
       _selectedStatus = selected;
       if (selected.inReplyToStatusId?.isEmpty ?? true) {
         emit(
@@ -83,9 +88,9 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
           ),
         );
       }
-      await _loadContext(selected);
+      await _loadContext(selected, requestVersion: requestVersion);
     } on Object catch (_) {
-      if (!isClosed) {
+      if (!isClosed && requestVersion == _contextVersion) {
         emit(
           state.copyWith(
             status: state.statusDetail == null
@@ -96,17 +101,23 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
         );
       }
     } finally {
-      _isLoading = false;
+      if (_activeRefreshVersion == requestVersion) {
+        _isLoading = false;
+        _activeRefreshVersion = null;
+      }
     }
   }
 
-  Future<void> _loadContext(Status selected) async {
+  Future<void> _loadContext(
+    Status selected, {
+    required int requestVersion,
+  }) async {
     final statuses = <String, Status>{selected.id: selected};
     Status? origin;
     var current = selected;
     try {
       final context = await _statusRepository.getContextTimeline(selected.id);
-      if (isClosed) return;
+      if (isClosed || requestVersion != _contextVersion) return;
       for (final status in context) {
         statuses[status.id] = status;
       }
@@ -127,7 +138,7 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
           final ancestors = await _statusRepository.getContextTimeline(
             parentId,
           );
-          if (isClosed) return;
+          if (isClosed || requestVersion != _contextVersion) return;
           for (final status in ancestors) {
             statuses[status.id] = status;
           }
@@ -139,7 +150,7 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
           // Context is limited to recent messages and can omit its target.
           if (!statuses.containsKey(parentId)) {
             statuses[parentId] = await _statusRepository.getStatus(parentId);
-            if (isClosed) return;
+            if (isClosed || requestVersion != _contextVersion) return;
           }
         }
         current = statuses[parentId]!;
@@ -148,9 +159,9 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
       if (error.statusCode != 403 && error.statusCode != 404) rethrow;
       // Keep readable replies even when an ancestor is no longer accessible.
     }
-    if (isClosed) return;
+    if (isClosed || requestVersion != _contextVersion) return;
     final displayedStatus = origin ?? await _unavailableOrigin(current);
-    if (isClosed) return;
+    if (isClosed || requestVersion != _contextVersion) return;
     emit(
       state.copyWith(
         status: StatusDetailStatus.success,
@@ -204,7 +215,9 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
       if (!visited.add(status.id)) return;
       final parent = statuses[status.inReplyToStatusId];
       if (parent != null) add(parent);
-      if (status.id != originId) result.add(status);
+      if (status.id != originId && !_deletedReplyIds.contains(status.id)) {
+        result.add(status);
+      }
     }
 
     ordered.forEach(add);
@@ -319,6 +332,8 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
   Future<void> deleteReply(String statusId) async {
     await _statusRepository.deleteStatus(statusId);
     if (isClosed) return;
+    _contextVersion += 1;
+    _deletedReplyIds.add(statusId);
     final replies = state.replies
         .where((reply) => reply.id != statusId)
         .toList();
@@ -328,6 +343,13 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
           ? replies.firstOrNull
           : state.statusDetail;
     }
-    emit(state.copyWith(replies: replies));
+    emit(
+      state.copyWith(
+        replies: replies,
+        contextStatus: state.contextStatus == StatusDetailStatus.loading
+            ? StatusDetailStatus.success
+            : state.contextStatus,
+      ),
+    );
   }
 }

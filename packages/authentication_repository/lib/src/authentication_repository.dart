@@ -116,62 +116,6 @@ class AuthenticationRepository {
     );
   }
 
-  /// Adds or refreshes an account and makes it active.
-  ///
-  /// A failed login never removes or changes another stored account.
-  Future<AuthenticatedAccount> addAccount({
-    required String username,
-    required String password,
-  }) => _enqueueMutation(
-    () => _addAccount(username: username, password: password),
-  );
-
-  Future<AuthenticatedAccount> _addAccount({
-    required String username,
-    required String password,
-  }) async {
-    final normalizedUsername = username.trim();
-    if (normalizedUsername.isEmpty || password.isEmpty) {
-      throw const InvalidCredentialsFailure();
-    }
-
-    final client = _clientFactory();
-    try {
-      final tokenData = await client.oauth.getAccessTokenWithXAuth(
-        normalizedUsername,
-        password,
-      );
-      final token = tokenData['oauth_token'];
-      final tokenSecret = tokenData['oauth_token_secret'];
-      if (token == null ||
-          token.isEmpty ||
-          tokenSecret == null ||
-          tokenSecret.isEmpty) {
-        throw const MalformedAuthenticationResponseFailure();
-      }
-
-      return await _verifyAndPersistAccount(
-        client: client,
-        token: token,
-        tokenSecret: tokenSecret,
-      );
-    } on AuthenticationFailure {
-      rethrow;
-    } on fanfou.FanfouApiException catch (error) {
-      if (_isUnauthorized(error.statusCode)) {
-        throw const InvalidCredentialsFailure();
-      }
-      throw AuthenticationApiFailure(
-        statusCode: error.statusCode,
-        message: parseFanfouApiError(error.body),
-      );
-    } on Object catch (_) {
-      throw const AuthenticationUnknownFailure();
-    } finally {
-      client.close();
-    }
-  }
-
   /// Starts browser-based OAuth 1.0a authorization.
   ///
   /// The temporary request-token secret is retained only in memory on the

@@ -16,7 +16,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
@@ -1017,10 +1016,11 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   }
 
   Future<void> _evictDiskCache(String url) async {
+    if (!mounted) return;
     try {
-      await DefaultCacheManager().removeFile(url);
+      await context.read<StatusImageViewerCubit>().evictCachedImage(url);
     } on Object {
-      // Ignore disk cache removal failures in test or headless environments.
+      // Ignore when the viewer is rendered standalone without a cubit.
     }
   }
 

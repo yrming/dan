@@ -104,24 +104,69 @@ void main() {
         await expectLater(storage.read('author'), throwsFormatException);
       });
 
-      test('restores legacy v1 base64 draft JSON payloads', () async {
-        final bytes = Uint8List.fromList([7, 8, 9]);
-        final key = base64Url.encode(utf8.encode('legacy'));
-        final folder = Directory('${directory.path}/status_drafts/$key');
-        await folder.create(recursive: true);
-        await File('${folder.path}/draft.json').writeAsString(
-          jsonEncode({
-            'content': 'legacy draft',
-            'photo': base64Encode(bytes),
-            'extension': 'jpg',
-          }),
-        );
+      test(
+        'restores and upgrades legacy v1 base64 draft JSON payloads to v2',
+        () async {
+          final bytes = Uint8List.fromList([7, 8, 9]);
+          final key = base64Url.encode(utf8.encode('legacy'));
+          final folder = Directory('${directory.path}/status_drafts/$key');
+          await folder.create(recursive: true);
+          final draftFile = File('${folder.path}/draft.json');
+          await draftFile.writeAsString(
+            jsonEncode({
+              'content': 'legacy draft',
+              'photo': base64Encode(bytes),
+              'extension': 'jpg',
+            }),
+          );
 
-        final draft = (await storage.read('legacy'))!;
-        expect(draft.content, 'legacy draft');
-        expect(draft.photoBytes, bytes);
-        expect(draft.photoPath, endsWith('attachment.jpg'));
-      });
+          final draft = (await storage.read('legacy'))!;
+          expect(draft.content, 'legacy draft');
+          expect(draft.photoBytes, bytes);
+          expect(draft.photoPath, endsWith('.jpg'));
+          expect(await File(draft.photoPath!).readAsBytes(), bytes);
+
+          final upgraded =
+              jsonDecode(await draftFile.readAsString())
+                  as Map<String, dynamic>;
+          expect(upgraded['version'], 2);
+          expect(upgraded.containsKey('photo'), isFalse);
+          expect(upgraded['attachmentFile'], isA<String>());
+
+          // Subsequent reads reuse the migrated v2 binary attachment without
+          // rewriting draft.json or creating new attachment files.
+          final secondRead = (await storage.read('legacy'))!;
+          expect(secondRead.content, 'legacy draft');
+          expect(secondRead.photoPath, draft.photoPath);
+          expect(secondRead.photoBytes, bytes);
+        },
+      );
+
+      test(
+        'preserves draft text when the stored attachment file is missing',
+        () async {
+          await storage.write(
+            'author',
+            StoredStatusDraft(
+              content: '完好的正文',
+              photoPath: '/tmp/photo.png',
+              photoBytes: Uint8List.fromList([1, 2, 3]),
+            ),
+          );
+          final key = base64Url.encode(utf8.encode('author'));
+          final folder = Directory('${directory.path}/status_drafts/$key');
+          for (final entity in folder.listSync()) {
+            if (entity is File && !entity.path.endsWith('draft.json')) {
+              await entity.delete();
+            }
+          }
+
+          final draft = (await storage.read('author'))!;
+          expect(draft.content, '完好的正文');
+          expect(draft.photoPath, isNull);
+          expect(draft.photoBytes, isNull);
+        },
+      );
     });
   });
 }

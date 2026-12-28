@@ -603,6 +603,35 @@ void main() {
       );
 
       blocTest<StatusDetailCubit, StatusDetailState>(
+        'does not resurrect a deleted reply when an in-flight refresh finishes',
+        build: () => buildSubject(initialStatus: nestedReply),
+        act: (cubit) async {
+          when(() => repository.getContextTimeline(nestedReply.id))
+              .thenAnswer((_) async => [_status, reply, nestedReply]);
+          await cubit.load();
+
+          final staleRefresh = Completer<List<status_repository.Status>>();
+          when(() => repository.getContextTimeline(nestedReply.id))
+              .thenAnswer((_) => staleRefresh.future);
+
+          final refreshFuture = cubit.refresh();
+          await cubit.deleteReply(reply.id);
+
+          staleRefresh.complete([_status, reply, nestedReply]);
+          await refreshFuture;
+
+          // Subsequent refresh still works and filters out the deleted reply.
+          when(() => repository.getContextTimeline(nestedReply.id))
+              .thenAnswer((_) async => [_status, reply, nestedReply]);
+          await cubit.refresh();
+        },
+        verify: (cubit) {
+          expect(cubit.state.contextStatus, StatusDetailStatus.success);
+          expect(cubit.state.replies, [nestedReply]);
+        },
+      );
+
+      blocTest<StatusDetailCubit, StatusDetailState>(
         'toggles favorite state on a context reply',
         setUp: () {
           when(() => repository.favoriteStatus(reply.id, currentStatus: reply))

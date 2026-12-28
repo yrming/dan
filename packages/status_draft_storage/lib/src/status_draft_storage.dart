@@ -104,23 +104,45 @@ class StatusDraftStorage {
         throw const FormatException('Malformed draft photo payload.');
       }
       final bytes = base64Decode(encodedPhoto);
-      final tempPhoto = File('${folder.path}/attachment_${_uniqueToken()}.tmp');
+      final token = _uniqueToken();
+      final migratedFileName = 'attachment_$token.$rawExtension';
+      final migratedPhoto = File('${folder.path}/$migratedFileName');
+      final tempPhoto = File('${folder.path}/attachment_$token.tmp');
       try {
         await tempPhoto.writeAsBytes(bytes, flush: true);
-        await tempPhoto.rename(photo.path);
+        await tempPhoto.rename(migratedPhoto.path);
       } on Object {
         await _deleteBestEffort(tempPhoto);
         rethrow;
       }
+
+      final temporary = File('${folder.path}/draft_${_uniqueToken()}.tmp');
+      try {
+        await temporary.writeAsString(
+          jsonEncode({
+            'version': 2,
+            'content': content,
+            'extension': rawExtension,
+            'attachmentFile': migratedFileName,
+          }),
+          flush: true,
+        );
+        await temporary.rename(file.path);
+        await _cleanupStaleAttachments(folder, keepFileName: migratedFileName);
+      } on Object {
+        await _deleteBestEffort(temporary);
+        // Best-effort v1 -> v2 upgrade; still return the restored draft.
+      }
       return StoredStatusDraft(
         content: content,
-        photoPath: photo.path,
+        photoPath: migratedPhoto.path,
         photoBytes: bytes,
       );
     }
 
     if (!photo.existsSync()) {
-      throw const FormatException('Missing draft photo attachment.');
+      // Preserve the intact draft text if the attachment file was removed.
+      return StoredStatusDraft(content: content);
     }
     final bytes = await photo.readAsBytes();
     return StoredStatusDraft(

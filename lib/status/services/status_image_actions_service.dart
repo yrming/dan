@@ -14,6 +14,9 @@ abstract interface class StatusImageActionsService {
 
   /// Saves a generated PNG image into the device photo gallery.
   Future<void> savePngToGallery(Uint8List imageBytes);
+
+  /// Removes any cached disk entry for [imageUrl] so subsequent loads retry.
+  Future<void> evictCachedImage(String imageUrl);
 }
 
 /// Base type for sanitized status image action failures.

@@ -72,6 +72,16 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
     }
   }
 
+  /// Removes any cached disk entry for [imageUrl] before retrying a load.
+  Future<void> evictCachedImage(String imageUrl) async {
+    if (imageUrl.trim().isEmpty) return;
+    try {
+      await _imageActionsService.evictCachedImage(imageUrl);
+    } on Object {
+      // Best-effort disk cache cleanup before retry or fallback.
+    }
+  }
+
   /// Ignores blank URLs and requests while another action is still running.
   bool _shouldIgnoreRequest(String imageUrl) {
     return imageUrl.trim().isEmpty || state.isBusy;

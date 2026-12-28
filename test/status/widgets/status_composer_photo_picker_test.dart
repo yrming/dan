@@ -71,9 +71,13 @@ void main() {
         final thumbnailRect = tester.getRect(thumbnail);
         final flyingImage = find.byElementPredicate((element) {
           final widget = element.widget;
-          if (widget is! Image || widget.image != MemoryImage(photo.bytes)) {
-            return false;
-          }
+          if (widget is! Image) return false;
+          final provider = widget.image;
+          final matchesPhoto =
+              provider == MemoryImage(photo.bytes) ||
+              (provider is ResizeImage &&
+                  provider.imageProvider == MemoryImage(photo.bytes));
+          if (!matchesPhoto) return false;
           var insideHero = false;
           element.visitAncestorElements((ancestor) {
             if (ancestor.widget is Hero) insideHero = true;
@@ -245,6 +249,25 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('GIF'), findsOneWidget);
+        final gifImage = tester.widget<Image>(
+          find.byKey(const Key('status-composer-photo-preview')),
+        );
+        expect(gifImage.image, isA<MemoryImage>());
+      });
+
+      testWidgets('decodes static previews with a bounded cacheWidth', (
+        tester,
+      ) async {
+        final photo = await createPhoto(tester, 1600, 900);
+        await pumpPhoto(tester, photo);
+
+        final previewImage = tester.widget<Image>(
+          find.byKey(const Key('status-composer-photo-preview')),
+        );
+        expect(previewImage.image, isA<ResizeImage>());
+        final resized = previewImage.image as ResizeImage;
+        expect(resized.imageProvider, MemoryImage(photo.bytes));
+        expect(resized.width, (300 * tester.view.devicePixelRatio).ceil());
       });
     });
   });

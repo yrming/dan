@@ -19,6 +19,21 @@ void main() {
       expect(formatFanfouTimestamp(source, now: fixedNow), '3小时前');
     });
 
+    test(
+      'formats yesterday by calendar day rather than 24-48 hour duration',
+      () {
+        final eveningNow = DateTime(2026, 6, 15, 22);
+        final yesterdayMorning = DateTime(2026, 6, 14, 8).toIso8601String();
+        final twoDaysAgoLateNight = DateTime(2026, 6, 13, 23).toIso8601String();
+
+        expect(formatFanfouTimestamp(yesterdayMorning, now: eveningNow), '昨天');
+        expect(
+          formatFanfouTimestamp(twoDaysAgoLateNight, now: eveningNow),
+          '6 月 13 日',
+        );
+      },
+    );
+
     test('formats a same-year date with digit-Chinese spacing', () {
       final created = DateTime(2026, 6, 5, 10);
       final source = created.toIso8601String();

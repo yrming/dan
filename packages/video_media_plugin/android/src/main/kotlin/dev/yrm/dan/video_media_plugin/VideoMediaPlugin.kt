@@ -49,7 +49,6 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     disposed = true
     thumbnailGeneration.incrementAndGet()
-    mainHandler.removeCallbacksAndMessages(null)
     channel?.setMethodCallHandler(null)
     channel = null
     mediaExecutor?.shutdown()
@@ -60,6 +59,10 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
   }
 
   private fun postSuccess(result: MethodChannel.Result, payload: Any?) {
+    if (disposed) {
+      cleanupOrphanedFramesFile(payload)
+      return
+    }
     mainHandler.post {
       if (!disposed) {
         result.success(payload)

@@ -20,7 +20,13 @@ String formatFanfouTimestamp(
   if (difference.inDays < 1) {
     return '${difference.inHours}小时前';
   }
-  if (difference.inDays < 2) {
+  final startOfToday = DateTime(reference.year, reference.month, reference.day);
+  final startOfThatDay = DateTime(
+    createdAt.year,
+    createdAt.month,
+    createdAt.day,
+  );
+  if (startOfToday.difference(startOfThatDay).inDays == 1) {
     return '昨天';
   }
 

@@ -91,4 +91,13 @@ class DefaultStatusImageActionsService implements StatusImageActionsService {
       throw const StatusImageGallerySaveFailure();
     }
   }
+
+  @override
+  Future<void> evictCachedImage(String imageUrl) async {
+    try {
+      await _cacheManager.removeFile(imageUrl);
+    } on Object {
+      // Ignore cache removal failures when the entry is absent or unavailable.
+    }
+  }
 }

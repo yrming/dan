@@ -231,5 +231,22 @@ void main() {
         expect(galleryCalls, isEmpty);
       });
     });
+
+    group('evictCachedImage', () {
+      test('removes the cached file through the cache manager', () async {
+        when(() => cacheManager.removeFile(imageUrl)).thenAnswer((_) async {});
+
+        await service.evictCachedImage(imageUrl);
+
+        verify(() => cacheManager.removeFile(imageUrl)).called(1);
+      });
+
+      test('swallows cache manager removal errors', () async {
+        when(() => cacheManager.removeFile(imageUrl))
+            .thenThrow(StateError('cache error'));
+
+        await expectLater(service.evictCachedImage(imageUrl), completes);
+      });
+    });
   });
 }

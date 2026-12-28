@@ -1,4 +1,4 @@
-import 'package:dan/app/navigation/scroll_to_top_scope.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/authentication/authentication.dart';
