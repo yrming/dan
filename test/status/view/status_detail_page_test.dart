@@ -91,7 +91,7 @@ void main() {
             final cacheKey = await ResizeImage.resizeIfNeeded(
               expectedCacheWidth,
               null,
-              CachedNetworkImageProvider(status.photo!.viewerUrl),
+              CachedNetworkImageProvider(status.photo!.large),
             ).obtainKey(ImageConfiguration.empty);
             PaintingBinding.instance.imageCache.putIfAbsent(
               cacheKey,

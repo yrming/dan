@@ -95,7 +95,7 @@ void main() {
           statusPhotoHeroTag(
             scope: 'monthly-photos',
             statusId: id,
-            imageUrl: _albumPhoto(id).photo!.viewerUrl,
+            imageUrl: _albumPhoto(id).photo!.origin,
           ),
         );
       }
@@ -295,9 +295,8 @@ void main() {
         await tester.tap(find.text(context.l10n.statusImageViewerSaveLabel));
         await tester.pumpTransition();
         verify(
-          () => imageActionsService.saveToGallery(
-            _albumPhoto('c').photo!.viewerUrl,
-          ),
+          () =>
+              imageActionsService.saveToGallery(_albumPhoto('c').photo!.origin),
         ).called(1);
       });
 
@@ -1112,8 +1111,10 @@ void main() {
             PaintingBinding.instance.imageCache.clearLiveImages();
           });
 
-          const photoUrl = 'https://example.com/first-tap-hero-photo.png';
-          const heroTag = 'status-photo-home-first-tap-$photoUrl';
+          const feedUrl =
+              'https://example.com/first-tap-hero-photo@596w_1l.jpg';
+          const originUrl = 'https://example.com/first-tap-hero-photo.png';
+          const heroTag = 'status-photo-home-first-tap-$originUrl';
           final dpr = tester.view.devicePixelRatio;
           final cacheWidth = style == StatusPhotoStyle.x
               ? tester.view.physicalSize.width.ceil()
@@ -1125,7 +1126,7 @@ void main() {
           final thumbKey = await ResizeImage.resizeIfNeeded(
             cacheWidth,
             cacheHeight,
-            const CachedNetworkImageProvider(photoUrl),
+            const CachedNetworkImageProvider(feedUrl),
           ).obtainKey(ImageConfiguration.empty);
           PaintingBinding.instance.imageCache.putIfAbsent(
             thumbKey,
@@ -1135,7 +1136,7 @@ void main() {
           );
 
           final pendingCompleter = Completer<ImageInfo>();
-          final fullKey = await const CachedNetworkImageProvider(photoUrl)
+          final fullKey = await const CachedNetworkImageProvider(originUrl)
               .obtainKey(ImageConfiguration.empty);
           PaintingBinding.instance.imageCache.putIfAbsent(
             fullKey,
@@ -1153,28 +1154,30 @@ void main() {
                       width: 240,
                       child: switch (style) {
                         StatusPhotoStyle.wechat => StatusPhoto.wechat(
-                          imageUrl: photoUrl,
+                          imageUrl: feedUrl,
                           semanticLabel: _semanticLabel,
                           heroTag: heroTag,
                           onTap: () => unawaited(
                             context.pushNamed<void>(
                               AppRouteName.statusImageViewer,
                               queryParameters: {
-                                'url': photoUrl,
+                                'url': originUrl,
+                                'previewUrl': feedUrl,
                                 'heroTag': heroTag,
                               },
                             ),
                           ),
                         ),
                         StatusPhotoStyle.x => StatusPhoto.x(
-                          imageUrl: photoUrl,
+                          imageUrl: feedUrl,
                           semanticLabel: _semanticLabel,
                           heroTag: heroTag,
                           onTap: () => unawaited(
                             context.pushNamed<void>(
                               AppRouteName.statusImageViewer,
                               queryParameters: {
-                                'url': photoUrl,
+                                'url': originUrl,
+                                'previewUrl': feedUrl,
                                 'heroTag': heroTag,
                               },
                             ),
@@ -1197,6 +1200,7 @@ void main() {
                     value: imageActionsService,
                     child: StatusImageViewerPage(
                       imageUrl: state.uri.queryParameters['url'] ?? '',
+                      previewImageUrl: state.uri.queryParameters['previewUrl'],
                       heroTag: state.uri.queryParameters['heroTag'] ?? '',
                     ),
                   ),
@@ -1224,10 +1228,11 @@ void main() {
           await tester.pump();
           await tester.pump(Durations.short2);
 
-          // Hero shuttle flies immediately using the already-cached thumbnail.
+          // Hero shuttle flies immediately using the already-cached feed image
+          // while the origin image is still loading.
           expect(flyingImage, findsOneWidget);
           final flyingWidget = tester.widget<CachedNetworkImage>(flyingImage);
-          expect(flyingWidget.imageUrl, photoUrl);
+          expect(flyingWidget.imageUrl, feedUrl);
           expect(flyingWidget.memCacheWidth, cacheWidth);
           expect(flyingWidget.memCacheHeight, cacheHeight);
           expect(

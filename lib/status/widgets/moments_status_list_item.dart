@@ -95,7 +95,7 @@ class MomentsStatusListItem extends StatelessWidget {
                           LayoutBuilder(
                             builder: (context, constraints) {
                               final thumbnail = StatusPhoto.moments(
-                                imageUrl: photo.viewerUrl,
+                                imageUrl: photo.large,
                                 semanticLabel: statusHtmlToPlainText(
                                   status.text,
                                 ),

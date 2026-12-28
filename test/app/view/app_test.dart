@@ -806,8 +806,7 @@ void main() {
                 'sourceStatusId': status.id,
                 'sourceAuthor': status.author.name,
                 'sourceText': source,
-                if (!reply && withPhoto)
-                  'sourcePhotoUrl': status.photo!.viewerUrl,
+                if (!reply && withPhoto) 'sourcePhotoUrl': status.photo!.origin,
               });
               expect(
                 find.byKey(const Key('status-action-sheet')),
@@ -892,7 +891,7 @@ void main() {
 
               if (!reply && withPhoto) {
                 final thumbnail = tester.widget<StatusPhoto>(sourcePhoto);
-                expect(thumbnail.imageUrl, status.photo!.viewerUrl);
+                expect(thumbnail.imageUrl, status.photo!.origin);
                 expect(thumbnail.style, StatusPhotoStyle.x);
                 expect(
                   tester.getSize(sourcePhoto).width,
@@ -906,7 +905,7 @@ void main() {
                 final viewer = tester.widget<StatusImageViewerPage>(
                   find.byType(StatusImageViewerPage),
                 );
-                expect(viewer.imageUrl, status.photo!.viewerUrl);
+                expect(viewer.imageUrl, status.photo!.origin);
                 expect(viewer.heroTag, thumbnail.heroTag);
                 router.pop();
                 await pumpNavigation(tester);
@@ -1448,7 +1447,7 @@ void main() {
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is CachedNetworkImage &&
-              widget.imageUrl == _homeStatusWithPhoto.photo!.displayUrl,
+              widget.imageUrl == _homeStatusWithPhoto.photo!.image,
         ),
       );
       expect(albumPhoto, findsOneWidget);
@@ -1462,7 +1461,7 @@ void main() {
       final preview = tester.widget<StatusImageViewerPage>(
         find.byType(StatusImageViewerPage),
       );
-      expect(preview.imageUrl, _homeStatusWithPhoto.photo!.viewerUrl);
+      expect(preview.imageUrl, _homeStatusWithPhoto.photo!.origin);
       expect(preview.userId, _homeStatusWithPhoto.author.id);
       expect(preview.statusId, _homeStatusWithPhoto.id);
       expect(preview.initialStatus, same(_homeStatusWithPhoto));

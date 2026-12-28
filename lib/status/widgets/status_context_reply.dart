@@ -64,7 +64,7 @@ class StatusContextReply extends StatelessWidget {
             if (status.photo case final photo?) ...[
               SizedBox(height: context.appSizing.scaled(AppSpacing.xs)),
               StatusPhoto.wechat(
-                imageUrl: photo.viewerUrl,
+                imageUrl: photo.large,
                 semanticLabel: statusHtmlToPlainText(status.text),
                 heroTag: photoHeroTag ?? '',
                 onTap: onPhotoTap,

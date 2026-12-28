@@ -57,7 +57,7 @@ class StatusImageRenderer {
         avatar = await loadImage(avatarUrl);
       }
       if (status.photo case final statusPhoto?) {
-        photo = await loadImage(statusPhoto.viewerUrl);
+        photo = await loadImage(statusPhoto.origin);
       }
       return await _renderPng(
         view,

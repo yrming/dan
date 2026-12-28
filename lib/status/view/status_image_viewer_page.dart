@@ -36,6 +36,7 @@ class StatusImageViewerPage extends StatelessWidget {
   const new({
     required this.imageUrl,
     required this.heroTag,
+    this.previewImageUrl,
     this.semanticLabel,
     this.imageProvider,
     this.userId,
@@ -47,6 +48,10 @@ class StatusImageViewerPage extends StatelessWidget {
 
   /// Full-size image URL to display.
   final String imageUrl;
+
+  /// Cached thumbnail or feed image URL used for Hero flight while [imageUrl]
+  /// loads.
+  final String? previewImageUrl;
 
   /// Accessible description for the image.
   final String? semanticLabel;
@@ -94,7 +99,7 @@ class StatusImageViewerPage extends StatelessWidget {
               heroTag: heroTag,
               semanticLabel: semanticLabel,
               imageProvider: imageProvider,
-              previewImageUrl: initialStatus?.photo?.displayUrl,
+              previewImageUrl: previewImageUrl ?? initialStatus?.photo?.image,
               createdAt: gallery == null ? null : selectedStatus?.createdAt,
               onViewStatus:
                   userId != null &&
@@ -159,7 +164,7 @@ class _StatusImageGalleryViewState extends State<_StatusImageGalleryView> {
             enabled: index == _index,
             child: StatusImageViewerView(
               key: ValueKey(status.id),
-              imageUrl: status.photo!.viewerUrl,
+              imageUrl: status.photo!.origin,
               imageProvider: widget.imageProvider,
               isActive: index == _index,
               onDismissGestureChanged: (isDismissing) {
@@ -169,10 +174,10 @@ class _StatusImageGalleryViewState extends State<_StatusImageGalleryView> {
               heroTag: statusPhotoHeroTag(
                 scope: 'monthly-photos',
                 statusId: status.id,
-                imageUrl: status.photo!.viewerUrl,
+                imageUrl: status.photo!.origin,
               ),
               semanticLabel: statusHtmlToPlainText(status.text),
-              previewImageUrl: status.photo!.displayUrl,
+              previewImageUrl: status.photo!.image,
               createdAt: status.createdAt,
               onViewStatus: () => unawaited(
                 context.pushNamed<void>(

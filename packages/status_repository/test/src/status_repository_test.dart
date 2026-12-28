@@ -109,6 +109,84 @@ void main() {
       });
     }
 
+    group('photo URL mapping', () {
+      test(
+        'maps explicit originUrl and derives originUrl from resized largeUrl',
+        () async {
+          final explicitOrigin = fanfou.Status(
+            id: 'explicit-origin',
+            text: 'explicit',
+            createdAt: '2026-09-28T12:00:00Z',
+            photo: fanfou.Photo(
+              imageUrl: 'https://photo.fanfou.com/v1/m0/a.jpg',
+              thumbUrl: 'https://photo.fanfou.com/v1/s0/a.jpg',
+              largeUrl: 'https://photo.fanfou.com/v1/n0/a.jpg@596w_1l.jpg',
+              originUrl: 'https://photo.fanfou.com/v1/n0/a-origin.jpg',
+            ),
+          );
+          final derivedOrigin = fanfou.Status(
+            id: 'derived-origin',
+            text: 'derived',
+            createdAt: '2026-09-28T12:00:00Z',
+            photo: fanfou.Photo(
+              imageUrl: 'https://photo.fanfou.com/v1/m0/b.gif',
+              thumbUrl: 'https://photo.fanfou.com/v1/s0/b.gif',
+              largeUrl: 'https://photo.fanfou.com/v1/n0/b.gif@596w_1l.jpg',
+            ),
+          );
+          final nonResizedAt = fanfou.Status(
+            id: 'non-resized',
+            text: 'non-resized',
+            createdAt: '2026-09-28T12:00:00Z',
+            photo: fanfou.Photo(
+              imageUrl: 'https://example.com/@user/photo@2x.png',
+              thumbUrl: 'https://example.com/@user/photo-thumb.png',
+              largeUrl: 'https://example.com/@user/photo@2x.png',
+            ),
+          );
+          when(
+            () => statusesApi.homeTimeline(format: 'html', count: 20),
+          ).thenAnswer(
+            (_) async => [explicitOrigin, derivedOrigin, nonResizedAt],
+          );
+
+          final result = await subject.getHomeTimeline();
+
+          expect(
+            result.statuses[0].photo?.originUrl,
+            'https://photo.fanfou.com/v1/n0/a-origin.jpg',
+          );
+          expect(
+            result.statuses[0].photo?.large,
+            'https://photo.fanfou.com/v1/n0/a.jpg@596w_1l.jpg',
+          );
+          expect(
+            result.statuses[0].photo?.origin,
+            'https://photo.fanfou.com/v1/n0/a-origin.jpg',
+          );
+
+          expect(
+            result.statuses[1].photo?.originUrl,
+            'https://photo.fanfou.com/v1/n0/b.gif',
+          );
+          expect(
+            result.statuses[1].photo?.large,
+            'https://photo.fanfou.com/v1/n0/b.gif@596w_1l.jpg',
+          );
+          expect(
+            result.statuses[1].photo?.origin,
+            'https://photo.fanfou.com/v1/n0/b.gif',
+          );
+
+          expect(result.statuses[2].photo?.originUrl, isNull);
+          expect(
+            result.statuses[2].photo?.origin,
+            'https://example.com/@user/photo@2x.png',
+          );
+        },
+      );
+    });
+
     group('getContextTimeline', () {
       test('maps reply relationships and requests HTML context', () async {
         final response = fanfou.Status(
@@ -992,9 +1070,10 @@ fanfou.Status _buildFanfouStatus(Status status) {
     photo: photo == null
         ? null
         : fanfou.Photo(
-            imageUrl: photo.imageUrl ?? photo.viewerUrl,
-            thumbUrl: photo.thumbnailUrl ?? photo.displayUrl,
+            imageUrl: photo.imageUrl ?? photo.origin,
+            thumbUrl: photo.thumbnailUrl ?? photo.image,
             largeUrl: photo.largeUrl,
+            originUrl: photo.originUrl,
           ),
     user: fanfou.User(
       id: status.author.id,

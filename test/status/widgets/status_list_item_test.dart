@@ -639,7 +639,45 @@ void main() {
       await tester.pumpTransition();
 
       expect(router.state.uri.path, AppRoutePath.statusImageViewer);
-      expect(find.text('image-${_status.photo!.viewerUrl}'), findsOneWidget);
+      expect(find.text('image-${_status.photo!.origin}'), findsOneWidget);
+    });
+
+    testWidgets('displays large in the list and opens viewer with origin and '
+        'previewUrl', (tester) async {
+      const originStatus = status_repository.Status(
+        id: 'status-with-origin-photo',
+        text: 'hello origin',
+        createdAt: 'Tue Jul 28 00:00:00 +0000 2026',
+        photo: status_repository.StatusPhotoUrls(
+          thumbnailUrl: 'https://example.com/status-photo-thumb.jpg',
+          imageUrl: 'https://example.com/status-photo.jpg',
+          largeUrl: 'https://example.com/status-photo.jpg@596w_1l.jpg',
+          originUrl: 'https://example.com/status-photo.jpg',
+        ),
+        author: status_repository.StatusAuthor(
+          id: 'user-a',
+          name: 'User A',
+          screenName: 'user_a',
+        ),
+      );
+      final router = await pumpStatusListItem(tester, status: originStatus);
+
+      final thumbnail = tester.widget<StatusPhoto>(find.byType(StatusPhoto));
+      expect(thumbnail.imageUrl, originStatus.photo!.large);
+
+      await tester.tap(find.byType(StatusPhoto));
+      await tester.pumpTransition();
+
+      expect(router.state.uri.path, AppRoutePath.statusImageViewer);
+      expect(
+        router.state.uri.queryParameters['url'],
+        originStatus.photo!.originUrl,
+      );
+      expect(
+        router.state.uri.queryParameters['previewUrl'],
+        originStatus.photo!.large,
+      );
+      expect(router.state.uri.queryParameters['heroTag'], thumbnail.heroTag);
     });
   });
 }

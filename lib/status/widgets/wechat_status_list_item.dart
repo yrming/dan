@@ -140,7 +140,7 @@ class WeChatStatusListItem extends StatelessWidget {
                           _StatusPhoto(
                             style: photoStyle,
                             showFullPhoto: showFullPhoto,
-                            imageUrl: photo.viewerUrl,
+                            imageUrl: photo.large,
                             semanticLabel: statusHtmlToPlainText(status.text),
                             heroTag: photoHeroTag ?? '',
                             onTap: onPhotoTap,

@@ -299,10 +299,7 @@ void main() {
         expect(router.state.uri.queryParameters['heroTag'], sourceHero.tag);
 
         expect(router.state.uri.path, '/status-image');
-        expect(
-          router.state.uri.queryParameters['url'],
-          status.photo!.viewerUrl,
-        );
+        expect(router.state.uri.queryParameters['url'], status.photo!.origin);
         expect(find.byType(InteractivePhotoCanvas), findsOneWidget);
         expect(find.text('status detail'), findsNothing);
         final detailsLabel = tester

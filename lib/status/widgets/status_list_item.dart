@@ -95,7 +95,7 @@ class StatusListItem extends StatelessWidget {
         : _statusPhotoHeroTag(
             scope: heroScope!,
             status: status,
-            imageUrl: photo.viewerUrl,
+            imageUrl: photo.origin,
           );
     Future<void> onStatusTap() async {
       await _openStatusDetail(context, status);
@@ -110,7 +110,8 @@ class StatusListItem extends StatelessWidget {
       await _openStatusImageViewer(
         context,
         status: status,
-        imageUrl: photo.viewerUrl,
+        imageUrl: photo.origin,
+        previewUrl: photo.large,
         heroScope: heroScope,
       );
     }
@@ -202,7 +203,7 @@ Future<void> _showStatusActions(
           'sourceAuthor': _authorName(context, status),
           'sourceText': status.text,
           if (mode == StatusComposerMode.repost && status.photo != null)
-            'sourcePhotoUrl': status.photo!.viewerUrl,
+            'sourcePhotoUrl': status.photo!.origin,
         },
       ),
     );
@@ -361,6 +362,7 @@ Future<void> _openStatusImageViewer(
   required status_repository.Status status,
   required String imageUrl,
   required String heroScope,
+  String? previewUrl,
 }) async {
   final heroTag = _statusPhotoHeroTag(
     scope: heroScope,
@@ -371,6 +373,8 @@ Future<void> _openStatusImageViewer(
     AppRouteName.statusImageViewer,
     queryParameters: {
       'url': imageUrl,
+      if (previewUrl != null && previewUrl != imageUrl)
+        'previewUrl': previewUrl,
       'semanticLabel': statusHtmlToPlainText(status.text),
       'heroTag': heroTag,
     },

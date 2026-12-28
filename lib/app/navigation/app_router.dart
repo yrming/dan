@@ -182,6 +182,7 @@ GoRouter createAppRouter(
             state: state,
             child: StatusImageViewerPage(
               imageUrl: state.uri.queryParameters['url'] ?? '',
+              previewImageUrl: state.uri.queryParameters['previewUrl'],
               heroTag: state.uri.queryParameters['heroTag'] ?? '',
               semanticLabel: state.uri.queryParameters['semanticLabel'],
               userId: state.uri.queryParameters['userId'],

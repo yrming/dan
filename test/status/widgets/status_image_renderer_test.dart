@@ -361,6 +361,42 @@ void main() {
         expect(photoContainer.clipBehavior, Clip.antiAlias);
       });
     }
+
+    testWidgets('loads originUrl when rendering a status card for export', (
+      tester,
+    ) async {
+      await tester.pumpApp(const SizedBox());
+      final context = tester.element(find.byType(SizedBox).first);
+      final loadedUrls = <String>[];
+      final renderer = StatusImageRenderer(
+        loadImage: (url) async {
+          loadedUrls.add(url);
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder)
+              .drawColor(const Color(0xFF00FF00), ui.BlendMode.src);
+          final picture = recorder.endRecording();
+          try {
+            return await picture.toImage(16, 16);
+          } finally {
+            picture.dispose();
+          }
+        },
+      );
+
+      await tester.runAsync(() async {
+        await renderer.render(
+          context,
+          status: _status.copyWith(
+            photo: const repository.StatusPhotoUrls(
+              largeUrl: 'https://example.com/photo.jpg@596w_1l.jpg',
+              originUrl: 'https://example.com/photo.jpg',
+            ),
+          ),
+        );
+      });
+
+      expect(loadedUrls, ['https://example.com/photo.jpg']);
+    });
   });
 }
 

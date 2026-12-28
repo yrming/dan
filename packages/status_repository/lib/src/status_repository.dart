@@ -524,6 +524,8 @@ class StatusRepository {
     return text.isEmpty ? null : text;
   }
 
+  static final _fanfouResizeSuffixPattern = RegExp(r'(\.[a-zA-Z0-9]+)@[^/]+$');
+
   StatusPhotoUrls? _mapPhoto(fanfou.Photo? photo) {
     if (photo == null) return null;
     final thumbnailUrl = photo.thumbUrl.trim().isEmpty ? null : photo.thumbUrl;
@@ -531,13 +533,33 @@ class StatusRepository {
     final largeUrl = photo.largeUrl?.trim().isEmpty ?? true
         ? null
         : photo.largeUrl;
-    if (thumbnailUrl == null && imageUrl == null && largeUrl == null) {
+    final rawOriginUrl = photo.originUrl?.trim();
+    final originUrl = rawOriginUrl != null && rawOriginUrl.isNotEmpty
+        ? rawOriginUrl
+        : _deriveOriginUrl(largeUrl);
+    if (thumbnailUrl == null &&
+        imageUrl == null &&
+        largeUrl == null &&
+        originUrl == null) {
       return null;
     }
     return StatusPhotoUrls(
       thumbnailUrl: thumbnailUrl,
       imageUrl: imageUrl,
       largeUrl: largeUrl,
+      originUrl: originUrl,
     );
+  }
+
+  String? _deriveOriginUrl(String? largeUrl) {
+    if (largeUrl == null) return null;
+    final uri = Uri.tryParse(largeUrl);
+    if (uri == null || uri.path.isEmpty) return null;
+    final originPath = uri.path.replaceFirstMapped(
+      _fanfouResizeSuffixPattern,
+      (match) => match.group(1)!,
+    );
+    if (originPath == uri.path) return null;
+    return uri.replace(path: originPath).toString();
   }
 }

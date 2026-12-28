@@ -205,7 +205,7 @@ class _Photo extends StatelessWidget {
     final heroTag = statusPhotoHeroTag(
       scope: 'monthly-photos',
       statusId: status.id,
-      imageUrl: status.photo!.viewerUrl,
+      imageUrl: status.photo!.origin,
     );
     return Material(
       color: context.appColors.groupedBackground,
@@ -216,7 +216,9 @@ class _Photo extends StatelessWidget {
           context.pushNamed<void>(
             AppRouteName.statusImageViewer,
             queryParameters: {
-              'url': status.photo!.viewerUrl,
+              'url': status.photo!.origin,
+              if (status.photo!.image != status.photo!.origin)
+                'previewUrl': status.photo!.image,
               'semanticLabel': label,
               'heroTag': heroTag,
               'userId': status.author.id.isEmpty ? 'unknown' : status.author.id,
@@ -237,7 +239,7 @@ class _Photo extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppLayout.albumPhotoRadius),
               child: CachedNetworkImage(
-                imageUrl: status.photo!.displayUrl,
+                imageUrl: status.photo!.image,
                 fit: BoxFit.cover,
                 memCacheHeight: (200 * MediaQuery.devicePixelRatioOf(context))
                     .ceil(),
