@@ -145,7 +145,10 @@ void main() {
           const AuthenticationStorageFailure(),
           LoginSubmissionStatus.storageFailure,
         ),
-        (const InvalidCredentialsFailure(), LoginSubmissionStatus.failure),
+        (
+          const MalformedAuthenticationResponseFailure(),
+          LoginSubmissionStatus.failure,
+        ),
       ]) {
         blocTest<LoginBloc, LoginState>(
           'emits ${testCase.$2} when OAuth throws ${testCase.$1.runtimeType}',

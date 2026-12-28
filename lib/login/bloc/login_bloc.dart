@@ -92,7 +92,6 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       OAuthAuthorizationStateMismatchFailure() =>
         LoginSubmissionStatus.oauthFailure,
       MalformedAuthenticationResponseFailure() ||
-      InvalidCredentialsFailure() ||
       AuthenticationUnknownFailure() ||
       AccountNotFoundFailure() ||
       AccountUnavailableFailure() => LoginSubmissionStatus.failure,

@@ -199,6 +199,16 @@ final class SecureAuthenticationSessionStorage
   @override
   Future<void> clear() => _enqueue(() async {
     await _ensureInitialized();
+    Map<String, AuthenticationSession>? previousSessions;
+    try {
+      previousSessions = Map<String, AuthenticationSession>.of(
+        await _readSessions(),
+      );
+    } on Object {
+      // Do not block clearing secrets if existing keystore contents are
+      // unreadable.
+    }
+
     try {
       await _deleteSecrets();
     } on Object {
@@ -206,7 +216,19 @@ final class SecureAuthenticationSessionStorage
       rethrow;
     }
     _cachedSessions = <String, AuthenticationSession>{};
-    await _preferences.remove(_stateKey);
+
+    try {
+      await _preferences.remove(_stateKey);
+    } on Object {
+      if (previousSessions != null && previousSessions.isNotEmpty) {
+        try {
+          await _writeSessions(previousSessions);
+        } on Object {
+          // Preserve the original metadata removal failure.
+        }
+      }
+      rethrow;
+    }
     _legacyMigrationChecked = true;
   });
 

@@ -3,14 +3,7 @@ sealed class AuthenticationFailure implements Exception {
   const AuthenticationFailure();
 }
 
-/// Thrown when Fanfou rejects the supplied credentials.
-final class InvalidCredentialsFailure extends AuthenticationFailure {
-  /// Creates an invalid credentials failure.
-  const InvalidCredentialsFailure();
-}
-
-/// Thrown when Fanfou returns an unsuccessful response unrelated to invalid
-/// credentials.
+/// Thrown when Fanfou returns an unsuccessful response.
 final class AuthenticationApiFailure extends AuthenticationFailure {
   /// Creates an API failure without retaining the potentially sensitive body.
   const AuthenticationApiFailure({required this.statusCode, this.message});

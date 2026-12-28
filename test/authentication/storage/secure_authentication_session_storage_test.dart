@@ -243,6 +243,43 @@ void main() {
       });
 
       test(
+        'rolls back secrets when metadata removal fails during clear',
+        () async {
+          await subject.upsertAccount(account: _account1, session: _session1);
+          final metadataBefore = storedMetadata;
+          final failure = StateError('prefs remove failed');
+          when(() => preferences.remove(_stateKey)).thenThrow(failure);
+
+          await expectLater(subject.clear(), throwsA(same(failure)));
+
+          expect(storedMetadata, metadataBefore);
+          expect(await subject.readAccounts(), [_account1]);
+          expect(
+            (await subject.readSession(_account1.id))?.token,
+            _session1.token,
+          );
+        },
+      );
+
+      test(
+        'still clears secrets and metadata when prior secret read fails',
+        () async {
+          storedMetadata = _v2MetadataJson(
+            accounts: [_account1],
+            activeAccountId: _account1.id,
+          );
+          storedSecrets = _secretsJson({_account1.id: _session1});
+          when(() => secureStorage.read(key: _sessionsKey))
+              .thenThrow(PlatformException(code: 'unreadable'));
+
+          await subject.clear();
+
+          expect(storedMetadata, isNull);
+          expect(storedSecrets, isNull);
+        },
+      );
+
+      test(
         'rolls back secrets when metadata deletion fails during deleteAccount',
         () async {
           await subject.upsertAccount(account: _account1, session: _session1);
