@@ -42,7 +42,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:photo_view/photo_view.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
 import 'package:user_repository/user_repository.dart';
@@ -1683,15 +1682,15 @@ void main() {
 
       await tester.tap(find.byType(StatusPhoto));
       await pumpNavigation(tester);
-      final image = tester.widget<PhotoView>(
+      final image = tester.widget<InteractivePhotoCanvas>(
         find.descendant(
           of: find.byType(StatusImageViewerPage),
-          matching: find.byType(PhotoView),
+          matching: find.byType(InteractivePhotoCanvas),
         ),
       );
 
       expect(find.byType(StatusImageViewerPage), findsOneWidget);
-      expect(image.initialScale, PhotoViewComputedScale.contained);
+      expect(image.initialScale, 1.0);
       expect(image.basePosition, Alignment.center);
       expect(
         find.byKey(const Key('status-image-viewer-gesture-layer')),

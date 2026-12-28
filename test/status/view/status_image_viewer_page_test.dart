@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:photo_view/photo_view.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:status_repository/status_repository.dart' as repository;
 
@@ -82,10 +81,12 @@ void main() {
       }
 
       void expectPhoto(WidgetTester tester, String id) {
-        final photo = tester.widget<PhotoView>(find.byType(PhotoView));
+        final photo = tester.widget<InteractivePhotoCanvas>(
+          find.byType(InteractivePhotoCanvas),
+        );
         expect(photo.semanticLabel, 'photo $id');
         expect(
-          photo.heroAttributes!.tag,
+          photo.heroTag,
           statusPhotoHeroTag(
             scope: 'monthly-photos',
             statusId: id,
@@ -142,7 +143,7 @@ void main() {
                   .widget<PageView>(find.byType(PageView))
                   .controller!;
               final gesture = await tester.startGesture(
-                tester.getCenter(find.byType(PhotoView)),
+                tester.getCenter(find.byType(InteractivePhotoCanvas)),
               );
               await gesture.moveBy(const Offset(0, 10));
               await tester.pump();
@@ -190,10 +191,10 @@ void main() {
         await tester.pump();
 
         final viewport = Offset.zero & tester.view.physicalSize;
-        expect(tester.getRect(find.byType(PhotoView)), viewport);
+        expect(tester.getRect(find.byType(InteractivePhotoCanvas)), viewport);
         final date = tester.getRect(find.text('2026年10月12日'));
         final detailsLabel = tester
-            .element(find.byType(PhotoView))
+            .element(find.byType(InteractivePhotoCanvas))
             .l10n
             .statusImageViewerViewStatusLabel;
         final details = tester.getRect(
@@ -241,7 +242,11 @@ void main() {
         await tester.pump();
         await tester.pump();
         final controller =
-            tester.widget<PhotoView>(find.byType(PhotoView)).controller!
+            tester
+                .widget<InteractivePhotoCanvas>(
+                  find.byType(InteractivePhotoCanvas),
+                )
+                .controller
               ..scale = 2;
         await tester.pump();
 
@@ -269,7 +274,7 @@ void main() {
         expectPhoto(tester, 'c');
 
         final detailsLabel = tester
-            .element(find.byType(PhotoView))
+            .element(find.byType(InteractivePhotoCanvas))
             .l10n
             .statusImageViewerViewStatusLabel;
         await tester.tap(find.text(detailsLabel));
@@ -279,9 +284,9 @@ void main() {
         router.pop();
         await tester.pumpTransition();
 
-        await tester.longPress(find.byType(PhotoView));
+        await tester.longPress(find.byType(InteractivePhotoCanvas));
         await tester.pumpTransition();
-        final context = tester.element(find.byType(PhotoView));
+        final context = tester.element(find.byType(InteractivePhotoCanvas));
         await tester.tap(find.text(context.l10n.statusImageViewerSaveLabel));
         await tester.pumpTransition();
         verify(
@@ -306,7 +311,10 @@ void main() {
         await tester.pump();
         await tester.pump();
         await swipe(tester, -600);
-        await tester.drag(find.byType(PhotoView), const Offset(0, 500));
+        await tester.drag(
+          find.byType(InteractivePhotoCanvas),
+          const Offset(0, 500),
+        );
         await tester.pumpTransition();
         expect(find.text('timeline'), findsOneWidget);
         expect(find.byType(StatusImageViewerPage), findsNothing);
@@ -325,37 +333,44 @@ void main() {
           await tester.pump();
           expect(find.byType(PageView), findsNothing);
           expect(
-            tester.widget<PhotoView>(find.byType(PhotoView)).semanticLabel,
+            tester
+                .widget<InteractivePhotoCanvas>(
+                  find.byType(InteractivePhotoCanvas),
+                )
+                .semanticLabel,
             _semanticLabel,
           );
         },
       );
     });
 
-    testWidgets('uses PhotoView for Hero, zoom, and vertical slide out', (
-      tester,
-    ) async {
-      await pumpViewer(tester);
+    testWidgets(
+      'uses InteractivePhotoCanvas for Hero, zoom, and vertical slide out',
+      (tester) async {
+        await pumpViewer(tester);
 
-      final photoView = tester.widget<PhotoView>(find.byType(PhotoView));
-      final imageProvider = photoView.imageProvider;
-      expect(imageProvider, isA<CachedNetworkImageProvider>());
-      expect((imageProvider! as CachedNetworkImageProvider).url, _imageUrl);
-      expect(photoView.semanticLabel, _semanticLabel);
-      expect(photoView.heroAttributes?.tag, _heroTag);
-      expect(photoView.heroAttributes?.flightShuttleBuilder, isNull);
-      expect(photoView.initialScale, PhotoViewComputedScale.contained);
-      expect(photoView.minScale, PhotoViewComputedScale.contained);
-      expect((photoView.maxScale! as PhotoViewComputedScale).multiplier, 4);
-      expect(photoView.onTapUp, isNotNull);
-      expect(find.byType(Dismissible), findsNothing);
-      expect(find.byType(FilledButton), findsNothing);
-      expect(find.byType(PhotoViewGestureDetectorScope), findsNothing);
-      expect(
-        find.byKey(const Key('status-image-viewer-gesture-layer')),
-        findsOneWidget,
-      );
-    });
+        final canvas = tester.widget<InteractivePhotoCanvas>(
+          find.byType(InteractivePhotoCanvas),
+        );
+        final imageProvider = canvas.imageProvider;
+        expect(imageProvider, isA<CachedNetworkImageProvider>());
+        expect((imageProvider as CachedNetworkImageProvider).url, _imageUrl);
+        expect(canvas.semanticLabel, _semanticLabel);
+        expect(canvas.heroTag, _heroTag);
+        expect(canvas.heroFlightShuttleBuilder, isNull);
+        expect(canvas.initialScale, 1.0);
+        expect(canvas.minScale, 1.0);
+        expect(canvas.maxScale, 4.0);
+        expect(canvas.onTap, isNotNull);
+        expect(find.byType(Dismissible), findsNothing);
+        expect(find.byType(FilledButton), findsNothing);
+        expect(find.byType(InteractivePhotoGalleryScope), findsNothing);
+        expect(
+          find.byKey(const Key('status-image-viewer-gesture-layer')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('scrolls a width-fitted long image vertically', (tester) async {
       final image = await tester.runAsync(
@@ -369,20 +384,63 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      var photoView = tester.widget<PhotoView>(find.byType(PhotoView));
-      final controller = photoView.controller!;
+      var canvas = tester.widget<InteractivePhotoCanvas>(
+        find.byType(InteractivePhotoCanvas),
+      );
+      final controller = canvas.controller;
 
-      expect(photoView.basePosition, Alignment.topCenter);
-      expect(photoView.initialScale, moreOrLessEquals(8));
+      expect(canvas.basePosition, Alignment.topCenter);
+      expect(canvas.initialScale, moreOrLessEquals(8));
       expect(controller.position, Offset.zero);
 
-      await tester.drag(find.byType(PhotoView), const Offset(0, -300));
+      await tester.drag(
+        find.byType(InteractivePhotoCanvas),
+        const Offset(0, -300),
+      );
       await tester.pump();
       await tester.pump(Durations.short1);
 
-      photoView = tester.widget<PhotoView>(find.byType(PhotoView));
-      expect(photoView.disableGestures, isFalse);
+      canvas = tester.widget<InteractivePhotoCanvas>(
+        find.byType(InteractivePhotoCanvas),
+      );
+      expect(canvas.disableGestures, isFalse);
       expect(controller.position.dy, lessThan(0));
+    });
+
+    testWidgets('flings smoothly with physics inertia when zoomed in', (
+      tester,
+    ) async {
+      final image = await tester.runAsync(
+        () => _createTestImage(width: 1600, height: 900),
+      );
+      final imageProvider = _TestImageProvider(image!);
+      addTearDown(() async {
+        await imageProvider.evict();
+      });
+      await pumpViewer(tester, imageProvider: imageProvider);
+      await tester.pump();
+      await tester.pump();
+
+      final controller = tester
+          .widget<InteractivePhotoCanvas>(find.byType(InteractivePhotoCanvas))
+          .controller;
+
+      await _doubleTap(tester);
+      expect(controller.scale, moreOrLessEquals(1.25));
+
+      // Fast leftward flick: drag distance is 100px, velocity is 2500 px/s.
+      // With real FrictionSimulation inertia, total travel after release must
+      // far exceed PhotoView's legacy 100px hard cap.
+      await tester.fling(
+        find.byType(InteractivePhotoCanvas),
+        const Offset(-100, 0),
+        2500,
+      );
+      final positionRightAfterDrag = controller.position.dx;
+      await tester.pumpAndSettle();
+      final finalPosition = controller.position.dx;
+
+      expect(finalPosition, lessThan(positionRightAfterDrag - 200));
     });
 
     testWidgets('zooms on the first double-tap after the image is reloaded', (
@@ -417,18 +475,20 @@ void main() {
       await tester.pump();
 
       // Reload the viewer with a different provider. This runs the reset path
-      // that fires after the PhotoView has already been built.
+      // that fires after the canvas has already been built.
       await tester.pumpApp(build(imageProvider2));
       await tester.pump();
       await tester.pump();
       await tester.pump();
 
-      final photoView = tester.widget<PhotoView>(find.byType(PhotoView));
-      final controller = photoView.controller!;
+      final canvas = tester.widget<InteractivePhotoCanvas>(
+        find.byType(InteractivePhotoCanvas),
+      );
+      final controller = canvas.controller;
 
-      await tester.tap(find.byType(PhotoView));
+      await tester.tap(find.byType(InteractivePhotoCanvas));
       await tester.pump(const Duration(milliseconds: 60));
-      await tester.tap(find.byType(PhotoView));
+      await tester.tap(find.byType(InteractivePhotoCanvas));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
@@ -449,8 +509,10 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      final photoView = tester.widget<PhotoView>(find.byType(PhotoView));
-      final controller = photoView.controller!;
+      final canvas = tester.widget<InteractivePhotoCanvas>(
+        find.byType(InteractivePhotoCanvas),
+      );
+      final controller = canvas.controller;
       const fitScale = 0.5;
       const zoomedScale = fitScale * 2.5;
 
@@ -488,8 +550,10 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          final photoView = tester.widget<PhotoView>(find.byType(PhotoView));
-          final controller = photoView.controller!;
+          final canvas = tester.widget<InteractivePhotoCanvas>(
+            find.byType(InteractivePhotoCanvas),
+          );
+          final controller = canvas.controller;
           final expectedFit = statusImageViewerInitialScaleFor(
             imageSize: size,
             viewportSize: const Size(390, 844),
@@ -519,8 +583,8 @@ void main() {
       await tester.pump();
 
       final controller = tester
-          .widget<PhotoView>(find.byType(PhotoView))
-          .controller!;
+          .widget<InteractivePhotoCanvas>(find.byType(InteractivePhotoCanvas))
+          .controller;
 
       // Double-tap near the top-left quadrant (viewport is 800x600).
       await _doubleTapAt(tester, const Offset(150, 150));
@@ -585,23 +649,21 @@ void main() {
 
         expect(
           tester
-              .widget<PhotoView>(find.byType(PhotoView))
-              .heroAttributes
-              ?.flightShuttleBuilder,
+              .widget<InteractivePhotoCanvas>(
+                find.byType(InteractivePhotoCanvas),
+              )
+              .heroFlightShuttleBuilder,
           isNull,
         );
 
-        await tester.tap(find.byType(PhotoView));
+        await tester.tap(find.byType(InteractivePhotoCanvas));
         await tester.pump(kDoubleTapTimeout);
 
-        final closingPhotoView = tester.widget<PhotoView>(
-          find.byType(PhotoView),
+        final closingCanvas = tester.widget<InteractivePhotoCanvas>(
+          find.byType(InteractivePhotoCanvas),
         );
-        expect(closingPhotoView.disableGestures, isTrue);
-        expect(
-          closingPhotoView.heroAttributes?.flightShuttleBuilder,
-          isNotNull,
-        );
+        expect(closingCanvas.disableGestures, isTrue);
+        expect(closingCanvas.heroFlightShuttleBuilder, isNotNull);
         final roundedPhoto = find.byKey(
           const Key('status-image-viewer-rounded-photo'),
         );
@@ -715,9 +777,8 @@ void main() {
 
       expect(
         tester
-            .widget<PhotoView>(find.byType(PhotoView))
-            .heroAttributes
-            ?.flightShuttleBuilder,
+            .widget<InteractivePhotoCanvas>(find.byType(InteractivePhotoCanvas))
+            .heroFlightShuttleBuilder,
         isNotNull,
       );
 
@@ -750,7 +811,7 @@ void main() {
     ) async {
       await pumpViewer(tester, imageUrl: ' ');
 
-      expect(find.byType(PhotoView), findsNothing);
+      expect(find.byType(InteractivePhotoCanvas), findsNothing);
       expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
     });
 
@@ -758,7 +819,7 @@ void main() {
       tester,
     ) async {
       await pumpViewer(tester);
-      final context = tester.element(find.byType(PhotoView));
+      final context = tester.element(find.byType(InteractivePhotoCanvas));
 
       await tester.longPress(
         find.byKey(const Key('status-image-viewer-gesture-layer')),
@@ -879,7 +940,7 @@ void main() {
 
     testWidgets('saves the image to the gallery and confirms', (tester) async {
       await pumpViewer(tester);
-      final context = tester.element(find.byType(PhotoView));
+      final context = tester.element(find.byType(InteractivePhotoCanvas));
 
       await tester.longPress(
         find.byKey(const Key('status-image-viewer-gesture-layer')),
@@ -901,7 +962,7 @@ void main() {
       when(() => imageActionsService.saveToGallery(any()))
           .thenAnswer((_) async => throw const StatusImageGallerySaveFailure());
       await pumpViewer(tester);
-      final context = tester.element(find.byType(PhotoView));
+      final context = tester.element(find.byType(InteractivePhotoCanvas));
 
       await tester.longPress(
         find.byKey(const Key('status-image-viewer-gesture-layer')),
@@ -1168,9 +1229,9 @@ repository.Status _albumPhoto(String id) => repository.Status(
 );
 
 Future<void> _doubleTap(WidgetTester tester) async {
-  await tester.tap(find.byType(PhotoView));
+  await tester.tap(find.byType(InteractivePhotoCanvas));
   await tester.pump(const Duration(milliseconds: 60));
-  await tester.tap(find.byType(PhotoView));
+  await tester.tap(find.byType(InteractivePhotoCanvas));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }

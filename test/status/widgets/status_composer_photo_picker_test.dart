@@ -3,11 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:dan/status/models/status_composer_photo.dart';
 import 'package:dan/status/view/status_image_viewer_page.dart';
+import 'package:dan/status/widgets/interactive_photo_canvas.dart';
 import 'package:dan/status/widgets/status_composer_photo_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:photo_view/photo_view.dart';
 
 import '../../helpers/helpers.dart';
 
@@ -94,7 +94,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(flyingImage, findsNothing);
 
-        await tester.tap(find.byType(PhotoView));
+        await tester.tap(find.byType(InteractivePhotoCanvas));
         await tester.pump(kDoubleTapTimeout + Durations.short1);
         await tester.pump();
         await tester.pump(Durations.short2);
@@ -126,16 +126,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(StatusImageViewerView), findsOneWidget);
-        final viewer = find.byType(PhotoView);
-        final photoView = tester.widget<PhotoView>(viewer);
-        expect(photoView.imageProvider, MemoryImage(photo.bytes));
-        final initialScale = photoView.controller!.scale!;
+        final viewer = find.byType(InteractivePhotoCanvas);
+        final canvas = tester.widget<InteractivePhotoCanvas>(viewer);
+        expect(canvas.imageProvider, MemoryImage(photo.bytes));
+        final initialScale = canvas.controller.scale!;
 
         await tester.tap(viewer);
         await tester.pump(const Duration(milliseconds: 50));
         await tester.tap(viewer);
         await tester.pumpAndSettle();
-        expect(photoView.controller!.scale, greaterThan(initialScale));
+        expect(canvas.controller.scale, greaterThan(initialScale));
 
         await tester.longPress(viewer);
         await tester.pumpAndSettle();
@@ -161,9 +161,11 @@ void main() {
           find.byKey(const Key('status-composer-photo-preview')),
         );
         await tester.pumpAndSettle();
-        final viewer = tester.widget<PhotoView>(find.byType(PhotoView));
+        final viewer = tester.widget<InteractivePhotoCanvas>(
+          find.byType(InteractivePhotoCanvas),
+        );
         expect(viewer.basePosition, Alignment.topCenter);
-        expect(viewer.controller!.scale, closeTo(800 / 300, 0.01));
+        expect(viewer.controller.scale, closeTo(800 / 300, 0.01));
 
         await tester.drag(
           find.byKey(const Key('status-image-viewer-gesture-layer')),

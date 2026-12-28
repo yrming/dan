@@ -17,6 +17,7 @@ export 'services/status_video_picker.dart';
 export 'view/status_composer_page.dart';
 export 'view/status_detail_page.dart';
 export 'view/status_image_viewer_page.dart';
+export 'widgets/interactive_photo_canvas.dart';
 export 'widgets/status_image_renderer.dart';
 export 'widgets/status_list.dart';
 export 'widgets/status_list_skeleton.dart';

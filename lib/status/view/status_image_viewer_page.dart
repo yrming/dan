@@ -9,6 +9,7 @@ import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/cubit/status_image_viewer_cubit.dart';
 import 'package:dan/status/models/status_image_gallery.dart';
 import 'package:dan/status/services/status_image_actions_service.dart';
+import 'package:dan/status/widgets/interactive_photo_canvas.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:dan/status/widgets/status_photo.dart';
 import 'package:flutter/gestures.dart';
@@ -16,7 +17,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:photo_view/photo_view.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
 
@@ -145,7 +145,7 @@ class _StatusImageGalleryViewState extends State<_StatusImageGalleryView> {
 
   @override
   Widget build(BuildContext context) {
-    return PhotoViewGestureDetectorScope(
+    return InteractivePhotoGalleryScope(
       axis: Axis.horizontal,
       child: PageView.builder(
         controller: _controller,
@@ -258,18 +258,16 @@ class StatusImageViewerView extends StatefulWidget {
 
 class _StatusImageViewerViewState extends State<StatusImageViewerView>
     with SingleTickerProviderStateMixin {
-  late final PhotoViewController _photoViewController;
-  late final PhotoViewScaleStateController _scaleStateController;
+  late final InteractivePhotoController _photoController;
   late final AnimationController _zoomAnimationController;
   late final CurvedAnimation _zoomCurve;
-  late final StreamSubscription<PhotoViewControllerValue>
-  _photoViewSubscription;
 
   Animation<double>? _zoomScaleAnimation;
   Animation<Offset>? _zoomPositionAnimation;
   ImageStream? _imageStream;
   ImageStreamListener? _imageStreamListener;
   Size? _imageSize;
+  bool _hasImageError = false;
   Size? _viewportSize;
   String? _resolvedImageUrl;
   ImageProvider<Object>? _resolvedImageProvider;
@@ -282,7 +280,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   bool _isClosing = false;
   int _reloadCount = 0;
   Offset _photoPosition = Offset.zero;
-  Offset? _lastTapLocalPosition;
   final _activePointers = <int>{};
   Animation<double>? _openingPreviewAnimation;
   bool _keepOpeningPreview = false;
@@ -294,8 +291,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   @override
   void initState() {
     super.initState();
-    _photoViewController = PhotoViewController();
-    _scaleStateController = PhotoViewScaleStateController();
+    _photoController = InteractivePhotoController()
+      ..addListener(_handlePhotoControllerChanged);
     _zoomAnimationController = AnimationController(
       vsync: this,
       duration: _doubleTapZoomDuration,
@@ -303,9 +300,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     _zoomCurve = CurvedAnimation(
       parent: _zoomAnimationController,
       curve: Curves.easeOutCubic,
-    );
-    _photoViewSubscription = _photoViewController.outputStateStream.listen(
-      _handlePhotoViewValue,
     );
   }
 
@@ -354,12 +348,12 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   void dispose() {
     _openingPreviewAnimation?.removeStatusListener(_handleOpeningPreviewStatus);
     _removeImageStreamListener();
-    unawaited(_photoViewSubscription.cancel());
+    _photoController
+      ..removeListener(_handlePhotoControllerChanged)
+      ..dispose();
     _zoomAnimationController.removeListener(_handleZoomAnimationTick);
     _zoomCurve.dispose();
     _zoomAnimationController.dispose();
-    _photoViewController.dispose();
-    _scaleStateController.dispose();
     super.dispose();
   }
 
@@ -431,8 +425,14 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                           viewportSize: viewportSize,
                         );
                     final initialScale = imageSize == null
-                        ? PhotoViewComputedScale.contained
+                        ? 1.0
                         : statusImageViewerInitialScaleFor(
+                            imageSize: imageSize,
+                            viewportSize: viewportSize,
+                          );
+                    final maxScale = imageSize == null
+                        ? _maxScaleMultiplier
+                        : interactivePhotoMaxScaleFor(
                             imageSize: imageSize,
                             viewportSize: viewportSize,
                           );
@@ -442,11 +442,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                     final imageBounds = imageSize == null
                         ? null
                         : basePosition.inscribe(
-                            imageSize *
-                                statusImageViewerInitialScaleFor(
-                                  imageSize: imageSize,
-                                  viewportSize: viewportSize,
-                                ),
+                            imageSize * initialScale,
                             Offset.zero & viewportSize,
                           );
 
@@ -495,55 +491,37 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                             // would reveal a second image underneath it.
                             child: _keepOpeningPreview
                                 ? _buildLoadingPreview(heroTag)
-                                : PhotoView(
+                                : InteractivePhotoCanvas(
                                     key: ValueKey(
                                       'status-image-viewer-photo-$_reloadCount',
                                     ),
                                     imageProvider: imageProvider,
-                                    controller: _photoViewController,
-                                    scaleStateController: _scaleStateController,
-                                    backgroundDecoration: const BoxDecoration(
-                                      color: AppColors.transparent,
-                                    ),
+                                    imageSize: imageSize,
+                                    hasError: _hasImageError,
+                                    controller: _photoController,
                                     semanticLabel: resolvedSemanticLabel,
-                                    heroAttributes: heroTag.isEmpty
-                                        ? null
-                                        : PhotoViewHeroAttributes(
-                                            tag: heroTag,
-                                            transitionOnUserGestures: true,
-                                            flightShuttleBuilder: isDismissing
-                                                ? (
-                                                    _,
-                                                    _,
-                                                    _,
-                                                    _,
-                                                    toHeroContext,
-                                                  ) => _buildRoundedHeroShuttle(
-                                                    toHeroContext:
-                                                        toHeroContext,
-                                                    borderRadius:
-                                                        statusPhotoBorderRadius,
-                                                  )
-                                                : null,
-                                          ),
+                                    heroTag: heroTag.isEmpty ? null : heroTag,
+                                    heroFlightShuttleBuilder: isDismissing
+                                        ? (_, _, _, _, toHeroContext) =>
+                                              _buildRoundedHeroShuttle(
+                                                toHeroContext: toHeroContext,
+                                                borderRadius:
+                                                    statusPhotoBorderRadius,
+                                              )
+                                        : null,
                                     initialScale: initialScale,
                                     minScale: initialScale,
-                                    maxScale:
-                                        PhotoViewComputedScale.covered *
-                                        _maxScaleMultiplier,
-                                    scaleStateCycle: _cycleScaleState,
+                                    maxScale: maxScale,
                                     basePosition: basePosition,
-                                    filterQuality: FilterQuality.medium,
-                                    gestureDetectorBehavior:
-                                        HitTestBehavior.opaque,
                                     disableGestures: isDismissing,
-                                    loadingBuilder: (_, _) =>
+                                    loadingBuilder: (_) =>
                                         _buildLoadingPreview(heroTag),
-                                    errorBuilder: (_, _, _) =>
+                                    errorBuilder: (_) =>
                                         _ImageViewerFailureIcon(
                                           onTap: () => _reloadImage(imageUrl),
                                         ),
-                                    onTapUp: (_, _, _) => _close(),
+                                    onTap: _close,
+                                    onDoubleTapAt: _handleDoubleTapAt,
                                   ),
                           ),
                         ),
@@ -654,8 +632,9 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       return const SizedBox.expand();
     }
 
-    // PhotoView only creates its Hero once the full image is decoded. Keep a
-    // matching Hero available on the first frame using the cached album image.
+    // InteractivePhotoCanvas only creates its Hero once the full image is
+    // decoded. Keep a matching Hero available on the first frame using the
+    // cached album image.
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _close,
@@ -675,53 +654,28 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     );
   }
 
-  /// Resets both the photo view controller and its scale state controller.
-  ///
-  /// Resetting only the photo view controller desynchronizes the internal
-  /// scale state (PhotoView marks it as zoomed-out), which makes the first
-  /// double-tap a no-op. Resetting the scale state afterwards keeps the
-  /// double-tap cycle starting from the initial scale.
   void _resetPhotoView() {
     _zoomAnimationController.stop();
-    _photoViewController.reset();
-    _scaleStateController.reset();
+    _photoController.reset();
   }
 
-  /// Handles PhotoView's double-tap gesture with a custom animated zoom.
-  ///
-  /// Returning [current] leaves PhotoView's built-in scale-state animation
-  /// idle so we can smoothly zoom to a guaranteed minimum 2.5x factor (or
-  /// full-screen covering scale for wide images) anchored around the tapped
-  /// position.
-  PhotoViewScaleState _cycleScaleState(PhotoViewScaleState current) {
+  void _handleDoubleTapAt(Offset tapPoint) {
     final imageSize = _imageSize;
     final viewportSize = _viewportSize;
-    if (imageSize == null || viewportSize == null) {
-      return current == PhotoViewScaleState.initial
-          ? PhotoViewScaleState.covering
-          : PhotoViewScaleState.initial;
-    }
+    if (imageSize == null || viewportSize == null) return;
 
-    _animateDoubleTapZoom(imageSize: imageSize, viewportSize: viewportSize);
-    return current;
-  }
-
-  void _animateDoubleTapZoom({
-    required Size imageSize,
-    required Size viewportSize,
-  }) {
     final initialScale = statusImageViewerInitialScaleFor(
       imageSize: imageSize,
       viewportSize: viewportSize,
     );
-    final rawCurrentScale = _photoViewController.scale;
+    final rawCurrentScale = _photoController.scale;
     final currentScale =
         rawCurrentScale != null &&
             rawCurrentScale.isFinite &&
             rawCurrentScale > 0
         ? rawCurrentScale
         : initialScale;
-    final currentPosition = _photoViewController.position;
+    final currentPosition = _photoController.position;
     final isZoomedIn = currentScale > initialScale + _zoomComparisonTolerance;
 
     final targetScale = isZoomedIn
@@ -735,9 +689,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       viewportSize: viewportSize,
     );
     final basePosition = usesWidthFit ? Alignment.topCenter : Alignment.center;
-    final tapPoint =
-        _lastTapLocalPosition ??
-        Offset(viewportSize.width / 2, viewportSize.height / 2);
 
     final targetPosition = isZoomedIn && !usesWidthFit
         ? Offset.zero
@@ -760,9 +711,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       end: targetPosition,
     ).animate(_zoomCurve);
 
-    _scaleStateController.setInvisibly(
-      isZoomedIn ? PhotoViewScaleState.initial : PhotoViewScaleState.zoomedIn,
-    );
     _zoomAnimationController.forward(from: 0);
   }
 
@@ -770,13 +718,14 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     final scaleAnimation = _zoomScaleAnimation;
     final positionAnimation = _zoomPositionAnimation;
     if (scaleAnimation == null || positionAnimation == null) return;
-    _photoViewController.updateMultiple(
+    _photoController.setTransform(
       scale: scaleAnimation.value,
       position: positionAnimation.value,
     );
   }
 
-  void _handlePhotoViewValue(PhotoViewControllerValue value) {
+  void _handlePhotoControllerChanged() {
+    final value = _photoController.value;
     _photoPosition = value.position;
     final scale = value.scale;
     if (scale == null || !scale.isFinite || scale <= 0) return;
@@ -797,7 +746,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
 
   void _handlePointerDown(PointerDownEvent event) {
     _zoomAnimationController.stop();
-    _lastTapLocalPosition = event.localPosition;
     _activePointers.add(event.pointer);
     if (_activePointers.length != 1) {
       _cancelSlideTracking(resetSlide: _isSlidingOut);
@@ -934,6 +882,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     _resolvedImageUrl = null;
     setState(() {
       _imageSize = null;
+      _hasImageError = false;
       _initialScale = null;
       _canSlideOut = true;
       _reloadCount += 1;
@@ -953,6 +902,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     _resolvedImageUrl = imageUrl;
     _resolvedImageProvider = imageProvider;
     _imageSize = null;
+    _hasImageError = false;
     if (imageUrl.isEmpty && widget.imageProvider == null) return;
 
     final stream = imageProvider.resolve(
@@ -968,13 +918,17 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
             imageInfo.image.width.toDouble(),
             imageInfo.image.height.toDouble(),
           );
+          _hasImageError = false;
           _initialScale = null;
           _canSlideOut = true;
         });
       },
       onError: (_, _) {
-        if (!mounted || _imageSize == null) return;
-        setState(() => _imageSize = null);
+        if (!mounted) return;
+        setState(() {
+          _imageSize = null;
+          _hasImageError = true;
+        });
       },
     );
 
@@ -1081,7 +1035,7 @@ bool statusImageViewerUsesWidthFitFor({
   return imageSize.aspectRatio < viewportSize.aspectRatio;
 }
 
-/// Returns the initial PhotoView scale for an image and viewport.
+/// Returns the initial scale for an image and viewport.
 @visibleForTesting
 double statusImageViewerInitialScaleFor({
   required Size imageSize,
@@ -1102,7 +1056,7 @@ double statusImageViewerInitialScaleFor({
       : heightScale;
 }
 
-/// Returns the target PhotoView scale for a double-tap from the initial scale.
+/// Returns the target scale for a double-tap from the initial scale.
 ///
 /// Uses the larger of the full-screen covering scale and 2.5x the initial
 /// scale (clamped to the viewer's maximum scale) so portrait photos, phone
@@ -1127,8 +1081,8 @@ double statusImageViewerDoubleTapScaleFor({
       .clamp(initialScale, maxScale);
 }
 
-/// Computes the clamped PhotoView position that keeps [focalPoint] visually
-/// anchored when zooming from [fromScale] to [toScale].
+/// Computes the clamped position that keeps [focalPoint] visually anchored when
+/// zooming from [fromScale] to [toScale].
 @visibleForTesting
 Offset statusImageViewerZoomPositionFor({
   required Size imageSize,
@@ -1154,25 +1108,13 @@ Offset statusImageViewerZoomPositionFor({
   final rawPosition =
       (focalPoint - anchor) * (1 - scaleRatio) + currentPosition * scaleRatio;
 
-  final computedWidth = imageSize.width * toScale;
-  final computedHeight = imageSize.height * toScale;
-  final widthDiff = computedWidth - viewportSize.width;
-  final heightDiff = computedHeight - viewportSize.height;
-
-  final clampedX = widthDiff <= 0
-      ? 0.0
-      : rawPosition.dx.clamp(
-          -((basePosition.x - 1).abs() / 2) * widthDiff,
-          ((basePosition.x + 1).abs() / 2) * widthDiff,
-        );
-  final clampedY = heightDiff <= 0
-      ? 0.0
-      : rawPosition.dy.clamp(
-          -((basePosition.y - 1).abs() / 2) * heightDiff,
-          ((basePosition.y + 1).abs() / 2) * heightDiff,
-        );
-
-  return Offset(clampedX, clampedY);
+  return interactivePhotoClampPositionFor(
+    position: rawPosition,
+    imageSize: imageSize,
+    viewportSize: viewportSize,
+    basePosition: basePosition,
+    scale: toScale,
+  );
 }
 
 bool _isValidSize(Size size) {

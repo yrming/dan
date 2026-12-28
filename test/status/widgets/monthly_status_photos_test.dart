@@ -14,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:photo_view/photo_view.dart';
 import 'package:status_repository/status_repository.dart' as repository;
 
 import '../../helpers/helpers.dart';
@@ -161,7 +160,11 @@ void main() {
           await tester.tap(find.byType(CachedNetworkImage).first);
           await tester.pumpTransition();
           expect(
-            tester.widget<PhotoView>(find.byType(PhotoView)).semanticLabel,
+            tester
+                .widget<InteractivePhotoCanvas>(
+                  find.byType(InteractivePhotoCanvas),
+                )
+                .semanticLabel,
             'photo first',
           );
           expect(find.text('2026年10月12日'), findsOneWidget);
@@ -169,7 +172,11 @@ void main() {
           await tester.drag(find.byType(PageView), const Offset(-600, 0));
           await tester.pumpTransition();
           expect(
-            tester.widget<PhotoView>(find.byType(PhotoView)).semanticLabel,
+            tester
+                .widget<InteractivePhotoCanvas>(
+                  find.byType(InteractivePhotoCanvas),
+                )
+                .semanticLabel,
             'photo last',
           );
           expect(find.text('2026年9月12日'), findsOneWidget);
@@ -296,10 +303,10 @@ void main() {
           router.state.uri.queryParameters['url'],
           status.photo!.viewerUrl,
         );
-        expect(find.byType(PhotoView), findsOneWidget);
+        expect(find.byType(InteractivePhotoCanvas), findsOneWidget);
         expect(find.text('status detail'), findsNothing);
         final detailsLabel = tester
-            .element(find.byType(PhotoView))
+            .element(find.byType(InteractivePhotoCanvas))
             .l10n
             .statusImageViewerViewStatusLabel;
         expect(find.text(detailsLabel), findsOneWidget);
@@ -324,7 +331,7 @@ void main() {
 
         router.pop();
         await tester.pumpTransition();
-        expect(find.byType(PhotoView), findsOneWidget);
+        expect(find.byType(InteractivePhotoCanvas), findsOneWidget);
         expect(find.text(detailsLabel), findsOneWidget);
 
         router.pop();
@@ -338,7 +345,7 @@ void main() {
         expect(tester.getRect(flyingImage).width, lessThan(800));
         await tester.pumpTransition();
         expect(find.byType(MonthlyStatusPhotos), findsOneWidget);
-        expect(find.byType(PhotoView), findsNothing);
+        expect(find.byType(InteractivePhotoCanvas), findsNothing);
         expect(flyingImage, findsNothing);
         expect(tester.getRect(find.byType(CachedNetworkImage)), thumbnailRect);
       });
