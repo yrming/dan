@@ -8,6 +8,7 @@ import 'package:dan/authentication/authentication.dart';
 import 'package:dan/bootstrap.dart';
 import 'package:dan/status/status.dart';
 import 'package:direct_message_repository/direct_message_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -26,9 +27,14 @@ Future<void> main() async {
     consumerKey: configuration.consumerKey,
     consumerSecret: configuration.consumerSecret,
   );
+  final sessionStorage =
+      defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android
+      ? SecureAuthenticationSessionStorage()
+      : SharedPreferencesAuthenticationSessionStorage();
   final authenticationRepository = AuthenticationRepository(
     clientFactory: clientFactory.call,
-    sessionStorage: SharedPreferencesAuthenticationSessionStorage(),
+    sessionStorage: sessionStorage,
   );
   final statusRepository = StatusRepository(
     clientFactory: authenticationRepository.createClientForActiveAccount,

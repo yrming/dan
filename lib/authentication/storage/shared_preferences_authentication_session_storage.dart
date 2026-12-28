@@ -238,76 +238,24 @@ final class _StoredAccount {
     if (source is! Map<String, Object?>) {
       return null;
     }
-    final id = source['id'];
-    final name = source['name'];
-    final screenName = source['screenName'];
-    final avatarUrl = source['avatarUrl'];
-    final description = source['description'];
-    final location = source['location'];
-    final url = source['url'];
-    final protected = source['protected'];
-    final following = source['following'];
-    final followersCount = source['followersCount'];
-    final friendsCount = source['friendsCount'];
-    final favoritesCount = source['favoritesCount'];
-    final statusesCount = source['statusesCount'];
-    final gender = source['gender'];
-    final photoCount = source['photoCount'];
-    final createdAt = source['createdAt'];
-    final birthday = source['birthday'];
+    final account = AuthenticatedAccount.tryFromJson(source);
     final token = source['token'];
     final tokenSecret = source['tokenSecret'];
-    if (id is! String ||
-        name is! String ||
-        screenName is! String ||
-        (avatarUrl != null && avatarUrl is! String) ||
-        (description != null && description is! String) ||
-        (location != null && location is! String) ||
-        (url != null && url is! String) ||
-        (protected != null && protected is! bool) ||
-        (following != null && following is! bool) ||
-        (followersCount != null && followersCount is! int) ||
-        (friendsCount != null && friendsCount is! int) ||
-        (favoritesCount != null && favoritesCount is! int) ||
-        (statusesCount != null && statusesCount is! int) ||
-        (gender != null && gender is! String) ||
-        (photoCount != null && photoCount is! int) ||
-        (createdAt != null && createdAt is! String) ||
-        (birthday != null && birthday is! String) ||
+    if (account == null ||
+        !SharedPreferencesAuthenticationSessionStorage._isValidAccount(
+          account,
+        ) ||
         token is! String ||
         tokenSecret is! String) {
       return null;
     }
 
-    final account = AuthenticatedAccount(
-      id: id,
-      name: name,
-      screenName: screenName,
-      avatarUrl: avatarUrl as String?,
-      description: description as String?,
-      location: location as String?,
-      url: url as String?,
-      protected: protected as bool?,
-      following: following as bool?,
-      followersCount: followersCount as int?,
-      friendsCount: friendsCount as int?,
-      favoritesCount: favoritesCount as int?,
-      statusesCount: statusesCount as int?,
-      gender: gender as String?,
-      photoCount: photoCount as int?,
-      createdAt: createdAt as String?,
-      birthday: birthday as String?,
-    );
     final session = AuthenticationSession(
-      accountId: id,
+      accountId: account.id,
       token: token,
       tokenSecret: tokenSecret,
     );
-    if (!SharedPreferencesAuthenticationSessionStorage._isValidAccount(
-          account,
-        ) ||
-        !session.isValid ||
-        account.id != session.accountId) {
+    if (!session.isValid || account.id != session.accountId) {
       return null;
     }
     return _StoredAccount(account: account, session: session);
@@ -318,23 +266,7 @@ final class _StoredAccount {
 
   Map<String, Object?> toJson() {
     return <String, Object?>{
-      'id': account.id,
-      'name': account.name,
-      'screenName': account.screenName,
-      'avatarUrl': account.avatarUrl,
-      'description': account.description,
-      'location': account.location,
-      'url': account.url,
-      'protected': account.protected,
-      'following': account.following,
-      'followersCount': account.followersCount,
-      'friendsCount': account.friendsCount,
-      'favoritesCount': account.favoritesCount,
-      'statusesCount': account.statusesCount,
-      'gender': account.gender,
-      'photoCount': account.photoCount,
-      'createdAt': account.createdAt,
-      'birthday': account.birthday,
+      ...account.toJson(),
       'token': session.token,
       'tokenSecret': session.tokenSecret,
     };

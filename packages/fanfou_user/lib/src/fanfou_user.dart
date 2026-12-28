@@ -117,6 +117,91 @@ final class FanfouUser extends Equatable {
     birthday: birthday ?? fallback.birthday,
   );
 
+  /// Decodes a [FanfouUser] from a camelCase JSON map.
+  ///
+  /// Returns `null` when required fields (`id`, `name`, `screenName`) are
+  /// missing or any field has an unexpected runtime type.
+  static FanfouUser? tryFromJson(Map<String, Object?> json) {
+    final id = json['id'];
+    final name = json['name'];
+    final screenName = json['screenName'];
+    final avatarUrl = json['avatarUrl'];
+    final description = json['description'];
+    final location = json['location'];
+    final url = json['url'];
+    final protected = json['protected'];
+    final following = json['following'];
+    final followersCount = json['followersCount'];
+    final friendsCount = json['friendsCount'];
+    final favoritesCount = json['favoritesCount'];
+    final statusesCount = json['statusesCount'];
+    final gender = json['gender'];
+    final photoCount = json['photoCount'];
+    final createdAt = json['createdAt'];
+    final birthday = json['birthday'];
+
+    if (id is! String ||
+        name is! String ||
+        screenName is! String ||
+        (avatarUrl != null && avatarUrl is! String) ||
+        (description != null && description is! String) ||
+        (location != null && location is! String) ||
+        (url != null && url is! String) ||
+        (protected != null && protected is! bool) ||
+        (following != null && following is! bool) ||
+        (followersCount != null && followersCount is! int) ||
+        (friendsCount != null && friendsCount is! int) ||
+        (favoritesCount != null && favoritesCount is! int) ||
+        (statusesCount != null && statusesCount is! int) ||
+        (gender != null && gender is! String) ||
+        (photoCount != null && photoCount is! int) ||
+        (createdAt != null && createdAt is! String) ||
+        (birthday != null && birthday is! String)) {
+      return null;
+    }
+
+    return FanfouUser(
+      id: id,
+      name: name,
+      screenName: screenName,
+      avatarUrl: avatarUrl as String?,
+      description: description as String?,
+      location: location as String?,
+      url: url as String?,
+      protected: protected as bool?,
+      following: following as bool?,
+      followersCount: followersCount as int?,
+      friendsCount: friendsCount as int?,
+      favoritesCount: favoritesCount as int?,
+      statusesCount: statusesCount as int?,
+      gender: gender as String?,
+      photoCount: photoCount as int?,
+      createdAt: createdAt as String?,
+      birthday: birthday as String?,
+    );
+  }
+
+  /// Encodes this user's non-sensitive fields into a camelCase JSON map.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'name': name,
+    'screenName': screenName,
+    'avatarUrl': avatarUrl,
+    'description': description,
+    'location': location,
+    'url': url,
+    'protected': protected,
+    'following': following,
+    'followersCount': followersCount,
+    'friendsCount': friendsCount,
+    'favoritesCount': favoritesCount,
+    'statusesCount': statusesCount,
+    'gender': gender,
+    'photoCount': photoCount,
+    'createdAt': createdAt,
+    'birthday': birthday,
+  };
+
   @override
   List<Object?> get props => [
     id,

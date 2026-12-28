@@ -68,16 +68,24 @@ Fanfou passwords.
 
 ## Authentication persistence
 
-Account profiles and OAuth sessions are stored as one versioned JSON document
-under `dan.authentication.accounts` with `SharedPreferencesAsync`. This storage is
-unencrypted; tokens may be recoverable from a compromised or debug-enabled
-device. Android application backups remain disabled, but that does not make
-the preference value encrypted.
+On iOS and Android, authentication persistence splits non-sensitive account
+metadata from OAuth secrets:
 
-Each entry in the document's `accounts` array is flat: account profile fields
-and OAuth token fields share one object, while the repository still exposes
-typed account and session models separately.
+- Non-sensitive account profiles and the active account identifier are stored
+  as a versioned JSON document (v2) under `dan.authentication.accounts` in
+  `SharedPreferencesAsync` so account metadata remains easy to inspect in
+  Flutter DevTools.
+- Sensitive OAuth credentials (`token` and `tokenSecret`) are stored under
+  `dan.authentication.sessions` in `flutter_secure_storage` (iOS Keychain with
+  `first_unlock_this_device`, excluded from backups/migrations; Android
+  Keystore AES-GCM + RSA-OAEP with `resetOnError: true`) and cached in memory
+  after first load.
+- Existing v1 single-document plaintext data in `dan.authentication.accounts`
+  is migrated automatically on startup: tokens are written to secure storage
+  first, then scrubbed from `SharedPreferencesAsync` as v2 metadata.
+- On iOS, a `SharedPreferencesAsync` initialization marker detects fresh
+  reinstalls and clears any leftover Keychain sessions.
 
-Sessions written by earlier secure-storage or multi-key preference adapters are
-not migrated. After this storage change, sign in again to create the current
-single-document data.
+On macOS (local development only), `SharedPreferencesAuthenticationSessionStorage`
+keeps the v1 single-document `SharedPreferencesAsync` format to avoid unsigned
+local keychain prompts. Android application backups remain disabled.

@@ -75,6 +75,40 @@ void main() {
         expect(merged.birthday, _fullUser.birthday);
       });
     });
+
+    group('JSON serialization', () {
+      test('round-trips all 17 fields through toJson and tryFromJson', () {
+        final json = _fullUser.toJson();
+
+        expect(FanfouUser.tryFromJson(json), equals(_fullUser));
+      });
+
+      test('decodes minimal user summaries without optional fields', () {
+        const minimal = FanfouUser(id: 'u-2', name: '', screenName: 'screen_2');
+
+        expect(
+          FanfouUser.tryFromJson(const {
+            'id': 'u-2',
+            'name': '',
+            'screenName': 'screen_2',
+          }),
+          equals(minimal),
+        );
+      });
+
+      test('returns null when required fields are missing or mistyped', () {
+        expect(FanfouUser.tryFromJson(const {'id': 'u-1'}), isNull);
+        expect(
+          FanfouUser.tryFromJson(const {
+            'id': 'u-1',
+            'name': 'n',
+            'screenName': 's',
+            'followersCount': 'not-an-int',
+          }),
+          isNull,
+        );
+      });
+    });
   });
 }
 
