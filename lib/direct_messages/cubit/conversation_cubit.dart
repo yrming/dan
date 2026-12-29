@@ -17,6 +17,8 @@ class ConversationCubit extends Cubit<ConversationState> {
   final String _userId;
   final String? _activeAccountId;
   final String? _initialPeerScreenName;
+  final Set<String> _deletedMessageIds = <String>{};
+  int _deletedSinceLastFetch = 0;
   bool _isLoading = false;
 
   static const _pageSize = 20;
@@ -25,6 +27,8 @@ class ConversationCubit extends Cubit<ConversationState> {
   Future<void> load() async {
     if (_isLoading) return;
     _isLoading = true;
+    _deletedMessageIds.clear();
+    _deletedSinceLastFetch = 0;
     emit(ConversationLoadInProgress(peerScreenName: _initialPeerScreenName));
     try {
       final page = await _directMessageRepository.getConversation(
@@ -69,6 +73,11 @@ class ConversationCubit extends Cubit<ConversationState> {
     }
 
     final requestPage = currentState.nextPage!;
+    final effectivePage = _deletedSinceLastFetch > 0 && requestPage > 1
+        ? (requestPage - (_deletedSinceLastFetch + _pageSize - 1) ~/ _pageSize)
+              .clamp(1, requestPage)
+        : requestPage;
+    final deletedCountAtStart = _deletedSinceLastFetch;
     emit(
       currentState.copyWith(
         historyLoadStatus: ConversationHistoryLoadStatus.inProgress,
@@ -82,20 +91,26 @@ class ConversationCubit extends Cubit<ConversationState> {
       final page = await _directMessageRepository.getConversation(
         _userId,
         limit: _pageSize,
-        page: requestPage,
+        page: effectivePage,
       );
       if (isClosed) return;
+      _deletedSinceLastFetch = (_deletedSinceLastFetch - deletedCountAtStart)
+          .clamp(0, _deletedSinceLastFetch);
       final latestState = state;
       if (latestState is! ConversationLoadSuccess) return;
       final knownMessageIds = latestState.messages
           .map((message) => message.id)
           .toSet();
       final olderMessages = page.messages
-          .where((message) => !knownMessageIds.contains(message.id))
+          .where(
+            (message) =>
+                !knownMessageIds.contains(message.id) &&
+                !_deletedMessageIds.contains(message.id),
+          )
           .toList();
       final nextPage = page.nextPage;
       final hasMore =
-          page.hasMore && nextPage != null && nextPage != requestPage;
+          page.hasMore && nextPage != null && nextPage != effectivePage;
       emit(
         latestState.copyWith(
           // The array is newest first, so the older page goes to the end
@@ -190,6 +205,8 @@ class ConversationCubit extends Cubit<ConversationState> {
     try {
       await _directMessageRepository.deleteMessage(messageId);
       if (isClosed) return;
+      _deletedMessageIds.add(messageId);
+      _deletedSinceLastFetch += 1;
       final latestState = state;
       if (latestState is! ConversationLoadSuccess) return;
       emit(

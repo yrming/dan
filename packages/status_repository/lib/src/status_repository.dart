@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:fanfou_error_parser/fanfou_error_parser.dart';
@@ -309,32 +310,82 @@ class StatusRepository {
   }
 
   /// Uploads a photo with optional text and emits a created-status event.
+  ///
+  /// When the file at [photoPath] is no longer present on disk (for example,
+  /// after a draft attachment was deleted externally) and [photoBytes] are
+  /// available, the bytes are materialized to a temporary file for preparation
+  /// and removed once upload completes.
   Future<Status> createPhotoStatus({
     required String photoPath,
+    Uint8List? photoBytes,
     String text = '',
   }) async {
     final accountId = _requireActiveAccountId();
-    final photo = await _photoUploadPreparer.prepare(File(photoPath));
-    try {
-      if (_activeAccountIdProvider() != accountId) {
-        throw const StatusRepositoryUnknownFailure(
-          cause: 'Active account changed during photo preparation.',
-        );
-      }
-      final response = await _withClient(
-        (client) => client.photos.upload(
-          photo.file,
-          status: text.trim().isEmpty ? null : text.trim(),
-          format: _statusResponseFormat,
-        ),
-        expectedAccountId: accountId,
+    File? materializedTempFile;
+    var sourceFile = File(photoPath);
+    if (!sourceFile.existsSync() &&
+        photoBytes != null &&
+        photoBytes.isNotEmpty) {
+      materializedTempFile = await _materializePhotoBytes(
+        photoPath: photoPath,
+        photoBytes: photoBytes,
       );
-      final status = _mapStatus(response);
-      _emitChange(StatusCreated(accountId: accountId, status: status));
-      return status;
-    } finally {
-      await photo.dispose();
+      sourceFile = materializedTempFile;
     }
+    try {
+      final photo = await _photoUploadPreparer.prepare(sourceFile);
+      try {
+        if (_activeAccountIdProvider() != accountId) {
+          throw const StatusRepositoryUnknownFailure(
+            cause: 'Active account changed during photo preparation.',
+          );
+        }
+        final response = await _withClient(
+          (client) => client.photos.upload(
+            photo.file,
+            status: text.trim().isEmpty ? null : text.trim(),
+            format: _statusResponseFormat,
+          ),
+          expectedAccountId: accountId,
+        );
+        final status = _mapStatus(response);
+        _emitChange(StatusCreated(accountId: accountId, status: status));
+        return status;
+      } finally {
+        await photo.dispose();
+      }
+    } finally {
+      if (materializedTempFile != null) {
+        try {
+          if (materializedTempFile.existsSync()) {
+            await materializedTempFile.delete();
+          }
+        } on Object {
+          // Best-effort temporary file cleanup.
+        }
+      }
+    }
+  }
+
+  Future<File> _materializePhotoBytes({
+    required String photoPath,
+    required Uint8List photoBytes,
+  }) async {
+    final fileName = photoPath.split(Platform.pathSeparator).last;
+    final dotIndex = fileName.lastIndexOf('.');
+    final rawExtension = dotIndex > 0 && dotIndex < fileName.length - 1
+        ? fileName.substring(dotIndex)
+        : '.jpg';
+    final extension = RegExp(r'^\.[a-zA-Z0-9]{1,8}$').hasMatch(rawExtension)
+        ? rawExtension
+        : '.jpg';
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final token = '${timestamp}_${identityHashCode(photoBytes)}';
+    final file = File(
+      '${Directory.systemTemp.path}/dan_upload_$token$extension',
+    );
+    await file.writeAsBytes(photoBytes, flush: true);
+    return file;
   }
 
   /// Deletes a status and publishes a [StatusDeleted] change.

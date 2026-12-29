@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:mocktail/mocktail.dart';
@@ -836,6 +837,33 @@ void main() {
         verify(preparedPhoto.dispose).called(1);
         verify(() => fanfouClient.close()).called(1);
       });
+
+      test(
+        'materializes photoBytes when photoPath no longer exists on disk and '
+        'cleans up the temporary file',
+        () async {
+          File? preparedInput;
+          var inputExistedDuringPrepare = false;
+          when(() => preparer.prepare(any())).thenAnswer((invocation) async {
+            preparedInput = invocation.positionalArguments.first as File;
+            inputExistedDuringPrepare = preparedInput!.existsSync();
+            return preparedPhoto;
+          });
+          when(() => photosApi.upload(any(), format: 'html'))
+              .thenAnswer((_) async => _fanfouStatus);
+
+          await subject.createPhotoStatus(
+            photoPath: '/nonexistent/deleted_attachment.png',
+            photoBytes: Uint8List.fromList([1, 2, 3, 4]),
+          );
+
+          expect(preparedInput, isNotNull);
+          expect(preparedInput!.path, endsWith('.png'));
+          expect(inputExistedDuringPrepare, isTrue);
+          expect(preparedInput!.existsSync(), isFalse);
+          verify(preparedPhoto.dispose).called(1);
+        },
+      );
     });
 
     group('deleteStatus', () {

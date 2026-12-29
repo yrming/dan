@@ -62,6 +62,24 @@ void main() {
           verifyNever(() => imageActionsService.share(any()));
         },
       );
+
+      blocTest<StatusImageViewerCubit, StatusImageViewerState>(
+        'ignores concurrent share requests while a share is in flight',
+        setUp: () {
+          final completer = Completer<void>();
+          when(() => imageActionsService.share(any()))
+              .thenAnswer((_) => completer.future);
+        },
+        build: buildCubit,
+        act: (cubit) {
+          unawaited(cubit.shareRequested(imageUrl));
+          return cubit.shareRequested(imageUrl);
+        },
+        expect: () => <StatusImageViewerState>[],
+        verify: (_) {
+          verify(() => imageActionsService.share(imageUrl)).called(1);
+        },
+      );
     });
 
     group('saveToGalleryRequested', () {

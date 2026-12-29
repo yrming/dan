@@ -45,8 +45,6 @@ dependencies:
   status_repository:
     path: packages/status_repository
   url_launcher: ^6.3.3
-  user_api_client:
-    path: packages/user_api_client
   user_repository:
     path: packages/user_repository
   video_gif_repository:

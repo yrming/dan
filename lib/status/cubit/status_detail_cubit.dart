@@ -1,5 +1,5 @@
 import 'package:bloc/bloc.dart';
-import 'package:dan/app/widgets/fanfou_timestamp.dart';
+import 'package:dan/app/time/fanfou_timestamp_parser.dart';
 import 'package:equatable/equatable.dart';
 import 'package:status_repository/status_repository.dart';
 import 'package:user_repository/user_repository.dart';
@@ -339,9 +339,7 @@ class StatusDetailCubit extends Cubit<StatusDetailState> {
         .toList();
     if (_selectedStatus?.id == statusId) {
       // Future refreshes must not seed the conversation with a deleted reply.
-      _selectedStatus = state.originUnavailable
-          ? replies.firstOrNull
-          : state.statusDetail;
+      _selectedStatus = replies.firstOrNull ?? state.statusDetail;
     }
     emit(
       state.copyWith(

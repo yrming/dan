@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/drafts/cubit/drafts_cubit.dart';
 import 'package:dan/drafts/cubit/drafts_state.dart';

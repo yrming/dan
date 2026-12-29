@@ -1387,7 +1387,7 @@ packages:
     source: hosted
     version: "3.1.7"
   user_api_client:
-    dependency: "direct main"
+    dependency: transitive
     description:
       path: "packages/user_api_client"
       relative: true

@@ -48,10 +48,11 @@ void main() {
         tester,
       ) async {
         final router = GoRouter(
-          initialLocation: '/account-id/settings',
+          initialLocation: AppRoutePath.settings,
           routes: [
             GoRoute(
-              path: '/:userId/settings',
+              name: AppRouteName.settings,
+              path: AppRoutePath.settings,
               builder: (context, state) => const SettingsPage(),
               routes: [
                 GoRoute(

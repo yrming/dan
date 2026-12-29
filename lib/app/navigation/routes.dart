@@ -150,8 +150,8 @@ abstract final class AppRoutePath {
   /// Incoming follow requests for the active account.
   static const followRequests = '/follow-requests';
 
-  /// Appearance settings path relative to a user route.
-  static const settings = 'settings';
+  /// Application settings path.
+  static const settings = '/settings';
 
   /// Application information below settings.
   static const about = 'about';
@@ -175,7 +175,7 @@ abstract final class AppRoutePath {
   static const statusDetail = '/:userId/status/:statusId';
 
   /// User profile path.
-  static const userProfile = '/:userId';
+  static const userProfile = '/users/:userId';
 
   /// Status image viewer path.
   static const statusImageViewer = '/status-image';

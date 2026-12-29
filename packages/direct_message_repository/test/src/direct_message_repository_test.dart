@@ -393,24 +393,36 @@ void main() {
         },
       );
 
-      test('skips publishing without an active account', () async {
+      test('throws $DirectMessageRepositoryUnknownFailure without an active '
+          'account', () async {
         final subjectWithoutAccount = DirectMessageRepository(
           clientFactory: () async => fanfouClient,
           activeAccountIdProvider: () => null,
         );
-        when(() => directMessagesApi.destroy('dm-1'))
-            .thenAnswer((_) async => _fanfouMessageWithUsers);
-
         final changes = <DirectMessageChange>[];
         final subscription = subjectWithoutAccount.messageChanges.listen(
           changes.add,
         );
         addTearDown(subscription.cancel);
 
-        await subjectWithoutAccount.deleteMessage('dm-1');
+        await expectLater(
+          subjectWithoutAccount.deleteMessage('dm-1'),
+          throwsA(isA<DirectMessageRepositoryUnknownFailure>()),
+        );
+        await expectLater(
+          subjectWithoutAccount.sendMessage('user-b', '你好'),
+          throwsA(isA<DirectMessageRepositoryUnknownFailure>()),
+        );
         await Future<void>.delayed(Duration.zero);
 
         expect(changes, isEmpty);
+        verifyNever(() => directMessagesApi.destroy(any()));
+        verifyNever(
+          () => directMessagesApi.send(
+            user: any(named: 'user'),
+            text: any(named: 'text'),
+          ),
+        );
       });
 
       test(

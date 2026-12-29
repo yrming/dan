@@ -126,34 +126,38 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
     await _initializeController();
   }
 
+  int _initGeneration = 0;
+
   Future<void> _initializeController() async {
+    final generation = ++_initGeneration;
     final controller = widget.controllerFactory(File(widget.videoPath));
-    _controller = controller;
     try {
       await controller.initialize();
-      if (!mounted || !identical(_controller, controller)) {
+      if (!mounted || generation != _initGeneration) {
         await controller.dispose();
         return;
       }
       await controller.setVolume(0);
-      if (!mounted || !identical(_controller, controller)) {
+      if (!mounted || generation != _initGeneration) {
         await controller.dispose();
         return;
       }
       await controller.seekTo(widget.start);
-      if (!mounted || !identical(_controller, controller)) {
+      if (!mounted || generation != _initGeneration) {
         await controller.dispose();
         return;
       }
+      _controller = controller;
       controller.addListener(_handleControllerUpdate);
       setState(() => _initialized = true);
       if (widget.isPlaying && !widget.isScrubbing) {
         await controller.play();
       }
     } on Object {
-      final isCurrent = identical(_controller, controller);
-      if (isCurrent) {
+      final isCurrent = generation == _initGeneration;
+      if (identical(_controller, controller)) {
         _controller = null;
+        controller.removeListener(_handleControllerUpdate);
       }
       try {
         await controller.dispose();
@@ -207,7 +211,8 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
       }
       final shouldPlay = _pendingPlayAfterSeek;
       _pendingPlayAfterSeek = false;
-      if (mounted &&
+      if (_pendingSeekTarget == null &&
+          mounted &&
           identical(_controller, controller) &&
           shouldPlay &&
           widget.isPlaying &&
@@ -219,10 +224,18 @@ class _VideoGifPreviewState extends State<VideoGifPreview> {
       // Ignore seek/play errors if controller was disposed concurrently.
     } finally {
       _seeking = false;
+      if (_pendingSeekTarget != null &&
+          mounted &&
+          identical(_controller, controller)) {
+        unawaited(_drainSeekQueue());
+      }
     }
   }
 
   Future<void> _disposeController() async {
+    _initGeneration++;
+    _pendingSeekTarget = null;
+    _pendingPlayAfterSeek = false;
     final controller = _controller;
     _controller = null;
     if (controller != null) {

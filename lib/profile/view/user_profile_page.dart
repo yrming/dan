@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:authentication_repository/authentication_repository.dart';
-import 'package:dan/app/navigation/direct_message_navigation.dart';
-import 'package:dan/app/navigation/routes.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/notifications/notifications.dart';
@@ -112,12 +110,13 @@ class _UserProfileAppBar extends StatelessWidget
 
   @override
   Widget build(BuildContext context) {
-    final gender = context.select<UserProfileCubit, String?>(
-      (cubit) => cubit.state.profile?.gender,
+    final profile = context.select<UserProfileCubit, UserProfile?>(
+      (cubit) => cubit.state.profile,
     );
+    final hasProfile = profile != null;
     final scope = isCurrentUser
         ? SearchScope.mine
-        : searchScopeForGender(gender);
+        : searchScopeForGender(profile?.gender);
     return AppSubpageAppBar(
       title: null,
       toolbarHeight: toolbarHeight,
@@ -127,15 +126,17 @@ class _UserProfileAppBar extends StatelessWidget
         IconButton(
           tooltip: context.l10n.userProfileSearchLabel,
           icon: Icon(RemixIcons.search_line, color: context.appColors.textBase),
-          onPressed: () => unawaited(
-            context.pushNamed<void>(
-              AppRouteName.search,
-              queryParameters: {
-                'scope': searchScopeQueryValue(scope),
-                if (!isCurrentUser) 'userId': userId,
-              },
-            ),
-          ),
+          onPressed: hasProfile
+              ? () => unawaited(
+                  context.pushNamed<void>(
+                    AppRouteName.search,
+                    queryParameters: {
+                      'scope': searchScopeQueryValue(scope),
+                      if (!isCurrentUser) 'userId': userId,
+                    },
+                  ),
+                )
+              : null,
         ),
         if (isCurrentUser) ...[
           IconButton(
@@ -147,7 +148,9 @@ class _UserProfileAppBar extends StatelessWidget
           IconButton(
             tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
             icon: Icon(RemixIcons.more_line, color: context.appColors.textBase),
-            onPressed: () => unawaited(_showUserActions(context)),
+            onPressed: hasProfile
+                ? () => unawaited(_showUserActions(context))
+                : null,
           ),
         ],
       ],

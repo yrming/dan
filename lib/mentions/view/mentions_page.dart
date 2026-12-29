@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:dan/app/navigation/app_shell_tab.dart';
-import 'package:dan/app/navigation/app_shell_tab_scope.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/notifications/notifications.dart';
 import 'package:dan/status/status.dart';

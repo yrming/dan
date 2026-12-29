@@ -14,6 +14,12 @@ class UserRepository {
     return UserRepository._(userApiClient);
   }
 
+  /// Creates a user repository backed by a [UserApiClient] using
+  /// [clientFactory].
+  factory fanfou({required UserClientFactory clientFactory}) {
+    return UserRepository._(UserApiClient(clientFactory: clientFactory));
+  }
+
   new _(this._userApiClient);
 
   /// Number of users in a full following or followers page.
@@ -197,10 +203,14 @@ class UserRepository {
   /// Accepts an incoming follow request.
   Future<UserProfile> acceptFollowRequest(String userId) async {
     final epoch = _cacheEpoch;
+    final userEpoch = _userInvalidationEpochs[userId] ?? 0;
     try {
       final user = await _userApiClient.acceptFollowRequest(userId);
       final profile = _mapUser(user);
-      if (epoch == _cacheEpoch) cacheUser(profile);
+      if (epoch == _cacheEpoch &&
+          userEpoch == (_userInvalidationEpochs[profile.id] ?? 0)) {
+        cacheUser(profile);
+      }
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw FollowActionFailure(message: error.message);
@@ -212,10 +222,14 @@ class UserRepository {
   /// Ignores an incoming follow request.
   Future<UserProfile> ignoreFollowRequest(String userId) async {
     final epoch = _cacheEpoch;
+    final userEpoch = _userInvalidationEpochs[userId] ?? 0;
     try {
       final user = await _userApiClient.ignoreFollowRequest(userId);
       final profile = _mapUser(user);
-      if (epoch == _cacheEpoch) cacheUser(profile);
+      if (epoch == _cacheEpoch &&
+          userEpoch == (_userInvalidationEpochs[profile.id] ?? 0)) {
+        cacheUser(profile);
+      }
       return profile;
     } on UserApiClientApiFailure catch (error) {
       throw FollowActionFailure(message: error.message);
@@ -236,8 +250,14 @@ class UserRepository {
     Future<List<UserResponse>> Function() fetch,
   ) async {
     final epoch = _cacheEpoch;
+    final userEpochs = Map<String, int>.of(_userInvalidationEpochs);
     try {
-      return _mapUsers(await fetch(), shouldCache: epoch == _cacheEpoch);
+      return _mapUsers(
+        await fetch(),
+        shouldCache: (userId) =>
+            epoch == _cacheEpoch &&
+            (userEpochs[userId] ?? 0) == (_userInvalidationEpochs[userId] ?? 0),
+      );
     } on UserApiClientApiFailure catch (error) {
       throw UserRepositoryApiFailure(
         statusCode: error.statusCode,
@@ -270,11 +290,11 @@ class UserRepository {
 
   List<UserProfile> _mapUsers(
     List<UserResponse> users, {
-    required bool shouldCache,
+    required bool Function(String userId) shouldCache,
   }) => users
       .map((response) {
         final user = _mapUser(response);
-        if (shouldCache) cacheUser(user);
+        if (shouldCache(user.id)) cacheUser(user);
         return user;
       })
       .toList(growable: false);

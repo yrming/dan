@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/settings/widgets/document_markdown_style.dart';
 import 'package:flutter/services.dart';
@@ -85,7 +84,16 @@ class _MarkdownDocumentViewState extends State<MarkdownDocumentView> {
         !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
       return;
     }
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        showAppFailureToast(context);
+      }
+    } on Object {
+      if (mounted) {
+        showAppFailureToast(context);
+      }
+    }
   }
 
   @override

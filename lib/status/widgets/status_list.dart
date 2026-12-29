@@ -130,14 +130,15 @@ class _StatusListState extends State<StatusList> {
     final minimumDisplayElapsed = Future<void>.delayed(
       _minimumRefreshIndicatorDuration,
     );
-    final refreshCompleted = bloc.stream
-        .skipWhile(
-          (state) => state.refreshStatus != StatusRefreshStatus.inProgress,
-        )
-        .firstWhere(
-          (state) => state.refreshStatus != StatusRefreshStatus.inProgress,
-          orElse: () => bloc.state,
-        );
+    final stream = bloc.state.refreshStatus == StatusRefreshStatus.inProgress
+        ? bloc.stream
+        : bloc.stream.skipWhile(
+            (state) => state.refreshStatus != StatusRefreshStatus.inProgress,
+          );
+    final refreshCompleted = stream.firstWhere(
+      (state) => state.refreshStatus != StatusRefreshStatus.inProgress,
+      orElse: () => bloc.state,
+    );
     bloc.add(const StatusListRefreshRequested());
     await Future.wait<Object?>([minimumDisplayElapsed, refreshCompleted]);
   }
@@ -187,8 +188,33 @@ class _StatusListState extends State<StatusList> {
               );
             },
           ),
+          BlocListener<StatusListBloc, StatusListState>(
+            listenWhen: (previous, current) =>
+                previous.actionFailure != current.actionFailure &&
+                current.actionFailure?.action == StatusAction.favorite,
+            listener: (context, state) {
+              showAppToast(
+                context,
+                state.actionFailure?.message ??
+                    context.l10n.statusFavoriteFailure,
+              );
+            },
+          ),
+          BlocListener<StatusListBloc, StatusListState>(
+            listenWhen: (previous, current) =>
+                previous.favoriteSuccess != current.favoriteSuccess &&
+                current.favoriteSuccess != null,
+            listener: (context, state) {
+              showAppToast(
+                context,
+                state.favoriteSuccess!.isFavorited
+                    ? context.l10n.statusFavoriteSuccess
+                    : context.l10n.statusUnfavoriteSuccess,
+              );
+            },
+          ),
         ],
-        child: BlocConsumer<StatusListBloc, StatusListState>(
+        child: BlocBuilder<StatusListBloc, StatusListState>(
           buildWhen: (previous, current) =>
               previous.status != current.status ||
               !listEquals(previous.statuses, current.statuses) ||
@@ -198,20 +224,6 @@ class _StatusListState extends State<StatusList> {
               (current.status == StatusListStatus.failure &&
                   previous.requestFailureMessage !=
                       current.requestFailureMessage),
-          listenWhen: (previous, current) =>
-              (previous.actionFailure != current.actionFailure &&
-                  current.actionFailure?.action == StatusAction.favorite) ||
-              (previous.favoriteSuccess != current.favoriteSuccess &&
-                  current.favoriteSuccess != null),
-          listener: (context, state) {
-            final message = state.actionFailure?.action == StatusAction.favorite
-                ? state.actionFailure?.message ??
-                      context.l10n.statusFavoriteFailure
-                : state.favoriteSuccess!.isFavorited
-                ? context.l10n.statusFavoriteSuccess
-                : context.l10n.statusUnfavoriteSuccess;
-            showAppToast(context, message);
-          },
           builder: (context, state) {
             return switch (state.status) {
               StatusListStatus.initial ||

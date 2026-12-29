@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/direct_messages/cubit/cubit.dart';
 import 'package:dan/direct_messages/widgets/direct_message_bubble.dart';
@@ -23,91 +22,110 @@ class ConversationView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<ConversationCubit, ConversationState>(
-      listenWhen: (previous, current) {
-        if (current is! ConversationLoadSuccess) return false;
-        if (previous case final ConversationLoadSuccess previousSuccess) {
-          final historyFailed =
-              current.historyLoadStatus ==
-              ConversationHistoryLoadStatus.failure;
-          final sendFailed =
-              current.sendStatus == ConversationSendStatus.failure;
-          final deletionFailed =
-              current.deletionStatus == ConversationDeletionStatus.failure;
-          return (historyFailed &&
-                  previousSuccess.historyLoadStatus !=
-                      current.historyLoadStatus) ||
-              (sendFailed &&
-                  previousSuccess.sendStatus != current.sendStatus) ||
-              (deletionFailed &&
-                  previousSuccess.deletionStatus != current.deletionStatus);
-        }
-        // Entering the success state only matters when a failure flag is
-        // already carried over, such as a seeded or restored state.
-        return current.historyLoadStatus ==
-                ConversationHistoryLoadStatus.failure ||
-            current.sendStatus == ConversationSendStatus.failure ||
-            current.deletionStatus == ConversationDeletionStatus.failure;
-      },
-      listener: (context, state) {
-        if (state is! ConversationLoadSuccess) return;
-        if (state.deletionStatus == ConversationDeletionStatus.failure) {
-          showAppFailureToast(
-            context,
-            message:
-                state.failureMessage ?? context.l10n.directMessageDeleteFailure,
-          );
-          return;
-        }
-        showAppFailureToast(context, message: state.failureMessage);
-      },
-      builder: (context, state) {
-        final peerScreenName = state.peerScreenName;
-        final conversationBody = switch (state) {
-          ConversationInitial() || ConversationLoadInProgress() => Center(
-            child: CircularProgressIndicator(
-              semanticsLabel:
-                  context.l10n.directMessageConversationLoadingLabel,
-            ),
-          ),
-          ConversationLoadFailure(:final message) => AppRetryView(
-            message: message,
-            onRetry: () => unawaited(context.read<ConversationCubit>().load()),
-          ),
-          ConversationLoadSuccess(:final messages, :final historyLoadStatus) =>
-            messages.isEmpty
-                ? AppEmptyView(
-                    message: context.l10n.directMessageConversationEmptyLabel,
-                  )
-                : _MessageList(
-                    messages: messages,
-                    activeAccountId: activeAccountId,
-                    historyLoadStatus: historyLoadStatus,
-                  ),
-        };
-        return Scaffold(
-          resizeToAvoidBottomInset: true,
-          backgroundColor: context.appColors.bgBase,
-          appBar: AppSubpageAppBar(
-            title:
-                peerScreenName ??
-                context.l10n.directMessageConversationFallbackTitle,
-            toolbarHeight: context.appSizing.appBarToolbarHeight,
-          ),
-          body: Column(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: FocusScope.of(context).unfocus,
-                  child: conversationBody,
-                ),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ConversationCubit, ConversationState>(
+          listenWhen: (previous, current) {
+            if (current is! ConversationLoadSuccess ||
+                current.deletionStatus != ConversationDeletionStatus.failure) {
+              return false;
+            }
+            return previous is! ConversationLoadSuccess ||
+                previous.deletionStatus != current.deletionStatus;
+          },
+          listener: (context, state) {
+            if (state is! ConversationLoadSuccess) return;
+            showAppFailureToast(
+              context,
+              message:
+                  state.failureMessage ??
+                  context.l10n.directMessageDeleteFailure,
+            );
+          },
+        ),
+        BlocListener<ConversationCubit, ConversationState>(
+          listenWhen: (previous, current) {
+            if (current is! ConversationLoadSuccess ||
+                current.sendStatus != ConversationSendStatus.failure) {
+              return false;
+            }
+            return previous is! ConversationLoadSuccess ||
+                previous.sendStatus != current.sendStatus;
+          },
+          listener: (context, state) {
+            if (state is! ConversationLoadSuccess) return;
+            showAppFailureToast(context, message: state.failureMessage);
+          },
+        ),
+        BlocListener<ConversationCubit, ConversationState>(
+          listenWhen: (previous, current) {
+            if (current is! ConversationLoadSuccess ||
+                current.historyLoadStatus !=
+                    ConversationHistoryLoadStatus.failure) {
+              return false;
+            }
+            return previous is! ConversationLoadSuccess ||
+                previous.historyLoadStatus != current.historyLoadStatus;
+          },
+          listener: (context, state) {
+            if (state is! ConversationLoadSuccess) return;
+            showAppFailureToast(context, message: state.failureMessage);
+          },
+        ),
+      ],
+      child: BlocBuilder<ConversationCubit, ConversationState>(
+        builder: (context, state) {
+          final peerScreenName = state.peerScreenName;
+          final conversationBody = switch (state) {
+            ConversationInitial() || ConversationLoadInProgress() => Center(
+              child: CircularProgressIndicator(
+                semanticsLabel:
+                    context.l10n.directMessageConversationLoadingLabel,
               ),
-              const _MessageComposer(),
-            ],
-          ),
-        );
-      },
+            ),
+            ConversationLoadFailure(:final message) => AppRetryView(
+              message: message,
+              onRetry: () =>
+                  unawaited(context.read<ConversationCubit>().load()),
+            ),
+            ConversationLoadSuccess(
+              :final messages,
+              :final historyLoadStatus,
+            ) =>
+              messages.isEmpty
+                  ? AppEmptyView(
+                      message: context.l10n.directMessageConversationEmptyLabel,
+                    )
+                  : _MessageList(
+                      messages: messages,
+                      activeAccountId: activeAccountId,
+                      historyLoadStatus: historyLoadStatus,
+                    ),
+          };
+          return Scaffold(
+            resizeToAvoidBottomInset: true,
+            backgroundColor: context.appColors.bgBase,
+            appBar: AppSubpageAppBar(
+              title:
+                  peerScreenName ??
+                  context.l10n.directMessageConversationFallbackTitle,
+              toolbarHeight: context.appSizing.appBarToolbarHeight,
+            ),
+            body: Column(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: FocusScope.of(context).unfocus,
+                    child: conversationBody,
+                  ),
+                ),
+                const _MessageComposer(),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -325,7 +343,7 @@ class _MessageList extends StatelessWidget {
         if (notification.depth == 0 &&
             (historyLoadStatus != ConversationHistoryLoadStatus.failure ||
                 userScroll) &&
-            metrics.maxScrollExtent > 0 &&
+            (metrics.maxScrollExtent > 0 || userScroll) &&
             metrics.pixels >=
                 metrics.maxScrollExtent - metrics.viewportDimension * 0.5) {
           unawaited(context.read<ConversationCubit>().loadMore());
@@ -333,6 +351,7 @@ class _MessageList extends StatelessWidget {
         return false;
       },
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         reverse: true,
         padding: EdgeInsets.symmetric(
           horizontal: sizing.appBarHorizontalPadding,
@@ -430,6 +449,7 @@ Future<void> _showDirectMessageActions(
   BuildContext context,
   DirectMessage message,
 ) async {
+  final cubit = context.read<ConversationCubit>();
   final l10n = context.l10n;
   final copiedMessage = l10n.statusTextCopied;
   await showAppActionSheet(
@@ -445,7 +465,9 @@ Future<void> _showDirectMessageActions(
             icon: RemixIcons.file_copy_line,
             onPressed: () {
               unawaited(Clipboard.setData(ClipboardData(text: message.text)));
-              showAppToast(context, copiedMessage);
+              if (context.mounted) {
+                showAppToast(context, copiedMessage);
+              }
             },
           ),
         ],
@@ -458,9 +480,7 @@ Future<void> _showDirectMessageActions(
             label: l10n.directMessageDeleteLabel,
             icon: RemixIcons.delete_bin_line,
             foregroundColor: context.appColors.destructiveAction,
-            onPressed: () => unawaited(
-              context.read<ConversationCubit>().deleteMessage(message.id),
-            ),
+            onPressed: () => unawaited(cubit.deleteMessage(message.id)),
           ),
         ],
       ),

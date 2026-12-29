@@ -221,10 +221,11 @@ class FollowListView extends StatelessWidget {
       unawaited(cubit.toggleFollowing(user.id));
       return;
     }
+    final displayName = user.name.isEmpty ? user.screenName : user.name;
     unawaited(
       showAppAlertDialog(
         context,
-        title: context.l10n.followActionUnfollowDialogTitle(user.name),
+        title: context.l10n.followActionUnfollowDialogTitle(displayName),
         content: context.l10n.confirmationDialogContent,
         cancelAction: AppDialogAction(
           label: context.l10n.signOutDialogCancelLabel,

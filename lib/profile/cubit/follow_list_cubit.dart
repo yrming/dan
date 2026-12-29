@@ -143,6 +143,13 @@ class FollowListCubit extends Cubit<FollowListState> {
       if (isClosed) return;
       emit(
         state.copyWith(
+          users: [
+            for (final user in state.users)
+              if (user.id == userId)
+                user.copyWithFollowing(following: confirmed)
+              else
+                user,
+          ],
           actions: {
             ...state.actions,
             userId: confirmed

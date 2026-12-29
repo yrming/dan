@@ -78,7 +78,14 @@ class _SearchViewState extends State<SearchView> {
   }
 
   void _clearResults() {
-    _statusBloc.add(const StatusListSearchSubmitted(''));
+    final blocs = <StatusListBloc>{
+      context.read<StatusListBloc>(),
+      if (widget.mineBloc != null) widget.mineBloc!,
+      if (widget.userBloc != null) widget.userBloc!,
+    };
+    for (final bloc in blocs) {
+      bloc.add(const StatusListSearchSubmitted(''));
+    }
   }
 
   StatusListBloc get _statusBloc =>
@@ -89,7 +96,7 @@ class _SearchViewState extends State<SearchView> {
       : context.read<StatusListBloc>();
 
   void _selectScope(SearchScope scope) {
-    if (_scope == scope) return;
+    if (!mounted || _scope == scope) return;
     setState(() => _scope = scope);
     if (_controller.text.trim().isNotEmpty) {
       _submit();
@@ -182,19 +189,23 @@ class _SearchViewState extends State<SearchView> {
                   style: context.appTypography.statusBody,
                   onSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
-                    constraints: BoxConstraints.tightFor(height: controlHeight),
+                    constraints: BoxConstraints(minHeight: controlHeight),
                     hintText: _scopeHint(context, _scope),
-                    prefixIcon: InkWell(
-                      onTap: _showScopePicker,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(width: AppSpacing.sm),
-                          const Icon(RemixIcons.equalizer_2_line, size: 18),
-                          const SizedBox(width: AppSpacing.xxs),
-                          Text(_scopeLabel(context, _scope)),
-                          const SizedBox(width: AppSpacing.xxs),
-                        ],
+                    prefixIcon: Semantics(
+                      button: true,
+                      label: _scopeLabel(context, _scope),
+                      child: InkWell(
+                        onTap: _showScopePicker,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(width: AppSpacing.sm),
+                            const Icon(RemixIcons.equalizer_2_line, size: 18),
+                            const SizedBox(width: AppSpacing.xxs),
+                            Text(_scopeLabel(context, _scope)),
+                            const SizedBox(width: AppSpacing.xxs),
+                          ],
+                        ),
                       ),
                     ),
                     isDense: true,
@@ -208,7 +219,7 @@ class _SearchViewState extends State<SearchView> {
                     enabledBorder: inputBorder,
                     focusedBorder: inputBorder,
                     suffixIconConstraints: BoxConstraints(
-                      maxHeight: controlHeight,
+                      minHeight: controlHeight,
                     ),
                     suffixIcon: BlocBuilder<StatusListBloc, StatusListState>(
                       bloc: _statusBloc,
@@ -255,8 +266,10 @@ class _SearchViewState extends State<SearchView> {
                                     label: l10n.searchPageTitle,
                                     enabled:
                                         value.text.trim().isNotEmpty &&
-                                        state.status !=
-                                            StatusListStatus.loading,
+                                        !(state.status ==
+                                                StatusListStatus.loading &&
+                                            state.searchQuery ==
+                                                value.text.trim()),
                                     onSubmit: _submit,
                                   ),
                                 ],
@@ -324,7 +337,11 @@ class _SearchAction extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(color: Theme.of(context).colorScheme.primary),
+          style: TextStyle(
+            color: enabled
+                ? Theme.of(context).colorScheme.primary
+                : context.appColors.textSecondary,
+          ),
         ),
       ),
     ),

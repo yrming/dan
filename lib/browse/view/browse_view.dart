@@ -1,4 +1,4 @@
-import 'package:dan/app/navigation/app_shell_tab.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/status/status.dart';
 import 'package:material_ui/material_ui.dart';
 

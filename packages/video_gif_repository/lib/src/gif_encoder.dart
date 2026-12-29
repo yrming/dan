@@ -603,6 +603,9 @@ final class _LzwEncoder {
     }
 
     _emitCode(prefix, codeSize, out);
+    if (nextCode == maxCodeForSize && codeSize < 12) {
+      codeSize++;
+    }
     _emitCode(eoiCode, codeSize, out);
     _flushBits(out);
   }

@@ -41,6 +41,7 @@ class ConversationListBloc
 
   final DirectMessageRepository _directMessageRepository;
   final String? _accountId;
+  final Set<String> _openedDuringRequest = <String>{};
   int _requestVersion = 0;
 
   late final StreamSubscription<DirectMessageChange>
@@ -58,6 +59,7 @@ class ConversationListBloc
     ConversationListConversationOpened event,
     Emitter<ConversationListState> emit,
   ) {
+    _openedDuringRequest.add(event.userId);
     emit(
       state.copyWith(
         conversations: List.unmodifiable([
@@ -77,6 +79,7 @@ class ConversationListBloc
     Emitter<ConversationListState> emit,
   ) async {
     final requestVersion = ++_requestVersion;
+    _openedDuringRequest.clear();
     emit(const ConversationListState(status: ConversationListStatus.loading));
     try {
       final page = await _fetchPage(page: 1);
@@ -101,6 +104,7 @@ class ConversationListBloc
     Emitter<ConversationListState> emit,
   ) async {
     final requestVersion = ++_requestVersion;
+    _openedDuringRequest.clear();
     emit(
       state.copyWith(
         refreshStatus: ConversationRefreshStatus.inProgress,
@@ -110,9 +114,7 @@ class ConversationListBloc
     try {
       final page = await _fetchPage(page: 1);
       if (emit.isDone || requestVersion != _requestVersion) return;
-      final conversations = List<DirectMessageConversation>.unmodifiable(
-        page.conversations,
-      );
+      final conversations = _applyOpenedUnreadState(page.conversations);
       emit(
         state.copyWith(
           status: conversations.isEmpty
@@ -201,12 +203,15 @@ class ConversationListBloc
       return;
     }
     final requestVersion = ++_requestVersion;
+    _openedDuringRequest.clear();
     try {
       final page = await _fetchPage(page: 1);
       if (emit.isDone || requestVersion != _requestVersion) return;
-      final conversations = List<DirectMessageConversation>.unmodifiable(
-        page.conversations,
-      );
+      final firstPage = _applyOpenedUnreadState(page.conversations);
+      final hasPaginatedTail = state.conversations.length > _pageSize;
+      final conversations = hasPaginatedTail
+          ? _mergeConversations(firstPage, state.conversations.skip(_pageSize))
+          : firstPage;
       emit(
         state.copyWith(
           status: conversations.isEmpty
@@ -215,8 +220,8 @@ class ConversationListBloc
           refreshStatus: ConversationRefreshStatus.idle,
           loadMoreStatus: ConversationLoadMoreStatus.idle,
           conversations: conversations,
-          hasMore: page.hasMore,
-          nextPage: page.nextPage,
+          hasMore: hasPaginatedTail ? state.hasMore : page.hasMore,
+          nextPage: hasPaginatedTail ? state.nextPage : page.nextPage,
         ),
       );
     } on Object catch (error, stackTrace) {
@@ -251,16 +256,28 @@ class ConversationListBloc
   ConversationListState _stateFromFirstPage(
     DirectMessageConversationPage page,
   ) {
+    final conversations = _applyOpenedUnreadState(page.conversations);
     return ConversationListState(
-      status: page.conversations.isEmpty
+      status: conversations.isEmpty
           ? ConversationListStatus.empty
           : ConversationListStatus.success,
-      conversations: List<DirectMessageConversation>.unmodifiable(
-        page.conversations,
-      ),
+      conversations: conversations,
       hasMore: page.hasMore,
       nextPage: page.nextPage,
     );
+  }
+
+  List<DirectMessageConversation> _applyOpenedUnreadState(
+    Iterable<DirectMessageConversation> conversations,
+  ) {
+    return List<DirectMessageConversation>.unmodifiable([
+      for (final conversation in conversations)
+        if (_openedDuringRequest.contains(conversation.otherUserId) &&
+            conversation.hasUnread)
+          conversation.copyWith(hasUnread: false)
+        else
+          conversation,
+    ]);
   }
 
   List<DirectMessageConversation> _mergeConversations(

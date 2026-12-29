@@ -1,8 +1,7 @@
 import 'dart:async';
 
-import 'package:dan/app/navigation/routes.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -28,23 +27,14 @@ class SettingsPage extends StatelessWidget {
         toolbarHeight: context.appSizing.appBarToolbarHeight,
       ),
       body: SettingsView(
-        onFontSizePressed: () => context.pushNamed<void>(
-          AppRouteName.fontSize,
-          pathParameters: {
-            'userId': GoRouterState.of(context).pathParameters['userId']!,
-          },
-        ),
+        onFontSizePressed: () => context.pushNamed<void>(AppRouteName.fontSize),
         onBlacklistPressed: () =>
             context.pushNamed<void>(AppRouteName.blacklist),
         onAboutPressed: () => _openDocument(context, AppRouteName.about),
         onSwitchAccountPressed: () => showAccountSwitcherSheet(
           context,
-          onAddAccountPressed: () => context.pushNamed<void>(
-            AppRouteName.addAccount,
-            pathParameters: {
-              'userId': GoRouterState.of(context).pathParameters['userId']!,
-            },
-          ),
+          onAddAccountPressed: () =>
+              context.pushNamed<void>(AppRouteName.addAccount),
         ),
         onSignOutPressed: () => unawaited(_showSignOutDialog(context)),
       ),
@@ -52,14 +42,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   void _openDocument(BuildContext context, String routeName) {
-    unawaited(
-      context.pushNamed<void>(
-        routeName,
-        pathParameters: {
-          'userId': GoRouterState.of(context).pathParameters['userId']!,
-        },
-      ),
-    );
+    unawaited(context.pushNamed<void>(routeName));
   }
 
   Future<void> _showSignOutDialog(BuildContext context) {

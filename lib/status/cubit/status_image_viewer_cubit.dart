@@ -13,6 +13,7 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
     : super(const StatusImageViewerState());
 
   final StatusImageActionsService _imageActionsService;
+  bool _isSharing = false;
 
   /// Shares the viewed image through the system share sheet.
   Future<void> shareRequested(
@@ -21,6 +22,7 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
   }) async {
     if (_shouldIgnoreRequest(imageUrl)) return;
 
+    _isSharing = true;
     if (state.action == StatusImageViewerAction.share &&
         state.status == StatusImageViewerActionStatus.failure) {
       emit(const StatusImageViewerState());
@@ -39,6 +41,8 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
           status: StatusImageViewerActionStatus.failure,
         ),
       );
+    } finally {
+      _isSharing = false;
     }
   }
 
@@ -84,6 +88,6 @@ class StatusImageViewerCubit extends Cubit<StatusImageViewerState> {
 
   /// Ignores blank URLs and requests while another action is still running.
   bool _shouldIgnoreRequest(String imageUrl) {
-    return imageUrl.trim().isEmpty || state.isBusy;
+    return imageUrl.trim().isEmpty || state.isBusy || _isSharing;
   }
 }

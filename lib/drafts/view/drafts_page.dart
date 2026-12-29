@@ -33,6 +33,7 @@ class DraftsPage extends StatelessWidget {
         : account.name;
 
     return BlocProvider(
+      key: ValueKey(account?.id),
       create: (context) {
         final cubit = DraftsCubit(
           draftRepository: context.read<StatusDraftRepository>(),

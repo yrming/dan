@@ -363,6 +363,26 @@ void main() {
         verify(() => userApiClient.getNotificationCounts()).called(1);
       });
     });
+
+    group('list cache invalidation', () {
+      test(
+        'does not cache stale user returned by an in-flight list fetch after '
+        'invalidateUser',
+        () async {
+          final completer = Completer<List<UserResponse>>();
+          when(() => userApiClient.getFriends('owner'))
+              .thenAnswer((_) => completer.future);
+
+          final pending = subject.getFriends('owner');
+          subject.invalidateUser(_profile.id);
+          completer.complete([_response]);
+
+          final result = await pending;
+          expect(result, [_profile]);
+          expect(subject.getCachedUser(_profile.id), isNull);
+        },
+      );
+    });
   });
 }
 

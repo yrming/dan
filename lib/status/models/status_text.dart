@@ -151,7 +151,7 @@ class _StatusTextEntity {
 }
 
 final _tagPattern = RegExp(
-  r'#<a href="/q/(?<link>.*?)".?>(?<tag>[\s\S]*?)</a>#',
+  r'#<a href="/q/(?<link>[^"]*)"[^>]*>(?<tag>[\s\S]*?)</a>#',
   caseSensitive: false,
 );
 

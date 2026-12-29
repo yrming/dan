@@ -128,6 +128,13 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
     Emitter<StatusListState> emit,
   ) async {
     final requestVersion = ++_requestVersion;
+    if ((_feed == StatusFeed.search ||
+            _feed == StatusFeed.searchMine ||
+            _feed == StatusFeed.searchUser) &&
+        state.searchQuery.isEmpty) {
+      emit(StatusListState(hasMore: false));
+      return;
+    }
     emit(
       state.copyWith(
         refreshStatus: StatusRefreshStatus.inProgress,
@@ -167,6 +174,9 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
       if (emit.isDone || requestVersion != _requestVersion) return;
       emit(
         state.copyWith(
+          status: state.status == StatusListStatus.loading
+              ? StatusListStatus.failure
+              : state.status,
           refreshStatus: StatusRefreshStatus.failure,
           requestFailureMessage: error is StatusRepositoryApiFailure
               ? error.message
@@ -327,6 +337,7 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
           updatingFavoriteStatusIds: state.updatingFavoriteStatusIds.difference(
             {event.statusId},
           ),
+          actionFailure: null,
           favoriteSuccess: StatusFavoriteSuccess(
             statusId: event.statusId,
             isFavorited: willFavorite,

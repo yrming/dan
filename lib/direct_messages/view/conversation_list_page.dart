@@ -1,5 +1,5 @@
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/direct_messages/bloc/conversation_list_bloc.dart';
 import 'package:dan/direct_messages/view/conversation_list_view.dart';

@@ -329,7 +329,8 @@ class ProfileHeader extends StatelessWidget {
                     ),
                   ),
                 if (onMessagePressed != null) ...[
-                  SizedBox(width: sizing.scaled(AppSpacing.space10)),
+                  if (showFollowActionSkeleton || followActionLabel != null)
+                    SizedBox(width: sizing.scaled(AppSpacing.space10)),
                   Expanded(
                     child: _ProfileMessageAction(onPressed: onMessagePressed!),
                   ),
@@ -410,7 +411,13 @@ class _ProfileFollowAction extends StatelessWidget {
                   Icon(icon, size: sizing.scaled(16)),
                   SizedBox(width: sizing.scaled(AppSpacing.xs)),
                 ],
-                Text(label),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
     );
@@ -446,7 +453,13 @@ class _ProfileMessageAction extends StatelessWidget {
         children: [
           Icon(RemixIcons.send_ins_line, size: sizing.scaled(16)),
           SizedBox(width: sizing.scaled(AppSpacing.xs)),
-          Text(context.l10n.userProfileSendMessageLabel),
+          Flexible(
+            child: Text(
+              context.l10n.userProfileSendMessageLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );

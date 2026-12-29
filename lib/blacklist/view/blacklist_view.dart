@@ -204,6 +204,7 @@ class _BlacklistViewState extends State<BlacklistView> {
   }
 
   Future<void> _confirmRemove(BuildContext context, String userId) {
+    final cubit = context.read<BlacklistCubit>();
     return showAppAlertDialog(
       context,
       title: context.l10n.blacklistRemoveDialogTitle,
@@ -216,7 +217,7 @@ class _BlacklistViewState extends State<BlacklistView> {
       confirmAction: AppDialogAction(
         label: context.l10n.blacklistRemoveDialogConfirmLabel,
         color: context.appColors.destructiveAction,
-        onSubmit: () => context.read<BlacklistCubit>().remove(userId),
+        onSubmit: () => cubit.remove(userId),
         onPressed: () {},
       ),
     );

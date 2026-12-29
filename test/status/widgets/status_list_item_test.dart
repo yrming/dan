@@ -559,7 +559,7 @@ void main() {
       await tester.tap(find.text(_status.author.name));
       await tester.pumpTransition();
 
-      expect(router.state.uri.path, '/${_status.author.id}');
+      expect(router.state.uri.path, '/users/${_status.author.id}');
       expect(router.state.uri.queryParameters, const {
         'presentation': 'pushed',
       });
@@ -593,7 +593,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel(_status.author.name).first);
       await tester.pumpTransition();
 
-      expect(router.state.uri.path, '/${_status.author.id}');
+      expect(router.state.uri.path, '/users/${_status.author.id}');
       expect(find.text('profile-${_status.author.id}'), findsOneWidget);
       expect(
         pushedProfileExtra,

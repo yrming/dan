@@ -19,8 +19,10 @@ class StatusMentionSuggestions extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     required this.child,
+    this.accountId,
     super.key,
   });
+  final String? accountId;
   final StatusComposerTextController controller;
   final FocusNode focusNode;
   final bool enabled;
@@ -50,6 +52,11 @@ class _StatusMentionSuggestionsState extends State<StatusMentionSuggestions> {
   @override
   void didUpdateWidget(StatusMentionSuggestions oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.accountId != widget.accountId) {
+      unawaited(_cubit?.close());
+      _cubit = null;
+      _portal.hide();
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_schedule);
       widget.controller.addListener(_schedule);

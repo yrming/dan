@@ -30,16 +30,21 @@ class AppearanceCubit extends Cubit<AppearanceState> {
 
   /// Reloads the appearance settings from storage.
   Future<void> load() async {
+    if (isClosed) return;
+    final revision = ++_saveRevision;
     emit(state.copyWith(status: AppearanceStatus.loading));
+    final operation = _saveQueue.then((_) => _appearanceRepository.load());
+    _saveQueue = operation.then<void>((_) {}, onError: (Object _) {});
     try {
-      final settings = await _appearanceRepository.load();
+      final settings = await operation;
+      if (revision != _saveRevision) return;
       _persistedSettings = settings;
       if (isClosed) return;
       emit(
         AppearanceState(status: AppearanceStatus.success, settings: settings),
       );
     } on Object {
-      if (isClosed) return;
+      if (isClosed || revision != _saveRevision) return;
       emit(state.copyWith(status: AppearanceStatus.failure));
     }
   }
@@ -67,7 +72,7 @@ class AppearanceCubit extends Cubit<AppearanceState> {
   Future<void> reset() => _save(const AppearanceSettings());
 
   Future<void> _save(AppearanceSettings settings) async {
-    if (settings == state.settings) {
+    if (isClosed || settings == state.settings) {
       return;
     }
 

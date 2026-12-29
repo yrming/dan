@@ -306,8 +306,9 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     var succeeded = false
     try {
       retriever.setDataSource(path)
-      val durationTotalMs =
-        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull() ?: endMs
+      val rawDurationMs =
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull()
+      val durationTotalMs = if (rawDurationMs != null && rawDurationMs > 0) rawDurationMs else endMs
       val rawW =
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
       val rawH =

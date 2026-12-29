@@ -1,4 +1,4 @@
-import 'package:dan/app/navigation/app_shell_tab.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/status/status.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

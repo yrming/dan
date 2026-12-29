@@ -181,6 +181,7 @@ class AuthenticationRepository {
     if (pending == null) {
       throw const OAuthAuthorizationNotStartedFailure();
     }
+    final generation = _oauthGeneration;
     _pendingOAuthAuthorization = null;
 
     try {
@@ -214,6 +215,9 @@ class AuthenticationRepository {
         pending.requestToken,
         verifier: verifier == null || verifier.isEmpty ? null : verifier,
       );
+      if (generation != _oauthGeneration) {
+        throw const OAuthAuthorizationNotStartedFailure();
+      }
       final token = tokenData['oauth_token'];
       final tokenSecret = tokenData['oauth_token_secret'];
       if (token == null ||
@@ -223,13 +227,16 @@ class AuthenticationRepository {
         throw const MalformedAuthenticationResponseFailure();
       }
 
-      return await _enqueueMutation(
-        () => _verifyAndPersistAccount(
+      return await _enqueueMutation(() {
+        if (generation != _oauthGeneration) {
+          throw const OAuthAuthorizationNotStartedFailure();
+        }
+        return _verifyAndPersistAccount(
           client: pending.client,
           token: token,
           tokenSecret: tokenSecret,
-        ),
-      );
+        );
+      });
     } on AuthenticationFailure {
       rethrow;
     } on fanfou.FanfouApiException catch (error) {
@@ -353,6 +360,7 @@ class AuthenticationRepository {
   Future<void> removeAllAccounts() => _enqueueMutation(_removeAllAccounts);
 
   Future<void> _removeAllAccounts() async {
+    cancelOAuthAuthorization();
     try {
       await _sessionStorage.clear();
     } on Object catch (_) {

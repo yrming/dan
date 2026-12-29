@@ -143,12 +143,20 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
         ),
       );
       if (!isClosed) {
+        final updatedPhoto = state.photo == null
+            ? null
+            : StatusComposerPhoto(
+                path: saved.photoPath ?? state.photo!.path,
+                bytes: state.photo!.bytes,
+              );
         emit(
           state.copyWith(
             editingDraftId: saved.id,
             savedContent: state.content,
-            savedPhoto: state.photo,
-            clearSavedPhoto: state.photo == null,
+            photo: updatedPhoto,
+            clearPhoto: updatedPhoto == null,
+            savedPhoto: updatedPhoto,
+            clearSavedPhoto: updatedPhoto == null,
             draftCount: wasNew ? state.draftCount + 1 : state.draftCount,
             draftStatus: StatusDraftStatus.idle,
           ),
@@ -354,6 +362,7 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
       if (state.photo case final photo?) {
         await _statusRepository.createPhotoStatus(
           photoPath: photo.path,
+          photoBytes: photo.bytes,
           text: content,
         );
       } else {

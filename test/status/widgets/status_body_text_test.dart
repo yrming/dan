@@ -46,7 +46,7 @@ void main() {
       _tapSpan(tester, '@user_a');
       await tester.pumpAndSettle();
 
-      expect(router.state.uri.path, '/user-id');
+      expect(router.state.uri.path, '/users/user-id');
       expect(router.state.uri.queryParameters, const {
         'presentation': 'pushed',
       });

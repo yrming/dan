@@ -69,11 +69,15 @@ class BlacklistCubit extends Cubit<BlacklistState> {
   new({required this._repository}) : super(const BlacklistState());
 
   final UserRepository _repository;
+  final Set<String> _removedIds = <String>{};
+  int _removedSinceLastFetch = 0;
   int _nextPage = 1;
   bool _requestInFlight = false;
 
   Future<void> load() async {
-    if (isClosed || _requestInFlight) return;
+    if (isClosed || _requestInFlight || state.removingIds.isNotEmpty) return;
+    _removedIds.clear();
+    _removedSinceLastFetch = 0;
     _nextPage = 1;
     await _loadPage(initial: true);
   }
@@ -84,12 +88,17 @@ class BlacklistCubit extends Cubit<BlacklistState> {
     try {
       await _repository.removeBlockedUser(userId);
       if (isClosed) return;
-      emit(
-        state.copyWith(
-          users: state.users.where((user) => user.id != userId).toList(),
-          removingIds: {...state.removingIds}..remove(userId),
-        ),
-      );
+      _removedIds.add(userId);
+      _removedSinceLastFetch += 1;
+      final remaining = state.users.where((user) => user.id != userId).toList();
+      final nextRemovingIds = {...state.removingIds}..remove(userId);
+      emit(state.copyWith(users: remaining, removingIds: nextRemovingIds));
+      if (remaining.isEmpty &&
+          state.hasMore &&
+          !_requestInFlight &&
+          nextRemovingIds.isEmpty) {
+        await load();
+      }
     } on Object catch (error) {
       if (isClosed) return;
       emit(
@@ -126,21 +135,33 @@ class BlacklistCubit extends Cubit<BlacklistState> {
         hasMore: initial || state.hasMore,
       ),
     );
+    final requestPage = !initial && _removedSinceLastFetch > 0 && _nextPage > 1
+        ? (_nextPage -
+                  (_removedSinceLastFetch +
+                          UserRepository.relationPageSize -
+                          1) ~/
+                      UserRepository.relationPageSize)
+              .clamp(1, _nextPage)
+        : _nextPage;
+    final removedCountAtStart = _removedSinceLastFetch;
     try {
-      final users = await _repository.getBlockedUsers(page: _nextPage);
+      final users = await _repository.getBlockedUsers(page: requestPage);
       if (isClosed) return;
+      _removedSinceLastFetch = (_removedSinceLastFetch - removedCountAtStart)
+          .clamp(0, _removedSinceLastFetch);
       final byId = <String, UserProfile>{
         if (!initial)
           for (final user in state.users) user.id: user,
-        for (final user in users) user.id: user,
+        for (final user in users)
+          if (!_removedIds.contains(user.id)) user.id: user,
       };
-      _nextPage++;
+      _nextPage = requestPage + 1;
       emit(
         state.copyWith(
           status: BlacklistStatus.success,
           users: byId.values.toList(growable: false),
           loadingMore: false,
-          hasMore: users.length == UserRepository.relationPageSize,
+          hasMore: users.length >= UserRepository.relationPageSize,
         ),
       );
     } on Object catch (error) {

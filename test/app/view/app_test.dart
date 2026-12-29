@@ -12,7 +12,6 @@ import 'package:dan/app/theme/app_colors.dart';
 import 'package:dan/app/theme/app_style.dart';
 import 'package:dan/app/view/app_shell.dart';
 import 'package:dan/app/view/app_shell_app_bar.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/appearance/appearance.dart';
 import 'package:dan/authentication/authentication.dart';
@@ -268,12 +267,7 @@ void main() {
           );
           if (isAddingAccount) {
             final context = tester.element(find.byType(AppShell));
-            unawaited(
-              context.pushNamed<void>(
-                AppRouteName.addAccount,
-                pathParameters: {'userId': _account.id},
-              ),
-            );
+            unawaited(context.pushNamed<void>(AppRouteName.addAccount));
             await pumpNavigation(tester);
           }
           final context = tester.element(find.byType(LoginView));
@@ -521,7 +515,7 @@ void main() {
     });
 
     test('defines user profile as an independent resource route', () {
-      expect(AppRoutePath.userProfile, '/:userId');
+      expect(AppRoutePath.userProfile, '/users/:userId');
     });
 
     test('defines the active account as a shell tab route', () {
@@ -860,6 +854,7 @@ void main() {
       when(
         () => statusRepository.createPhotoStatus(
           photoPath: photo.path,
+          photoBytes: photo.bytes,
           text: '配图文字',
         ),
       ).thenAnswer((_) async => _homeStatusWithPhoto);
@@ -887,6 +882,7 @@ void main() {
       verify(
         () => statusRepository.createPhotoStatus(
           photoPath: photo.path,
+          photoBytes: photo.bytes,
           text: '配图文字',
         ),
       ).called(1);
@@ -1088,6 +1084,7 @@ void main() {
               verifyNever(
                 () => statusRepository.createPhotoStatus(
                   photoPath: any(named: 'photoPath'),
+                  photoBytes: any(named: 'photoBytes'),
                   text: any(named: 'text'),
                 ),
               );
@@ -1300,7 +1297,7 @@ void main() {
       expect(find.byType(FontSizePage), findsOneWidget);
       expect(
         GoRouter.of(tester.element(find.byType(FontSizePage))).state.uri.path,
-        '/${_account.id}/settings/font-size',
+        '/settings/font-size',
       );
       expect(find.byType(Slider), findsOneWidget);
       await tester.tap(find.byType(BackButton));
@@ -1431,7 +1428,7 @@ void main() {
 
       expect(find.byType(UserProfilePage), findsOneWidget);
       expect(find.byType(UserProfileView), findsOneWidget);
-      expect(GoRouter.of(context).state.uri.path, '/${_author.id}');
+      expect(GoRouter.of(context).state.uri.path, '/users/${_author.id}');
       expect(find.text(context.l10n.userProfilePageTitle), findsNothing);
       expect(find.byType(BackButton), findsOneWidget);
     });
@@ -1647,7 +1644,7 @@ void main() {
         expect(find.byType(AppSubpageAppBar), findsOneWidget);
         expect(find.byType(BackButton), findsOneWidget);
         expect(find.byType(AppBottomNavigationBar), findsNothing);
-        expect(router.state.uri.path, '/${_account.id}');
+        expect(router.state.uri.path, '/users/${_account.id}');
         expect(router.state.uri.queryParameters, const {
           'presentation': 'pushed',
         });
@@ -1739,7 +1736,7 @@ void main() {
             .state
             .uri
             .path,
-        '/${_author.id}',
+        '/users/${_author.id}',
       );
       expect(find.byType(BackButton), findsOneWidget);
       expect(
@@ -1776,7 +1773,7 @@ void main() {
             .state
             .uri
             .path,
-        '/${_mentionedProfile.id}',
+        '/users/${_mentionedProfile.id}',
       );
       expect(
         find.byType(StatusDetailPage, skipOffstage: false),

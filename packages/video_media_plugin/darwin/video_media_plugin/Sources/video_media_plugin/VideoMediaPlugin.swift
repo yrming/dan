@@ -360,7 +360,11 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
     let safeFps = max(1, fps)
     let stepMs = 1000.0 / Double(safeFps)
     let frameCount = max(1, Int((Double(durationMs) / stepMs).rounded()))
-    let assetDurationMs = Int((CMTimeGetSeconds(duration) * 1000.0).rounded())
+    let durationSeconds = CMTimeGetSeconds(duration)
+    let assetDurationMs =
+      (durationSeconds.isFinite && durationSeconds > 0)
+      ? Int((durationSeconds * 1000.0).rounded())
+      : 0
     let clampedAssetEndMs = assetDurationMs > 0 ? assetDurationMs - 1 : endMs - 1
     let maxTimeMs = max(startMs, min(endMs - 1, clampedAssetEndMs))
 

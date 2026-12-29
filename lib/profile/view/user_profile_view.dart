@@ -49,17 +49,21 @@ class _UserProfileViewState extends State<UserProfileView> {
     super.initState();
     // A cached or synchronously failed request can finish before the listener
     // subscribes. Show its feedback once the scaffold is ready.
-    if (context.read<UserProfileCubit>().state is UserProfileLoadFailure) {
+    if (context.read<UserProfileCubit>().state
+        case final UserProfileLoadFailure failure) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted &&
-            context.read<UserProfileCubit>().state is UserProfileLoadFailure) {
-          _showLoadFailure(context);
+        if (!mounted) return;
+        if (context.read<UserProfileCubit>().state
+            case final UserProfileLoadFailure latest
+            when latest.profile != null) {
+          _showLoadFailure(context, message: latest.message ?? failure.message);
         }
       });
     }
   }
 
-  void _showLoadFailure(BuildContext context) => showAppFailureToast(context);
+  void _showLoadFailure(BuildContext context, {String? message}) =>
+      showAppFailureToast(context, message: message);
 
   @override
   void didChangeDependencies() {
@@ -103,9 +107,19 @@ class _UserProfileViewState extends State<UserProfileView> {
     return BlocConsumer<UserProfileCubit, UserProfileState>(
       listenWhen: (previous, current) =>
           previous is! UserProfileLoadFailure &&
-          current is UserProfileLoadFailure,
-      listener: (context, state) => _showLoadFailure(context),
+          current is UserProfileLoadFailure &&
+          current.profile != null,
+      listener: (context, state) => _showLoadFailure(
+        context,
+        message: (state as UserProfileLoadFailure).message,
+      ),
       builder: (context, state) {
+        if (state is UserProfileLoadFailure && state.profile == null) {
+          return AppRetryView(
+            message: state.message,
+            onRetry: () => unawaited(context.read<UserProfileCubit>().load()),
+          );
+        }
         final profile =
             state.profile ??
             UserProfile(id: widget.userId, name: '', screenName: widget.userId);
@@ -140,7 +154,7 @@ class _ProfileContent extends StatelessWidget {
     final isLocked =
         !isCurrentUser &&
         profile.protected == true &&
-        profile.following == false;
+        profile.following != true;
     final success = state is UserProfileLoadSuccess
         ? state as UserProfileLoadSuccess
         : null;
@@ -300,7 +314,9 @@ class _ProfileContent extends StatelessWidget {
 
   void _openEntry(BuildContext context, bool isLocked, VoidCallback navigate) {
     if (isLocked) {
-      _showProtectedContentDialog(context);
+      if (state is UserProfileLoadSuccess) {
+        _showProtectedContentDialog(context);
+      }
       return;
     }
     navigate();
@@ -326,6 +342,7 @@ class _ProfileContent extends StatelessWidget {
   }
 
   void _showProtectedContentDialog(BuildContext context) {
+    final cubit = context.read<UserProfileCubit>();
     final followLabel = switch (profile.gender?.trim()) {
       '男' => context.l10n.userProfileProtectedDialogFollowMaleLabel,
       '女' => context.l10n.userProfileProtectedDialogFollowFemaleLabel,
@@ -344,8 +361,7 @@ class _ProfileContent extends StatelessWidget {
         confirmAction: AppDialogAction(
           label: followLabel,
           color: context.appColors.wechatLinkText!,
-          onPressed: () =>
-              unawaited(context.read<UserProfileCubit>().toggleFollowing()),
+          onPressed: () => unawaited(cubit.toggleFollowing()),
         ),
       ),
     );
@@ -357,10 +373,13 @@ class _ProfileContent extends StatelessWidget {
       unawaited(cubit.toggleFollowing());
       return;
     }
+    final displayName = profile.name.isEmpty
+        ? profile.screenName
+        : profile.name;
     unawaited(
       showAppAlertDialog(
         context,
-        title: context.l10n.followActionUnfollowDialogTitle(profile.name),
+        title: context.l10n.followActionUnfollowDialogTitle(displayName),
         content: context.l10n.confirmationDialogContent,
         cancelAction: AppDialogAction(
           label: context.l10n.signOutDialogCancelLabel,

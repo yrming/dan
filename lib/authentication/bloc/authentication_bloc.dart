@@ -1,5 +1,6 @@
 import 'package:authentication_repository/authentication_repository.dart';
 import 'package:bloc/bloc.dart';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 
 part 'authentication_event.dart';
@@ -14,9 +15,18 @@ class AuthenticationBloc
   }
 
   new _(this._authenticationRepository) : super(const AuthenticationInitial()) {
-    on<AuthenticationSubscriptionRequested>(_onSubscriptionRequested);
-    on<AuthenticationSignOutRequested>(_onSignOutRequested);
-    on<AuthenticationAccountSwitchRequested>(_onAccountSwitchRequested);
+    on<AuthenticationSubscriptionRequested>(
+      _onSubscriptionRequested,
+      transformer: restartable(),
+    );
+    on<AuthenticationSignOutRequested>(
+      _onSignOutRequested,
+      transformer: sequential(),
+    );
+    on<AuthenticationAccountSwitchRequested>(
+      _onAccountSwitchRequested,
+      transformer: sequential(),
+    );
   }
 
   final AuthenticationRepository _authenticationRepository;

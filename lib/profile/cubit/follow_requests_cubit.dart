@@ -84,11 +84,15 @@ class FollowRequestsCubit extends Cubit<FollowRequestsState> {
   new({required this._repository}) : super(FollowRequestsState());
 
   final UserRepository _repository;
+  final Set<String> _resolvedIds = <String>{};
+  int _resolvedSinceLastFetch = 0;
   int _nextPage = 1;
   bool _requestInFlight = false;
 
   Future<void> load() async {
     if (isClosed || _requestInFlight || state.updatingIds.isNotEmpty) return;
+    _resolvedIds.clear();
+    _resolvedSinceLastFetch = 0;
     _nextPage = 1;
     await _loadPage(initial: true);
   }
@@ -129,14 +133,24 @@ class FollowRequestsCubit extends Cubit<FollowRequestsState> {
         await _repository.ignoreFollowRequest(userId);
       }
       if (isClosed) return;
+      _resolvedIds.add(userId);
+      _resolvedSinceLastFetch += 1;
+      final remaining = state.users.where((user) => user.id != userId).toList();
+      final nextUpdatingIds = {...state.updatingIds}..remove(userId);
       emit(
         state.copyWith(
-          users: state.users.where((user) => user.id != userId).toList(),
-          updatingIds: {...state.updatingIds}..remove(userId),
+          users: remaining,
+          updatingIds: nextUpdatingIds,
           updatingActions: {...state.updatingActions}..remove(userId),
           actionSuccessCount: state.actionSuccessCount + 1,
         ),
       );
+      if (remaining.isEmpty &&
+          state.hasMore &&
+          !_requestInFlight &&
+          nextUpdatingIds.isEmpty) {
+        await load();
+      }
     } on Object catch (error) {
       if (isClosed) return;
       emit(
@@ -164,15 +178,27 @@ class FollowRequestsCubit extends Cubit<FollowRequestsState> {
         loadingMore: !initial,
       ),
     );
+    final requestPage = !initial && _resolvedSinceLastFetch > 0 && _nextPage > 1
+        ? (_nextPage -
+                  (_resolvedSinceLastFetch +
+                          UserRepository.relationPageSize -
+                          1) ~/
+                      UserRepository.relationPageSize)
+              .clamp(1, _nextPage)
+        : _nextPage;
+    final resolvedCountAtStart = _resolvedSinceLastFetch;
     try {
-      final users = await _repository.getFollowRequests(page: _nextPage);
+      final users = await _repository.getFollowRequests(page: requestPage);
       if (isClosed) return;
+      _resolvedSinceLastFetch = (_resolvedSinceLastFetch - resolvedCountAtStart)
+          .clamp(0, _resolvedSinceLastFetch);
       final byId = <String, UserProfile>{
         if (!initial)
           for (final user in state.users) user.id: user,
-        for (final user in users) user.id: user,
+        for (final user in users)
+          if (!_resolvedIds.contains(user.id)) user.id: user,
       };
-      _nextPage++;
+      _nextPage = requestPage + 1;
       emit(
         state.copyWith(
           users: byId.values.toList(),

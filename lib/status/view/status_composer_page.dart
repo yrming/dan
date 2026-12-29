@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:authentication_repository/authentication_repository.dart';
-import 'package:dan/app/navigation/routes.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -71,6 +70,7 @@ class StatusComposerPage extends StatelessWidget {
       ],
     ];
     return BlocProvider(
+      key: ValueKey(account?.id),
       create: (context) {
         final cubit = StatusComposerCubit(
           statusRepository: context.read<StatusRepository>(),
@@ -434,6 +434,7 @@ class _StatusComposerViewState extends State<StatusComposerView> {
                                           AlignmentDirectional.centerStart,
                                       heightFactor: 1,
                                       child: StatusMentionSuggestions(
+                                        accountId: widget.accountId,
                                         controller: _controller,
                                         focusNode: _textFocusNode,
                                         enabled:

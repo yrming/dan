@@ -772,48 +772,70 @@ void main() {
     });
 
     group('load failure feedback', () {
-      for (final profile in [null, _profile]) {
-        testWidgets('shows a transient toast when loading fails '
-            'with cached profile=${profile != null}', (tester) async {
-          final states = StreamController<UserProfileState>();
-          addTearDown(states.close);
-          final loading = UserProfileLoadInProgress(profile: profile);
-          whenListen(userProfileCubit, states.stream, initialState: loading);
-          when(() => userProfileCubit.load()).thenAnswer((_) async {});
-          await tester.pumpApp(
-            Scaffold(
-              body: BlocProvider.value(
-                value: userProfileCubit,
-                child: const UserProfileView(userId: 'user-a'),
-              ),
+      testWidgets('shows a transient toast when loading fails '
+          'with a cached profile', (tester) async {
+        final states = StreamController<UserProfileState>();
+        addTearDown(states.close);
+        const loading = UserProfileLoadInProgress(profile: _profile);
+        whenListen(userProfileCubit, states.stream, initialState: loading);
+        when(() => userProfileCubit.load()).thenAnswer((_) async {});
+        await tester.pumpApp(
+          Scaffold(
+            body: BlocProvider.value(
+              value: userProfileCubit,
+              child: const UserProfileView(userId: 'user-a'),
             ),
-          );
-          final context = tester.element(find.byType(UserProfileView));
-          expect(find.text(context.l10n.retryPageMessage), findsNothing);
+          ),
+        );
+        final context = tester.element(find.byType(UserProfileView));
+        expect(find.text(context.l10n.retryPageMessage), findsNothing);
 
-          states.add(UserProfileLoadFailure(profile: profile));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
+        states.add(const UserProfileLoadFailure(profile: _profile));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-          expect(find.text(context.l10n.retryPageMessage), findsOneWidget);
-          expect(find.byType(AppRetryView), findsNothing);
-          if (profile != null) {
-            expect(find.text(profile.name), findsOneWidget);
-            expect(find.byType(ProfileMenuSection), findsOneWidget);
-          }
+        expect(find.text(context.l10n.retryPageMessage), findsOneWidget);
+        expect(find.byType(AppRetryView), findsNothing);
+        expect(find.text(_profile.name), findsOneWidget);
+        expect(find.byType(ProfileMenuSection), findsOneWidget);
 
-          verifyNever(() => userProfileCubit.load());
-          await tester.pumpToastDismissal();
-          expect(find.text(context.l10n.retryPageMessage), findsNothing);
+        verifyNever(() => userProfileCubit.load());
+        await tester.pumpToastDismissal();
+        expect(find.text(context.l10n.retryPageMessage), findsNothing);
 
-          states
-            ..add(loading)
-            ..add(UserProfileLoadFailure(profile: profile));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
-          expect(find.text(context.l10n.retryPageMessage), findsOneWidget);
-        });
-      }
+        states
+          ..add(loading)
+          ..add(const UserProfileLoadFailure(profile: _profile));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(context.l10n.retryPageMessage), findsOneWidget);
+      });
+
+      testWidgets('shows a retry view when loading fails without a profile', (
+        tester,
+      ) async {
+        final states = StreamController<UserProfileState>();
+        addTearDown(states.close);
+        const loading = UserProfileLoadInProgress();
+        whenListen(userProfileCubit, states.stream, initialState: loading);
+        when(() => userProfileCubit.load()).thenAnswer((_) async {});
+        await tester.pumpApp(
+          Scaffold(
+            body: BlocProvider.value(
+              value: userProfileCubit,
+              child: const UserProfileView(userId: 'user-a'),
+            ),
+          ),
+        );
+
+        states.add(const UserProfileLoadFailure(message: '用户不存在'));
+        await tester.pump();
+
+        expect(find.byType(AppRetryView), findsOneWidget);
+        expect(find.text('用户不存在'), findsOneWidget);
+        await tester.tap(find.byType(FilledButton));
+        verify(() => userProfileCubit.load()).called(1);
+      });
     });
   });
 }

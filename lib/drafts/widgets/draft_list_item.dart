@@ -202,9 +202,10 @@ class _DraftLocalPhotoState extends State<_DraftLocalPhoto> {
         info.image.height.toDouble(),
       );
       info.dispose();
+      _removeImageListener();
       if (!mounted || _imageSize == size) return;
       setState(() => _imageSize = size);
-    }, onError: (_, _) {});
+    }, onError: (_, _) => _removeImageListener());
     _imageStream = stream;
     _imageListener = listener;
     stream.addListener(listener);

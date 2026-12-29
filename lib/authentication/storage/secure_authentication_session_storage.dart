@@ -27,7 +27,7 @@ final class SecureAuthenticationSessionStorage
        _secureStorage = secureStorage ?? defaultSecureStorage,
        _clearSecretsOnFreshInstall =
            clearSecretsOnFreshInstall ??
-           defaultTargetPlatform == TargetPlatform.iOS;
+           (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Default platform options for OAuth credential encryption.
   ///

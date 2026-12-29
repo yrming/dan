@@ -87,10 +87,7 @@ class _AppShellState extends State<AppShell> {
                         toolbarHeight: sizing.appBarToolbarHeight,
                         directMessagesCount: directMessagesCount,
                         onMineSettingsPressed: () => unawaited(
-                          context.pushNamed<void>(
-                            AppRouteName.settings,
-                            pathParameters: {'userId': widget.activeUserId},
-                          ),
+                          context.pushNamed<void>(AppRouteName.settings),
                         ),
                         onMineSearchPressed: () => unawaited(
                           context.pushNamed<void>(

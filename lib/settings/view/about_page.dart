@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dan/app/configuration/configuration.dart';
-import 'package:dan/app/navigation/routes.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/settings/view/about_view.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -25,13 +25,6 @@ class AboutPage extends StatelessWidget {
   }
 
   void _openDocument(BuildContext context, String routeName) {
-    unawaited(
-      context.pushNamed<void>(
-        routeName,
-        pathParameters: {
-          'userId': GoRouterState.of(context).pathParameters['userId']!,
-        },
-      ),
-    );
+    unawaited(context.pushNamed<void>(routeName));
   }
 }

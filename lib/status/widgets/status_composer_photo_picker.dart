@@ -67,11 +67,12 @@ class _StatusComposerPhotoPickerState extends State<StatusComposerPhotoPicker> {
           info.image.height.toDouble(),
         );
         info.dispose();
+        _removeImageListener();
         if (!mounted || _imageSize == size) return;
         setState(() => _imageSize = size);
       },
       // Image.memory below renders the failure state.
-      onError: (_, _) {},
+      onError: (_, _) => _removeImageListener(),
     );
     _imageStream = stream;
     _imageListener = listener;

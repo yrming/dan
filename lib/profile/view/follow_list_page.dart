@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/profile/cubit/follow_list_cubit.dart';

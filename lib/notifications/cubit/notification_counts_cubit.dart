@@ -14,7 +14,7 @@ class NotificationCountsCubit extends Cubit<NotificationCountsState> {
 
   /// Loads counters when the authenticated account changes.
   Future<void> accountChanged(String accountId) async {
-    if (_activeAccountId == accountId) return;
+    if (isClosed || _activeAccountId == accountId) return;
     _activeAccountId = accountId;
     final requestVersion = ++_requestVersion;
     emit(const NotificationCountsLoadInProgress());
@@ -46,6 +46,7 @@ class NotificationCountsCubit extends Cubit<NotificationCountsState> {
 
   /// Clears counters when there is no authenticated account.
   void reset() {
+    if (isClosed) return;
     _activeAccountId = null;
     _requestVersion++;
     emit(const NotificationCountsInitial());

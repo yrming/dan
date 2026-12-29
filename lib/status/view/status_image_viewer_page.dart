@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dan/app/navigation/routes.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -675,7 +675,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       listenWhen: (previous, current) =>
           widget.isActive &&
           previous.status != current.status &&
-          current.status != StatusImageViewerActionStatus.inProgress,
+          (current.status == StatusImageViewerActionStatus.success ||
+              current.status == StatusImageViewerActionStatus.failure),
       listener: (context, state) {
         showAppToast(
           context,

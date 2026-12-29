@@ -1,6 +1,7 @@
 /// Shared application widgets.
 library;
 
+export '../view/app_subpage_app_bar.dart';
 export 'app_action_sheet.dart';
 export 'app_alert_dialog.dart';
 export 'app_bottom_navigation_bar.dart';

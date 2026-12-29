@@ -274,6 +274,70 @@ void main() {
       );
 
       blocTest<StatusComposerCubit, StatusComposerState>(
+        'updates photo and savedPhoto paths to the durable path returned by '
+        'draft storage',
+        setUp: () =>
+            when(() => drafts.save(any(), any()))
+                .thenAnswer((invocation) async {
+                  final input =
+                      invocation.positionalArguments[1]
+                          as status_repository.StatusDraft;
+                  return status_repository.StatusDraft(
+                    id: 'draft-1',
+                    content: input.content,
+                    updatedAt: savedAt,
+                    photoPath: '/drafts/attachment_new.png',
+                    photoBytes: input.photoBytes,
+                  );
+                }),
+        build: buildDraftSubject,
+        seed: () {
+          final oldPhoto = StatusComposerPhoto(
+            path: '/drafts/attachment_old.png',
+            bytes: Uint8List.fromList([1, 2, 3]),
+          );
+          return StatusComposerState(
+            content: '带图更新',
+            savedContent: '旧内容',
+            editingDraftId: 'draft-1',
+            photo: oldPhoto,
+            savedPhoto: oldPhoto,
+            draftCount: 1,
+          );
+        },
+        act: (cubit) => cubit.saveDraft(),
+        expect: () {
+          final oldPhoto = StatusComposerPhoto(
+            path: '/drafts/attachment_old.png',
+            bytes: Uint8List.fromList([1, 2, 3]),
+          );
+          final newPhoto = StatusComposerPhoto(
+            path: '/drafts/attachment_new.png',
+            bytes: Uint8List.fromList([1, 2, 3]),
+          );
+          return [
+            StatusComposerState(
+              content: '带图更新',
+              savedContent: '旧内容',
+              editingDraftId: 'draft-1',
+              photo: oldPhoto,
+              savedPhoto: oldPhoto,
+              draftCount: 1,
+              draftStatus: StatusDraftStatus.saving,
+            ),
+            StatusComposerState(
+              content: '带图更新',
+              savedContent: '带图更新',
+              editingDraftId: 'draft-1',
+              photo: newPhoto,
+              savedPhoto: newPhoto,
+              draftCount: 1,
+            ),
+          ];
+        },
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
         'deletes the open draft when emptied',
         build: buildDraftSubject,
         seed: () => const StatusComposerState(
@@ -552,6 +616,7 @@ void main() {
             when(
               () => statusRepository.createPhotoStatus(
                 photoPath: photo.path,
+                photoBytes: photo.bytes,
                 text: '草稿',
               ),
             ).thenThrow(
@@ -677,6 +742,7 @@ void main() {
           setUp: () => when(
             () => statusRepository.createPhotoStatus(
               photoPath: photo.path,
+              photoBytes: photo.bytes,
               text: text,
             ),
           ).thenAnswer((_) => upload.future),
@@ -708,6 +774,7 @@ void main() {
             verify(
               () => statusRepository.createPhotoStatus(
                 photoPath: photo.path,
+                photoBytes: photo.bytes,
                 text: text,
               ),
             ).called(1);
@@ -724,6 +791,7 @@ void main() {
           when(
             () => statusRepository.createPhotoStatus(
               photoPath: photo.path,
+              photoBytes: photo.bytes,
               text: '草稿',
             ),
           ).thenAnswer((_) async {

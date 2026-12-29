@@ -4,7 +4,6 @@ import 'package:authentication_repository/authentication_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dan/app/navigation/routes.dart';
 import 'package:dan/app/theme/theme.dart';
-import 'package:dan/app/view/app_subpage_app_bar.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/direct_messages/direct_messages.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -97,21 +96,41 @@ void main() {
     }
 
     group('profile load failure', () {
-      for (final userId in [_account.id, 'another-user']) {
-        testWidgets('shows a transient toast for $userId', (tester) async {
-          when(() => userRepository.getUser(userId))
-              .thenThrow(Exception('Profile unavailable'));
+      testWidgets('shows a transient toast when fallback profile exists', (
+        tester,
+      ) async {
+        when(() => userRepository.getUser(_account.id))
+            .thenThrow(Exception('Profile unavailable'));
 
-          await pumpPage(tester, userId);
-          await tester.pumpTransition();
-          final context = tester.element(find.byType(UserProfileView));
-          expect(find.text(context.l10n.retryPageMessage), findsOneWidget);
+        await pumpPage(tester, _account.id);
+        await tester.pumpTransition();
+        final context = tester.element(find.byType(UserProfileView));
+        expect(find.text(context.l10n.retryPageMessage), findsOneWidget);
 
-          await tester.pumpToastDismissal();
-          expect(find.text(context.l10n.retryPageMessage), findsNothing);
-          verify(() => userRepository.getUser(userId)).called(1);
-        });
-      }
+        await tester.pumpToastDismissal();
+        expect(find.text(context.l10n.retryPageMessage), findsNothing);
+        verify(() => userRepository.getUser(_account.id)).called(1);
+      });
+
+      testWidgets('shows a retry view when no profile is available', (
+        tester,
+      ) async {
+        when(() => userRepository.getUser('another-user'))
+            .thenThrow(Exception('Profile unavailable'));
+
+        await pumpPage(tester, 'another-user');
+        await tester.pumpTransition();
+        expect(find.byType(AppRetryView), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(
+                find.widgetWithIcon(IconButton, RemixIcons.more_line),
+              )
+              .onPressed,
+          isNull,
+        );
+        verify(() => userRepository.getUser('another-user')).called(1);
+      });
     });
 
     testWidgets('renders the shared profile view for the active account', (
@@ -497,6 +516,7 @@ void main() {
       tester,
     ) async {
       await pumpPage(tester, 'another-user');
+      await tester.pump();
 
       final pageContext = tester.element(find.byType(UserProfilePage));
       final moreIconFinder = find.byIcon(RemixIcons.more_line);

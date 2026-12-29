@@ -8,7 +8,6 @@ import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/appearance/appearance.dart';
 import 'package:dan/authentication/authentication.dart';
-import 'package:dan/l10n/gen/app_localizations.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/notifications/notifications.dart';
 import 'package:dan/status/status.dart';
@@ -105,6 +104,7 @@ class _AppViewState extends State<AppView> {
   late GoRouter _router;
   late final GoRouterRefreshStream _routerRefreshStream;
   late final AppLifecycleListener _lifecycleListener;
+  final List<GoRouter> _routersPendingDisposal = <GoRouter>[];
   String? _lastActiveAccountId;
 
   @override
@@ -118,6 +118,13 @@ class _AppViewState extends State<AppView> {
       refreshListenable: _routerRefreshStream,
     );
     _lifecycleListener = AppLifecycleListener(onResume: _handleAppResumed);
+    if (_lastActiveAccountId != null) {
+      unawaited(
+        context.read<NotificationCountsCubit>().accountChanged(
+          _lastActiveAccountId!,
+        ),
+      );
+    }
   }
 
   void _handleAppResumed() {
@@ -131,11 +138,14 @@ class _AppViewState extends State<AppView> {
       authenticationBloc,
       refreshListenable: _routerRefreshStream,
     );
+    _routersPendingDisposal.add(previousRouter);
     setState(() {
       _router = nextRouter;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      previousRouter.dispose();
+      if (_routersPendingDisposal.remove(previousRouter)) {
+        previousRouter.dispose();
+      }
     });
   }
 
@@ -143,6 +153,10 @@ class _AppViewState extends State<AppView> {
   void dispose() {
     _lifecycleListener.dispose();
     _router.dispose();
+    for (final router in _routersPendingDisposal) {
+      router.dispose();
+    }
+    _routersPendingDisposal.clear();
     _routerRefreshStream.dispose();
     super.dispose();
   }
@@ -171,7 +185,6 @@ class _AppViewState extends State<AppView> {
                 previousAccountId != null &&
                 accountId != previousAccountId) {
               _replaceRouter();
-              _router.go(AppRoutePath.home);
             }
           },
         ),

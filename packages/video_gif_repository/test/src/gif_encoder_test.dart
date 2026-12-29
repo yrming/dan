@@ -223,6 +223,36 @@ void main() {
       expect(decoded, isNotNull);
       expect(decoded!.numFrames, equals(frameCount));
     });
+
+    test(
+      'emits eoiCode at bumped codeSize when LZW ends on exact boundary',
+      () {
+        // With maxColors = 127 (minCodeSize = 7), 127 distinct pixel pairs
+        // produce 126 misses, ending at nextCode == 256 (8->9 bit edge).
+        const width = 127;
+        const height = 1;
+        final packed = Uint8List(width * height * 3);
+        for (var i = 0; i < width; i++) {
+          packed[i * 3] = (i * 2) % 256;
+          packed[i * 3 + 1] = (i * 5) % 256;
+          packed[i * 3 + 2] = (i * 7) % 256;
+        }
+
+        final encoded = VideoGifEncoder.encode(
+          packedRgbFrames: packed,
+          width: width,
+          height: height,
+          frameDelaysCs: const [10],
+          maxColors: 127,
+          temporalThreshold: 0,
+        );
+
+        final decoded = img.decodeGif(encoded.bytes);
+        expect(decoded, isNotNull);
+        expect(decoded!.width, equals(width));
+        expect(decoded.height, equals(height));
+      },
+    );
   });
 }
 

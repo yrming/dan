@@ -128,5 +128,11 @@ final class UserProfileLoadSuccess extends UserProfileState {
 /// Profile loading failed.
 final class UserProfileLoadFailure extends UserProfileState {
   /// Creates a failed profile state.
-  const new({super.profile});
+  const new({super.profile, this.message});
+
+  /// Server-provided failure message, when available.
+  final String? message;
+
+  @override
+  List<Object?> get props => [...super.props, message];
 }

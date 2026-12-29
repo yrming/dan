@@ -103,15 +103,13 @@ class DirectMessageRepository {
       throw ArgumentError.value(text, 'text', 'Must not be empty.');
     }
 
-    final accountId = _activeAccountIdProvider();
+    final accountId = _requireActiveAccountId();
     final response = await _withClient(
       (client) => client.directMessages.send(user: userId, text: text),
       expectedAccountId: accountId,
     );
     final message = _messageFromSdk(response);
-    if (accountId != null &&
-        accountId.isNotEmpty &&
-        !_messageChangesController.isClosed) {
+    if (!_messageChangesController.isClosed) {
       _messageChangesController.add(
         DirectMessageSent(accountId: accountId, message: message),
       );
@@ -125,18 +123,26 @@ class DirectMessageRepository {
       throw ArgumentError.value(messageId, 'messageId', 'Must not be empty.');
     }
 
-    final accountId = _activeAccountIdProvider();
+    final accountId = _requireActiveAccountId();
     await _withClient(
       (client) => client.directMessages.destroy(messageId),
       expectedAccountId: accountId,
     );
-    if (accountId != null &&
-        accountId.isNotEmpty &&
-        !_messageChangesController.isClosed) {
+    if (!_messageChangesController.isClosed) {
       _messageChangesController.add(
         DirectMessageDeleted(accountId: accountId, messageId: messageId),
       );
     }
+  }
+
+  String _requireActiveAccountId() {
+    final accountId = _activeAccountIdProvider();
+    if (accountId == null || accountId.isEmpty) {
+      throw const DirectMessageRepositoryUnknownFailure(
+        cause: 'No active account available.',
+      );
+    }
+    return accountId;
   }
 
   /// Releases the message change stream.

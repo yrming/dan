@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoSliverRefreshControl;
-import 'package:dan/app/navigation/direct_message_navigation.dart';
-import 'package:dan/app/navigation/user_profile_navigation.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/direct_messages/bloc/conversation_list_bloc.dart';
 import 'package:dan/direct_messages/widgets/conversation_list_item.dart';
@@ -44,7 +43,10 @@ class _ConversationListViewState extends State<ConversationListView> {
 
   void _onScroll() => _requestMoreIfNearEnd();
 
-  void _requestMoreIfNearEnd({bool retryAfterFailure = false}) {
+  void _requestMoreIfNearEnd({
+    bool retryAfterFailure = false,
+    bool fillViewportOnly = false,
+  }) {
     if (!mounted || !_scrollController.hasClients) return;
     if (context.read<ConversationListBloc>().state.loadMoreStatus ==
             ConversationLoadMoreStatus.failure &&
@@ -52,6 +54,10 @@ class _ConversationListViewState extends State<ConversationListView> {
       return;
     }
     final position = _scrollController.position;
+    if (fillViewportOnly &&
+        position.maxScrollExtent > position.viewportDimension * 0.5) {
+      return;
+    }
     if (position.extentAfter <= position.viewportDimension * 0.5) {
       context.read<ConversationListBloc>().add(
         const ConversationListLoadMoreRequested(),
@@ -59,15 +65,17 @@ class _ConversationListViewState extends State<ConversationListView> {
     }
   }
 
-  void _scheduleLoadMoreIfNeeded(ConversationListState state) {
-    if (state.status != ConversationListStatus.success ||
-        state.loadMoreStatus != ConversationLoadMoreStatus.idle ||
-        !state.hasMore) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _requestMoreIfNearEnd();
-    });
+  bool _shouldAutoFill(
+    ConversationListState previous,
+    ConversationListState current,
+  ) {
+    return current.status == ConversationListStatus.success &&
+        current.refreshStatus == ConversationRefreshStatus.idle &&
+        current.loadMoreStatus == ConversationLoadMoreStatus.idle &&
+        current.hasMore &&
+        (previous.status != current.status ||
+            previous.refreshStatus != current.refreshStatus ||
+            previous.loadMoreStatus != current.loadMoreStatus);
   }
 
   Future<void> _refresh() async {
@@ -75,16 +83,17 @@ class _ConversationListViewState extends State<ConversationListView> {
     final minimumDisplayElapsed = Future<void>.delayed(
       _minimumRefreshIndicatorDuration,
     );
-    final refreshCompleted = bloc.stream
-        .skipWhile(
-          (state) =>
-              state.refreshStatus != ConversationRefreshStatus.inProgress,
-        )
-        .firstWhere(
-          (state) =>
-              state.refreshStatus != ConversationRefreshStatus.inProgress,
-          orElse: () => bloc.state,
-        );
+    final stream =
+        bloc.state.refreshStatus == ConversationRefreshStatus.inProgress
+        ? bloc.stream
+        : bloc.stream.skipWhile(
+            (state) =>
+                state.refreshStatus != ConversationRefreshStatus.inProgress,
+          );
+    final refreshCompleted = stream.firstWhere(
+      (state) => state.refreshStatus != ConversationRefreshStatus.inProgress,
+      orElse: () => bloc.state,
+    );
     bloc.add(const ConversationListRefreshRequested());
     await Future.wait<Object?>([minimumDisplayElapsed, refreshCompleted]);
   }
@@ -108,50 +117,66 @@ class _ConversationListViewState extends State<ConversationListView> {
         }
         return false;
       },
-      child: BlocConsumer<ConversationListBloc, ConversationListState>(
-        listenWhen: (previous, current) =>
-            (previous.refreshStatus != current.refreshStatus &&
-                current.refreshStatus == ConversationRefreshStatus.failure) ||
-            (previous.loadMoreStatus != current.loadMoreStatus &&
-                current.loadMoreStatus == ConversationLoadMoreStatus.failure),
-        listener: (context, state) {
-          // The full-page failure view already reports this error in place;
-          // toasts are for failures behind visible content.
-          if (state.status == ConversationListStatus.failure) return;
-          showAppFailureToast(context, message: state.failureMessage);
-        },
-        builder: (context, state) {
-          _scheduleLoadMoreIfNeeded(state);
-          return switch (state.status) {
-            ConversationListStatus.initial ||
-            ConversationListStatus.loading => ConversationListSkeleton(
-              semanticLabel: context.l10n.directMessagesLoadingLabel,
-            ),
-            ConversationListStatus.empty => _RefreshableConversationListMessage(
-              scrollController: _scrollController,
-              onRefresh: _refresh,
-              child: AppEmptyView(
-                semanticLabel: context.l10n.directMessagesEmptyLabel,
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<ConversationListBloc, ConversationListState>(
+            listenWhen: (previous, current) =>
+                (previous.refreshStatus != current.refreshStatus &&
+                    current.refreshStatus ==
+                        ConversationRefreshStatus.failure) ||
+                (previous.loadMoreStatus != current.loadMoreStatus &&
+                    current.loadMoreStatus ==
+                        ConversationLoadMoreStatus.failure),
+            listener: (context, state) {
+              // The full-page failure view already reports this error in place;
+              // toasts are for failures behind visible content.
+              if (state.status == ConversationListStatus.failure) return;
+              showAppFailureToast(context, message: state.failureMessage);
+            },
+          ),
+          BlocListener<ConversationListBloc, ConversationListState>(
+            listenWhen: _shouldAutoFill,
+            listener: (context, state) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _requestMoreIfNearEnd(fillViewportOnly: true);
+              });
+            },
+          ),
+        ],
+        child: BlocBuilder<ConversationListBloc, ConversationListState>(
+          builder: (context, state) {
+            return switch (state.status) {
+              ConversationListStatus.initial ||
+              ConversationListStatus.loading => ConversationListSkeleton(
+                semanticLabel: context.l10n.directMessagesLoadingLabel,
               ),
-            ),
-            ConversationListStatus.failure =>
-              _RefreshableConversationListMessage(
-                scrollController: _scrollController,
-                onRefresh: _refresh,
-                child: _ConversationListFailure(
-                  onRetry: () => context.read<ConversationListBloc>().add(
-                    const ConversationListInitialLoadRequested(),
+              ConversationListStatus.empty =>
+                _RefreshableConversationListMessage(
+                  scrollController: _scrollController,
+                  onRefresh: _refresh,
+                  child: AppEmptyView(
+                    semanticLabel: context.l10n.directMessagesEmptyLabel,
                   ),
                 ),
+              ConversationListStatus.failure =>
+                _RefreshableConversationListMessage(
+                  scrollController: _scrollController,
+                  onRefresh: _refresh,
+                  child: _ConversationListFailure(
+                    onRetry: () => context.read<ConversationListBloc>().add(
+                      const ConversationListInitialLoadRequested(),
+                    ),
+                  ),
+                ),
+              ConversationListStatus.success => _ConversationListView(
+                scrollController: _scrollController,
+                conversations: state.conversations,
+                loadMoreStatus: state.loadMoreStatus,
+                onRefresh: _refresh,
               ),
-            ConversationListStatus.success => _ConversationListView(
-              scrollController: _scrollController,
-              conversations: state.conversations,
-              loadMoreStatus: state.loadMoreStatus,
-              onRefresh: _refresh,
-            ),
-          };
-        },
+            };
+          },
+        ),
       ),
     );
   }

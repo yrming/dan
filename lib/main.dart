@@ -13,7 +13,6 @@ import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:status_repository/status_repository.dart';
-import 'package:user_api_client/user_api_client.dart';
 import 'package:user_repository/user_repository.dart';
 import 'package:video_gif_repository/video_gif_repository.dart';
 import 'package:video_media_plugin/video_media_plugin.dart';
@@ -27,9 +26,7 @@ Future<void> main() async {
     consumerKey: configuration.consumerKey,
     consumerSecret: configuration.consumerSecret,
   );
-  final sessionStorage =
-      defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android
+  final sessionStorage = !kIsWeb
       ? SecureAuthenticationSessionStorage()
       : SharedPreferencesAuthenticationSessionStorage();
   final authenticationRepository = AuthenticationRepository(
@@ -46,10 +43,8 @@ Future<void> main() async {
     activeAccountIdProvider: () =>
         authenticationRepository.currentAuthentication.activeAccount?.id,
   );
-  final userRepository = UserRepository(
-    userApiClient: UserApiClient(
-      clientFactory: authenticationRepository.createClientForActiveAccount,
-    ),
+  final userRepository = UserRepository.fanfou(
+    clientFactory: authenticationRepository.createClientForActiveAccount,
   );
   final oauthAuthorizationService = FlutterWebOAuthAuthorizationService();
   final statusImageActionsService = DefaultStatusImageActionsService();

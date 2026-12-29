@@ -80,9 +80,14 @@ class UserProfileCubit extends Cubit<UserProfileState> {
       final followedBy = await followedByFuture;
       if (isClosed) return;
       emit(UserProfileLoadSuccess(profile: profile, followedBy: followedBy));
-    } on Object catch (_) {
+    } on Object catch (error) {
       if (isClosed) return;
-      emit(UserProfileLoadFailure(profile: currentProfile));
+      emit(
+        UserProfileLoadFailure(
+          profile: currentProfile,
+          message: error is UserRepositoryApiFailure ? error.message : null,
+        ),
+      );
     }
   }
 

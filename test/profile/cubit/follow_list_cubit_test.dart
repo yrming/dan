@@ -465,12 +465,16 @@ void main() {
         },
         expect: () => [
           ready().copyWith(updatingIds: {'a'}),
-          ready().copyWith(actions: {'a': FollowListAction.unfollow}),
           ready().copyWith(
+            users: [_first.copyWithFollowing(following: true)],
+            actions: {'a': FollowListAction.unfollow},
+          ),
+          ready().copyWith(
+            users: [_first.copyWithFollowing(following: true)],
             actions: {'a': FollowListAction.unfollow},
             updatingIds: {'a'},
           ),
-          ready(),
+          ready().copyWith(users: [_first.copyWithFollowing(following: false)]),
         ],
         verify: (_) {
           verify(() => repository.setFollowing('a', following: true)).called(1);
@@ -500,6 +504,7 @@ void main() {
           ),
           ready().copyWith(actionFailureCount: 1, updatingIds: {'a'}),
           ready().copyWith(
+            users: [_first.copyWithFollowing(following: true)],
             actionFailureCount: 1,
             actions: {'a': FollowListAction.unfollow},
           ),
@@ -525,6 +530,7 @@ void main() {
           ready().copyWith(actionFailureCount: 1),
           ready().copyWith(actionFailureCount: 1, updatingIds: {'a'}),
           ready().copyWith(
+            users: [_first.copyWithFollowing(following: true)],
             actionFailureCount: 1,
             actions: {'a': FollowListAction.unfollow},
           ),
@@ -566,7 +572,10 @@ void main() {
         act: (cubit) => cubit.toggleFollowing('a'),
         expect: () => [
           ready().copyWith(updatingIds: {'a'}),
-          ready().copyWith(requestSentCount: 1),
+          ready().copyWith(
+            users: [_first.copyWithFollowing(following: false)],
+            requestSentCount: 1,
+          ),
         ],
       );
       blocTest<FollowListCubit, FollowListState>(

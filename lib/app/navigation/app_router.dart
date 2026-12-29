@@ -32,12 +32,11 @@ import 'package:user_repository/user_repository.dart';
 /// Creates the application router.
 GoRouter createAppRouter(
   AuthenticationBloc authenticationBloc, {
-  Listenable? refreshListenable,
+  required Listenable refreshListenable,
 }) {
   return GoRouter(
     initialLocation: AppRoutePath.home,
-    refreshListenable:
-        refreshListenable ?? GoRouterRefreshStream(authenticationBloc.stream),
+    refreshListenable: refreshListenable,
     redirect: (context, state) {
       final authenticationState = authenticationBloc.state;
       final path = state.uri.path;
@@ -484,6 +483,72 @@ GoRouter createAppRouter(
         ),
       ),
       GoRoute(
+        name: AppRouteName.settings,
+        path: AppRoutePath.settings,
+        pageBuilder: (context, state) => _buildCupertinoPage(
+          state,
+          _buildLoggedPage(
+            routeName: AppRouteName.settings,
+            state: state,
+            child: const SettingsPage(),
+          ),
+        ),
+        routes: [
+          GoRoute(
+            name: AppRouteName.about,
+            path: AppRoutePath.about,
+            pageBuilder: (context, state) =>
+                _buildCupertinoPage(state, const AboutPage()),
+            routes: [
+              GoRoute(
+                name: AppRouteName.aboutStory,
+                path: AppRoutePath.aboutStory,
+                pageBuilder: (context, state) =>
+                    _buildCupertinoPage(state, const AboutStoryPage()),
+              ),
+              GoRoute(
+                name: AppRouteName.userAgreement,
+                path: AppRoutePath.userAgreement,
+                pageBuilder: (context, state) =>
+                    _buildCupertinoPage(state, const LegalDocumentPage()),
+              ),
+              GoRoute(
+                name: AppRouteName.privacyPolicy,
+                path: AppRoutePath.privacyPolicy,
+                pageBuilder: (context, state) => _buildCupertinoPage(
+                  state,
+                  const LegalDocumentPage(privacyPolicy: true),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            name: AppRouteName.fontSize,
+            path: AppRoutePath.fontSize,
+            pageBuilder: (context, state) => _buildCupertinoPage(
+              state,
+              _buildLoggedPage(
+                routeName: AppRouteName.fontSize,
+                state: state,
+                child: const FontSizePage(),
+              ),
+            ),
+          ),
+          GoRoute(
+            name: AppRouteName.addAccount,
+            path: AppRoutePath.addAccount,
+            pageBuilder: (context, state) => _FullscreenCupertinoPage(
+              key: state.pageKey,
+              child: _buildLoggedPage(
+                routeName: AppRouteName.addAccount,
+                state: state,
+                child: const AddAccountPage(),
+              ),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
         name: AppRouteName.userProfile,
         path: AppRoutePath.userProfile,
         redirect: (context, state) {
@@ -492,10 +557,7 @@ GoRouter createAppRouter(
           final isActiveAccount =
               state.pathParameters['userId'] ==
               _activeAccount(authenticationBloc.state)?.id;
-          final isProfileRoot = state.uri.pathSegments.length == 1;
-          return isActiveAccount && !isPushed && isProfileRoot
-              ? AppRoutePath.mine
-              : null;
+          return isActiveAccount && !isPushed ? AppRoutePath.mine : null;
         },
         pageBuilder: (context, state) => _buildCupertinoPage(
           state,
@@ -514,74 +576,6 @@ GoRouter createAppRouter(
             ),
           ),
         ),
-        routes: [
-          GoRoute(
-            name: AppRouteName.settings,
-            path: AppRoutePath.settings,
-            pageBuilder: (context, state) => _buildCupertinoPage(
-              state,
-              _buildLoggedPage(
-                routeName: AppRouteName.settings,
-                state: state,
-                child: const SettingsPage(),
-              ),
-            ),
-            routes: [
-              GoRoute(
-                name: AppRouteName.about,
-                path: AppRoutePath.about,
-                pageBuilder: (context, state) =>
-                    _buildCupertinoPage(state, const AboutPage()),
-                routes: [
-                  GoRoute(
-                    name: AppRouteName.aboutStory,
-                    path: AppRoutePath.aboutStory,
-                    pageBuilder: (context, state) =>
-                        _buildCupertinoPage(state, const AboutStoryPage()),
-                  ),
-                  GoRoute(
-                    name: AppRouteName.userAgreement,
-                    path: AppRoutePath.userAgreement,
-                    pageBuilder: (context, state) =>
-                        _buildCupertinoPage(state, const LegalDocumentPage()),
-                  ),
-                  GoRoute(
-                    name: AppRouteName.privacyPolicy,
-                    path: AppRoutePath.privacyPolicy,
-                    pageBuilder: (context, state) => _buildCupertinoPage(
-                      state,
-                      const LegalDocumentPage(privacyPolicy: true),
-                    ),
-                  ),
-                ],
-              ),
-              GoRoute(
-                name: AppRouteName.fontSize,
-                path: AppRoutePath.fontSize,
-                pageBuilder: (context, state) => _buildCupertinoPage(
-                  state,
-                  _buildLoggedPage(
-                    routeName: AppRouteName.fontSize,
-                    state: state,
-                    child: const FontSizePage(),
-                  ),
-                ),
-              ),
-              GoRoute(
-                name: AppRouteName.addAccount,
-                path: AppRoutePath.addAccount,
-                pageBuilder: (context, state) => _FullscreenCupertinoPage(
-                  key: state.pageKey,
-                  child: _buildLoggedPage(
-                    routeName: AppRouteName.addAccount,
-                    state: state,
-                    child: const AddAccountPage(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     ],
   );
