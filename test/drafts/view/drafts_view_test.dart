@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dan/app/widgets/widgets.dart';
@@ -41,6 +43,7 @@ void main() {
           value: draftsCubit,
           child: DraftsView(
             authorName: '饭友',
+            photoProviderBuilder: (_) => MemoryImage(_transparentPng),
             onSelectDraft: onSelectDraft,
             now: DateTime.utc(2026, 12, 29, 12, 5).toLocal(),
           ),
@@ -67,7 +70,9 @@ void main() {
       tester,
     ) async {
       await pumpView(tester, state: DraftsState(status: DraftsStatus.failure));
+      final context = tester.element(find.byType(DraftsView));
       expect(find.byType(AppRetryView), findsOneWidget);
+      expect(find.text(context.l10n.draftsLoadFailure), findsOneWidget);
 
       await tester.tap(find.byType(FilledButton));
       await tester.pump();
@@ -182,3 +187,7 @@ void main() {
     });
   });
 }
+
+final Uint8List _transparentPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=',
+);

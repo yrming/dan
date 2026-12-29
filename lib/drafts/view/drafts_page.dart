@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:authentication_repository/authentication_repository.dart';
 import 'package:dan/authentication/authentication.dart';
@@ -13,6 +14,9 @@ import 'package:status_repository/status_repository.dart';
 class DraftsPage extends StatelessWidget {
   /// Creates a drafts page.
   const new({super.key});
+
+  static ImageProvider<Object> _filePhotoProvider(String path) =>
+      FileImage(File(path));
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +41,11 @@ class DraftsPage extends StatelessWidget {
         unawaited(cubit.load());
         return cubit;
       },
-      child: DraftsView(authorName: authorName, avatarUrl: account?.avatarUrl),
+      child: DraftsView(
+        authorName: authorName,
+        avatarUrl: account?.avatarUrl,
+        photoProviderBuilder: _filePhotoProvider,
+      ),
     );
   }
 }

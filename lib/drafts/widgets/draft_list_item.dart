@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
@@ -7,6 +5,9 @@ import 'package:dan/status/status.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:status_repository/status_repository.dart';
+
+/// Builds an [ImageProvider] for a locally stored draft attachment path.
+typedef DraftPhotoProviderBuilder = ImageProvider<Object> Function(String path);
 
 /// Displays one saved draft using the same layout and typography as a status.
 class DraftListItem extends StatelessWidget {
@@ -17,6 +18,7 @@ class DraftListItem extends StatelessWidget {
     required this.isDeleting,
     required this.onTap,
     required this.onActionTap,
+    required this.photoProviderBuilder,
     this.avatarUrl,
     this.now,
     super.key,
@@ -39,6 +41,9 @@ class DraftListItem extends StatelessWidget {
 
   /// Invoked when the user taps the trailing `...` status action button.
   final VoidCallback onActionTap;
+
+  /// Resolves an [ImageProvider] for a persisted attachment path.
+  final DraftPhotoProviderBuilder photoProviderBuilder;
 
   /// Optional reference clock for deterministic timestamp formatting in tests.
   final DateTime? now;
@@ -99,6 +104,7 @@ class DraftListItem extends StatelessWidget {
                       if (photoPath != null) ...[
                         _DraftLocalPhoto(
                           photoPath: photoPath,
+                          photoProviderBuilder: photoProviderBuilder,
                           style: context.appStatusPhotoStyle,
                           semanticLabel: trimmedContent.isNotEmpty
                               ? trimmedContent
@@ -137,11 +143,13 @@ class DraftListItem extends StatelessWidget {
 class _DraftLocalPhoto extends StatefulWidget {
   const new({
     required this.photoPath,
+    required this.photoProviderBuilder,
     required this.style,
     required this.semanticLabel,
   });
 
   final String photoPath;
+  final DraftPhotoProviderBuilder photoProviderBuilder;
   final StatusPhotoStyle style;
   final String semanticLabel;
 
@@ -165,7 +173,8 @@ class _DraftLocalPhotoState extends State<_DraftLocalPhoto> {
   @override
   void didUpdateWidget(covariant _DraftLocalPhoto oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.photoPath != widget.photoPath) {
+    if (oldWidget.photoPath != widget.photoPath ||
+        oldWidget.photoProviderBuilder != widget.photoProviderBuilder) {
       _imageSize = null;
       _resolveImage();
     }
@@ -184,7 +193,7 @@ class _DraftLocalPhotoState extends State<_DraftLocalPhoto> {
     final provider = ResizeImage.resizeIfNeeded(
       _viewportCacheWidth(context),
       null,
-      FileImage(File(widget.photoPath)),
+      widget.photoProviderBuilder(widget.photoPath),
     );
     final stream = provider.resolve(createLocalImageConfiguration(context));
     final listener = ImageStreamListener((info, _) {
@@ -223,17 +232,21 @@ class _DraftLocalPhotoState extends State<_DraftLocalPhoto> {
       final cacheWidth = _isGif
           ? null
           : (displaySize.width * MediaQuery.devicePixelRatioOf(context)).ceil();
+      final provider = ResizeImage.resizeIfNeeded(
+        cacheWidth,
+        null,
+        widget.photoProviderBuilder(widget.photoPath),
+      );
       return Semantics(
         image: true,
         label: widget.semanticLabel,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.file(
-              File(widget.photoPath),
+            Image(
+              image: provider,
               width: displaySize.width,
               height: displaySize.height,
-              cacheWidth: cacheWidth,
               fit: fit,
               alignment: alignment,
               excludeFromSemantics: true,

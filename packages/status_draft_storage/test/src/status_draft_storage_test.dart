@@ -16,8 +16,15 @@ void main() {
     });
 
     tearDown(() async {
-      await directory.delete(recursive: true);
+      if (directory.existsSync()) {
+        await directory.delete(recursive: true);
+      }
     });
+
+    Directory accountFolder(String accountId) {
+      final key = base64Url.encode(utf8.encode(accountId));
+      return Directory('${directory.path}/status_drafts/$key');
+    }
 
     group('list, read, and write', () {
       test('returns empty list when no drafts were saved', () async {
@@ -117,8 +124,7 @@ void main() {
         'migrates legacy v1 base64 draft.json to v3 drafts.json cleanly',
         () async {
           final bytes = Uint8List.fromList([7, 8, 9]);
-          final key = base64Url.encode(utf8.encode('legacy'));
-          final folder = Directory('${directory.path}/status_drafts/$key');
+          final folder = accountFolder('legacy');
           await folder.create(recursive: true);
           final legacyFile = File('${folder.path}/draft.json');
           await legacyFile.writeAsString(
@@ -146,8 +152,7 @@ void main() {
         'migrates legacy v2 binary draft.json to v3 drafts.json cleanly',
         () async {
           final bytes = Uint8List.fromList([3, 4, 5]);
-          final key = base64Url.encode(utf8.encode('legacy-v2'));
-          final folder = Directory('${directory.path}/status_drafts/$key');
+          final folder = accountFolder('legacy-v2');
           await folder.create(recursive: true);
           await File('${folder.path}/attachment_old.png').writeAsBytes(bytes);
           await File('${folder.path}/draft.json').writeAsString(
@@ -166,6 +171,40 @@ void main() {
           expect(restored.photoBytes, bytes);
           expect(File('${folder.path}/draft.json').existsSync(), isFalse);
           expect(File('${folder.path}/drafts.json').existsSync(), isTrue);
+        },
+      );
+
+      test(
+        'uses a deterministic id when legacy draft index persistence fails',
+        () async {
+          final folder = accountFolder('legacy-readonly');
+          await folder.create(recursive: true);
+          final legacyFile = File('${folder.path}/draft.json');
+          await legacyFile.writeAsString(
+            jsonEncode({'version': 2, 'content': '只读目录里的旧草稿'}),
+          );
+          // Block index creation by placing a directory at drafts.json's path?
+          // Better: put a directory named drafts.json would make existsSync
+          // false for File; instead simulate failure with a read-only folder.
+          await Process.run('chmod', ['555', folder.path]);
+          addTearDown(() async {
+            await Process.run('chmod', ['755', folder.path]);
+          });
+
+          final firstList = await storage.list('legacy-readonly');
+          final secondList = await storage.list('legacy-readonly');
+          expect(firstList, hasLength(1));
+          expect(firstList.single.id, secondList.single.id);
+
+          final loaded = await storage.read(
+            'legacy-readonly',
+            firstList.single.id,
+          );
+          expect(loaded?.content, '只读目录里的旧草稿');
+
+          await Process.run('chmod', ['755', folder.path]);
+          await storage.delete('legacy-readonly', firstList.single.id);
+          expect(await storage.list('legacy-readonly'), isEmpty);
         },
       );
 
@@ -193,6 +232,233 @@ void main() {
           expect(restored.photoBytes, isNull);
         },
       );
+    });
+
+    group('concurrency', () {
+      test('serializes concurrent writes so no new draft is lost', () async {
+        final results = await Future.wait([
+          storage.write(
+            'author',
+            StoredStatusDraft(
+              content: '并发草稿一',
+              updatedAt: DateTime.utc(2026, 12, 29, 10),
+            ),
+          ),
+          storage.write(
+            'author',
+            StoredStatusDraft(
+              content: '并发草稿二',
+              updatedAt: DateTime.utc(2026, 12, 29, 11),
+            ),
+          ),
+        ]);
+
+        final listed = await storage.list('author');
+        expect(listed.map((d) => d.id), [results[1].id, results[0].id]);
+        expect(listed.map((d) => d.content), ['并发草稿二', '并发草稿一']);
+      });
+
+      test(
+        'serializes concurrent delete of the last draft with a new write',
+        () async {
+          final first = await storage.write(
+            'author',
+            StoredStatusDraft(
+              content: '即将删除',
+              updatedAt: DateTime.utc(2026, 12, 29, 10),
+            ),
+          );
+
+          late StoredStatusDraft second;
+          await Future.wait([
+            storage.delete('author', first.id),
+            storage
+                .write(
+                  'author',
+                  StoredStatusDraft(
+                    content: '同时写入',
+                    updatedAt: DateTime.utc(2026, 12, 29, 11),
+                  ),
+                )
+                .then((value) => second = value),
+          ]);
+
+          final listed = await storage.list('author');
+          expect(listed.map((d) => d.id), [second.id]);
+          expect(listed.single.content, '同时写入');
+        },
+      );
+
+      test('serializes concurrent delete of a sibling with a new write without '
+          'resurrecting the deleted draft', () async {
+        final first = await storage.write(
+          'author',
+          StoredStatusDraft(
+            content: '保留草稿',
+            updatedAt: DateTime.utc(2026, 12, 29, 9),
+          ),
+        );
+        final toDelete = await storage.write(
+          'author',
+          StoredStatusDraft(
+            content: '删除草稿',
+            updatedAt: DateTime.utc(2026, 12, 29, 10),
+          ),
+        );
+
+        late StoredStatusDraft added;
+        await Future.wait([
+          storage.delete('author', toDelete.id),
+          storage
+              .write(
+                'author',
+                StoredStatusDraft(
+                  content: '新增草稿',
+                  updatedAt: DateTime.utc(2026, 12, 29, 11),
+                ),
+              )
+              .then((value) => added = value),
+        ]);
+
+        final listed = await storage.list('author');
+        expect(listed.map((d) => d.id), [added.id, first.id]);
+      });
+    });
+
+    group('recovery, versioning, and temp cleanup', () {
+      test(
+        'skips corrupt entries while keeping valid drafts accessible',
+        () async {
+          final folder = accountFolder('author');
+          await folder.create(recursive: true);
+          await File('${folder.path}/drafts.json').writeAsString(
+            jsonEncode({
+              'version': 3,
+              'drafts': [
+                {
+                  'id': 'good-1',
+                  'content': '正常草稿',
+                  'updatedAt': '2026-12-29T12:00:00.000Z',
+                },
+                {'id': '', 'content': '坏 ID', 'updatedAt': 'not-a-date'},
+                {
+                  'id': 'bad-ext',
+                  'content': '未知格式',
+                  'updatedAt': '2026-12-29T11:00:00.000Z',
+                  'extension': 'webp',
+                  'attachmentFile': 'attachment_x.webp',
+                },
+                'not-a-map',
+              ],
+            }),
+          );
+
+          final listed = await storage.list('author');
+          expect(listed.map((d) => d.id), ['good-1']);
+          expect(listed.single.content, '正常草稿');
+          expect((await storage.read('author', 'good-1'))?.content, '正常草稿');
+        },
+      );
+
+      test(
+        'quarantines truncated drafts.json and recovers for future writes',
+        () async {
+          final folder = accountFolder('author');
+          await folder.create(recursive: true);
+          await File('${folder.path}/drafts.json')
+              .writeAsString('{"version":3');
+
+          expect(await storage.list('author'), isEmpty);
+
+          final filesAfterRecover = folder
+              .listSync()
+              .whereType<File>()
+              .map((f) => f.path.split(Platform.pathSeparator).last)
+              .toList();
+          expect(
+            filesAfterRecover.any((name) => name.startsWith('drafts.corrupt.')),
+            isTrue,
+          );
+          expect(File('${folder.path}/drafts.json').existsSync(), isFalse);
+
+          final saved = await storage.write(
+            'author',
+            StoredStatusDraft(
+              content: '恢复后的新草稿',
+              updatedAt: DateTime.utc(2026, 12, 29, 12),
+            ),
+          );
+          expect((await storage.list('author')).single.id, saved.id);
+        },
+      );
+
+      test(
+        'quarantines structurally malformed drafts.json and recovers',
+        () async {
+          final folder = accountFolder('author');
+          await folder.create(recursive: true);
+          await File(
+            '${folder.path}/drafts.json',
+          ).writeAsString(jsonEncode({'version': 3, 'drafts': 'not-a-list'}));
+
+          expect(await storage.list('author'), isEmpty);
+          expect(File('${folder.path}/drafts.json').existsSync(), isFalse);
+        },
+      );
+
+      test(
+        'refuses to overwrite or quarantine a newer index version',
+        () async {
+          final folder = accountFolder('future');
+          await folder.create(recursive: true);
+          final rawPayload = jsonEncode({
+            'version': 4,
+            'drafts': [
+              {
+                'id': 'future-1',
+                'content': '未来版本',
+                'updatedAt': '2026-12-29T12:00:00.000Z',
+                'futureField': true,
+              },
+            ],
+          });
+          final indexFile = File('${folder.path}/drafts.json');
+          await indexFile.writeAsString(rawPayload);
+
+          await expectLater(storage.list('future'), throwsFormatException);
+          await expectLater(
+            storage.write(
+              'future',
+              StoredStatusDraft(
+                content: '不应覆盖',
+                updatedAt: DateTime.utc(2026, 12, 29, 13),
+              ),
+            ),
+            throwsFormatException,
+          );
+          expect(await indexFile.readAsString(), rawPayload);
+        },
+      );
+
+      test('cleans up leftover drafts and attachment tmp files', () async {
+        final folder = accountFolder('author');
+        await folder.create(recursive: true);
+        final staleIndexTmp = File('${folder.path}/drafts_orphan.tmp');
+        final stalePhotoTmp = File('${folder.path}/attachment_orphan.tmp');
+        await staleIndexTmp.writeAsString('partial');
+        await stalePhotoTmp.writeAsBytes([1, 2, 3]);
+
+        await storage.write(
+          'author',
+          StoredStatusDraft(
+            content: '正常写入',
+            updatedAt: DateTime.utc(2026, 12, 29, 12),
+          ),
+        );
+
+        expect(staleIndexTmp.existsSync(), isFalse);
+        expect(stalePhotoTmp.existsSync(), isFalse);
+      });
     });
 
     group('delete and validation', () {
@@ -294,16 +560,6 @@ void main() {
           ),
           throwsFormatException,
         );
-      });
-
-      test('throws FormatException on malformed drafts JSON', () async {
-        final key = base64Url.encode(utf8.encode('author'));
-        final folder = Directory('${directory.path}/status_drafts/$key');
-        await folder.create(recursive: true);
-        await File('${folder.path}/drafts.json')
-            .writeAsString(jsonEncode({'version': 3, 'drafts': 'not-a-list'}));
-
-        await expectLater(storage.list('author'), throwsFormatException);
       });
     });
   });

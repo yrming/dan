@@ -17,6 +17,7 @@ class DraftsView extends StatelessWidget {
   /// Creates a drafts view.
   const new({
     required this.authorName,
+    required this.photoProviderBuilder,
     this.avatarUrl,
     this.onSelectDraft,
     this.now,
@@ -25,6 +26,9 @@ class DraftsView extends StatelessWidget {
 
   /// Display name shown on each draft row.
   final String authorName;
+
+  /// Resolves an [ImageProvider] for a persisted attachment path.
+  final DraftPhotoProviderBuilder photoProviderBuilder;
 
   /// Avatar URL shown on each draft row.
   final String? avatarUrl;
@@ -57,6 +61,7 @@ class DraftsView extends StatelessWidget {
                   child: CircularProgressIndicator(),
                 ),
                 DraftsStatus.failure => AppRetryView(
+                  message: l10n.draftsLoadFailure,
                   onRetry: () => unawaited(context.read<DraftsCubit>().load()),
                 ),
                 DraftsStatus.success when state.drafts.isEmpty => AppEmptyView(
@@ -75,6 +80,7 @@ class DraftsView extends StatelessWidget {
                           authorName: authorName,
                           avatarUrl: avatarUrl,
                           isDeleting: state.deletingIds.contains(draft.id),
+                          photoProviderBuilder: photoProviderBuilder,
                           now: now,
                           onTap: () {
                             final handler = onSelectDraft;
