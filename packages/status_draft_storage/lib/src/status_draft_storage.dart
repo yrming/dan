@@ -72,8 +72,6 @@ class StatusDraftStorage {
 
   static const _currentVersion = 3;
   static const _indexFileName = 'drafts.json';
-  static const _legacyDraftFileName = 'draft.json';
-  static const _legacyDraftId = 'legacy_draft';
   static const _supportedExtensions = ['jpg', 'jpeg', 'png', 'gif'];
   static final Random _random = Random();
 
@@ -152,9 +150,6 @@ class StatusDraftStorage {
   /// Lists all saved drafts for [accountId], ordered by
   /// [StoredStatusDraft.updatedAt] descending, without reading attachment bytes
   /// into memory.
-  ///
-  /// Automatically migrates legacy single-draft `draft.json` files (v1/v2) into
-  /// the v3 multi-draft index on first read.
   Future<List<StoredStatusDraft>> list(String accountId) {
     return _withAccountLock(accountId, () async {
       final folder = await _accountDirectory(accountId);
@@ -323,15 +318,8 @@ class StatusDraftStorage {
 
   Future<List<_DraftEntry>> _readEntries(Directory folder) async {
     final indexFile = File('${folder.path}/$_indexFileName');
-    if (indexFile.existsSync()) {
-      return await _parseIndexFile(folder, indexFile);
-    }
-
-    final legacyFile = File('${folder.path}/$_legacyDraftFileName');
-    if (!legacyFile.existsSync()) return [];
-
-    final migrated = await _migrateLegacyDraft(folder, legacyFile);
-    return migrated == null ? [] : [migrated];
+    if (!indexFile.existsSync()) return [];
+    return await _parseIndexFile(folder, indexFile);
   }
 
   Future<List<_DraftEntry>> _parseIndexFile(
@@ -406,93 +394,6 @@ class StatusDraftStorage {
     );
   }
 
-  Future<_DraftEntry?> _migrateLegacyDraft(
-    Directory folder,
-    File legacyFile,
-  ) async {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(await legacyFile.readAsString());
-    } on FormatException {
-      await _quarantineCorruptFile(folder, legacyFile, prefix: 'draft');
-      return null;
-    }
-    if (decoded is! Map<String, dynamic>) {
-      await _quarantineCorruptFile(folder, legacyFile, prefix: 'draft');
-      return null;
-    }
-    final content = decoded['content'];
-    if (content is! String) {
-      await _quarantineCorruptFile(folder, legacyFile, prefix: 'draft');
-      return null;
-    }
-
-    final updatedAt = legacyFile.lastModifiedSync().toUtc();
-    final rawExtension = decoded['extension'];
-    final encodedPhoto = decoded['photo'];
-
-    String? extension;
-    String? attachmentFile;
-    if (encodedPhoto != null || rawExtension != null) {
-      if (rawExtension is String &&
-          _supportedExtensions.contains(rawExtension)) {
-        final rawAttachmentFile = decoded['attachmentFile'];
-        final resolvedFileName = rawAttachmentFile == null
-            ? 'attachment.$rawExtension'
-            : _tryValidatedAttachmentFileName(rawAttachmentFile);
-        if (resolvedFileName != null) {
-          if (encodedPhoto is String) {
-            try {
-              final bytes = base64Decode(encodedPhoto);
-              final token = _uniqueToken();
-              final migratedFileName = 'attachment_$token.$rawExtension';
-              final migratedPhoto = File('${folder.path}/$migratedFileName');
-              final tempPhoto = File('${folder.path}/attachment_$token.tmp');
-              try {
-                await tempPhoto.writeAsBytes(bytes, flush: true);
-                await tempPhoto.rename(migratedPhoto.path);
-              } on Object {
-                await _deleteBestEffort(tempPhoto);
-                rethrow;
-              }
-              extension = rawExtension;
-              attachmentFile = migratedFileName;
-            } on Object {
-              // Best-effort photo migration; keep the legacy draft text.
-            }
-          } else if (encodedPhoto == null) {
-            final photo = File('${folder.path}/$resolvedFileName');
-            if (photo.existsSync()) {
-              extension = rawExtension;
-              attachmentFile = resolvedFileName;
-            }
-          }
-        }
-      }
-    }
-
-    final entry = _DraftEntry(
-      id: _legacyDraftId,
-      content: content,
-      updatedAt: updatedAt,
-      extension: extension,
-      attachmentFile: attachmentFile,
-    );
-
-    try {
-      await _writeIndex(folder, [entry]);
-      await _deleteBestEffort(legacyFile);
-      await _cleanupStaleFiles(
-        folder,
-        keepFileNames: _referencedAttachmentNames([entry]),
-      );
-    } on Object {
-      // Best-effort v1/v2 -> v3 upgrade; fixed id keeps read/delete consistent.
-    }
-
-    return entry;
-  }
-
   Future<void> _quarantineCorruptFile(
     Directory folder,
     File file, {
@@ -560,8 +461,7 @@ class StatusDraftStorage {
         final isStaleTemp =
             name.endsWith('.tmp') &&
             (name.startsWith('drafts_') || name.startsWith('attachment_'));
-        final isAttachment =
-            name.startsWith('attachment.') || name.startsWith('attachment_');
+        final isAttachment = name.startsWith('attachment_');
         if (!isStaleTemp && !isAttachment) {
           continue;
         }
