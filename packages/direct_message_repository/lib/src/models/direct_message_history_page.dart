@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 /// One page of the direct messages exchanged with a user.
 final class DirectMessageHistoryPage extends Equatable {
   /// Creates a direct message history page.
-  const DirectMessageHistoryPage({
+  const new({
     required this.messages,
     required this.hasMore,
     required this.nextPage,

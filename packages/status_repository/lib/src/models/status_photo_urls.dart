@@ -7,18 +7,14 @@ import 'package:equatable/equatable.dart';
 /// depending on the external API field names.
 final class StatusPhotoUrls extends Equatable {
   /// Creates status photo URLs.
-  const StatusPhotoUrls({
-    this.thumbnailUrl,
-    this.imageUrl,
-    this.largeUrl,
-    this.originUrl,
-  }) : assert(
-         thumbnailUrl != null ||
-             imageUrl != null ||
-             largeUrl != null ||
-             originUrl != null,
-         'At least one photo URL must be provided.',
-       );
+  const new({this.thumbnailUrl, this.imageUrl, this.largeUrl, this.originUrl})
+    : assert(
+        thumbnailUrl != null ||
+            imageUrl != null ||
+            largeUrl != null ||
+            originUrl != null,
+        'At least one photo URL must be provided.',
+      );
 
   /// Thumbnail URL, usually best for compact list previews.
   final String? thumbnailUrl;

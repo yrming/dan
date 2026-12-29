@@ -3,7 +3,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
 class _MockAppearanceSettingsStorage extends Mock
-    implements AppearanceSettingsStorage {}
+    implements AppearanceSettingsStorage;
 
 void main() {
   group(AppearanceRepository, () {

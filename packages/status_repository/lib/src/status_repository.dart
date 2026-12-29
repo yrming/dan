@@ -25,7 +25,7 @@ typedef ActiveAccountIdProvider = String? Function();
 /// the application composition root.
 class StatusRepository {
   /// Creates a status repository.
-  factory StatusRepository({
+  factory({
     required StatusClientFactory clientFactory,
     required ActiveAccountIdProvider activeAccountIdProvider,
     StatusPhotoUploadPreparer photoUploadPreparer =
@@ -38,7 +38,7 @@ class StatusRepository {
     );
   }
 
-  StatusRepository._(
+  new _(
     this._clientFactory,
     this._activeAccountIdProvider,
     this._photoUploadPreparer,

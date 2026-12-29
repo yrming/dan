@@ -14,7 +14,7 @@ import 'package:http/http.dart' as http;
 /// from being redirected to an arbitrary host.
 final class FanfouAuthenticationClientFactory {
   /// Creates a Fanfou authentication client factory.
-  factory FanfouAuthenticationClientFactory({
+  factory({
     required String consumerKey,
     required String consumerSecret,
     Duration requestTimeout = defaultRequestTimeout,
@@ -48,7 +48,7 @@ final class FanfouAuthenticationClientFactory {
     );
   }
 
-  FanfouAuthenticationClientFactory._(
+  new _(
     this._consumerKey,
     this._consumerSecret,
     this._requestTimeout,

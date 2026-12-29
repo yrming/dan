@@ -8,7 +8,7 @@ import 'package:status_repository/src/exceptions/exceptions.dart';
 /// A saved original status, including an optional photo.
 final class StatusDraft extends Equatable {
   /// Creates an immutable draft.
-  StatusDraft({required this.content, this.photoPath, Uint8List? photoBytes})
+  new({required this.content, this.photoPath, Uint8List? photoBytes})
     : photoBytes = photoBytes == null
           ? null
           : Uint8List.fromList(photoBytes).asUnmodifiableView();
@@ -29,15 +29,12 @@ final class StatusDraft extends Equatable {
 /// Domain interface for local status drafts.
 class StatusDraftRepository {
   /// Creates a repository with injected local storage.
-  const StatusDraftRepository({required StatusDraftStorage storage})
-    : this._(storage);
+  const new({required StatusDraftStorage storage}) : this._(storage);
 
-  const StatusDraftRepository._(this._storage);
+  const new _(this._storage);
 
   /// Wires file storage with a platform directory provider.
-  factory StatusDraftRepository.local({
-    required Future<Directory> Function() directory,
-  }) =>
+  factory local({required Future<Directory> Function() directory}) =>
       StatusDraftRepository(storage: StatusDraftStorage(directory: directory));
 
   final StatusDraftStorage _storage;

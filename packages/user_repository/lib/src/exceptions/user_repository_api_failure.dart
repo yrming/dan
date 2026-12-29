@@ -1,7 +1,7 @@
 /// Thrown when the server rejects a user list request.
 final class UserRepositoryApiFailure implements Exception {
   /// Creates a failure with optional parsed server feedback.
-  const UserRepositoryApiFailure({required this.statusCode, this.message});
+  const new({required this.statusCode, this.message});
 
   /// HTTP status returned by the server.
   final int statusCode;

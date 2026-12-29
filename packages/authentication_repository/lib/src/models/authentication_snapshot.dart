@@ -4,16 +4,14 @@ import 'package:equatable/equatable.dart';
 
 /// Immutable view of all stored accounts and the active account.
 final class AuthenticationSnapshot extends Equatable {
-  AuthenticationSnapshot._({
+  new _({
     required this.status,
     required List<AuthenticatedAccount> accounts,
     required this.activeAccount,
   }) : accounts = List<AuthenticatedAccount>.unmodifiable(accounts);
 
   /// Creates a snapshot while persisted accounts are being resolved.
-  factory AuthenticationSnapshot.unknown({
-    List<AuthenticatedAccount> accounts = const [],
-  }) {
+  factory unknown({List<AuthenticatedAccount> accounts = const []}) {
     return AuthenticationSnapshot._(
       status: AuthenticationStatus.unknown,
       accounts: accounts,
@@ -22,9 +20,7 @@ final class AuthenticationSnapshot extends Equatable {
   }
 
   /// Creates a snapshot with no currently active account.
-  factory AuthenticationSnapshot.unauthenticated({
-    List<AuthenticatedAccount> accounts = const [],
-  }) {
+  factory unauthenticated({List<AuthenticatedAccount> accounts = const []}) {
     return AuthenticationSnapshot._(
       status: AuthenticationStatus.unauthenticated,
       accounts: accounts,
@@ -33,7 +29,7 @@ final class AuthenticationSnapshot extends Equatable {
   }
 
   /// Creates a snapshot with a verified active account.
-  factory AuthenticationSnapshot.authenticated({
+  factory authenticated({
     required List<AuthenticatedAccount> accounts,
     required AuthenticatedAccount activeAccount,
   }) {

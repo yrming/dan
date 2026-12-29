@@ -12,13 +12,13 @@ import 'package:video_media_client/video_media_client.dart';
 /// high-quality GIF generation within Fanfou's upload byte budget.
 class VideoGifRepository {
   /// Creates a video-to-GIF repository.
-  const VideoGifRepository({
+  const new({
     required VideoMediaClient mediaClient,
     int maxGifBytes = defaultMaxGifBytes,
     Future<Directory> Function()? temporaryDirectoryProvider,
   }) : this._(mediaClient, maxGifBytes, temporaryDirectoryProvider);
 
-  const VideoGifRepository._(
+  const new _(
     this._mediaClient,
     this.maxGifBytes,
     this._temporaryDirectoryProvider,
@@ -727,7 +727,7 @@ Uint8List _extractAndResizeFramesLanczos({
 }
 
 final class _LanczosTap {
-  const _LanczosTap({required this.start, required this.weights});
+  const new({required this.start, required this.weights});
 
   final int start;
   final Float64List weights;

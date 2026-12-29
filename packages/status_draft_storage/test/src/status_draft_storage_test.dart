@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:status_draft_storage/status_draft_storage.dart';
 import 'package:test/test.dart';
 
@@ -97,9 +98,8 @@ void main() {
         final key = base64Url.encode(utf8.encode('author'));
         final folder = Directory('${directory.path}/status_drafts/$key');
         await folder.create(recursive: true);
-        await File(
-          '${folder.path}/draft.json',
-        ).writeAsString(jsonEncode({'content': 123}));
+        await File('${folder.path}/draft.json')
+            .writeAsString(jsonEncode({'content': 123}));
 
         await expectLater(storage.read('author'), throwsFormatException);
       });
@@ -126,9 +126,9 @@ void main() {
           expect(draft.photoPath, endsWith('.jpg'));
           expect(await File(draft.photoPath!).readAsBytes(), bytes);
 
-          final upgraded =
-              jsonDecode(await draftFile.readAsString())
-                  as Map<String, dynamic>;
+          final upgraded = jsonDecode(
+            await draftFile.readAsString(),
+          ) as Map<String, dynamic>;
           expect(upgraded['version'], 2);
           expect(upgraded.containsKey('photo'), isFalse);
           expect(upgraded['attachmentFile'], isA<String>());

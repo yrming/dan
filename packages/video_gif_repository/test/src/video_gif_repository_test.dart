@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 import 'package:video_gif_repository/video_gif_repository.dart';
 import 'package:video_media_client/video_media_client.dart';
 
-class _MockVideoMediaClient extends Mock implements VideoMediaClient {}
+class _MockVideoMediaClient extends Mock implements VideoMediaClient;
 
 void main() {
   group(VideoGifRepository, () {

@@ -20,14 +20,14 @@ typedef DirectMessageActiveAccountIdProvider = String? Function();
 /// remains owned by the application composition root.
 class DirectMessageRepository {
   /// Creates a direct message repository.
-  factory DirectMessageRepository({
+  factory({
     required DirectMessageClientFactory clientFactory,
     required DirectMessageActiveAccountIdProvider activeAccountIdProvider,
   }) {
     return DirectMessageRepository._(clientFactory, activeAccountIdProvider);
   }
 
-  DirectMessageRepository._(this._clientFactory, this._activeAccountIdProvider);
+  new _(this._clientFactory, this._activeAccountIdProvider);
 
   final DirectMessageClientFactory _clientFactory;
   final DirectMessageActiveAccountIdProvider _activeAccountIdProvider;

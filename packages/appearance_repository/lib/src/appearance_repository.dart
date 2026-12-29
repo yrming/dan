@@ -4,7 +4,7 @@ import 'package:appearance_repository/src/models/models.dart';
 /// Provides persisted application appearance settings.
 class AppearanceRepository {
   /// Creates an appearance repository backed by [storage].
-  const AppearanceRepository({required this.storage});
+  const new({required this.storage});
 
   /// Storage used to persist the complete settings document.
   final AppearanceSettingsStorage storage;

@@ -1,17 +1,14 @@
 /// Base type for sanitized direct message repository failures.
 sealed class DirectMessageRepositoryFailure implements Exception {
   /// Creates a direct message repository failure.
-  const DirectMessageRepositoryFailure();
+  const new();
 }
 
 /// Thrown when Fanfou returns an unsuccessful direct message response.
 final class DirectMessageRepositoryApiFailure
     extends DirectMessageRepositoryFailure {
   /// Creates an API failure without retaining the response body.
-  const DirectMessageRepositoryApiFailure({
-    required this.statusCode,
-    this.message,
-  });
+  const new({required this.statusCode, this.message});
 
   /// HTTP status code returned by Fanfou.
   final int statusCode;
@@ -24,7 +21,7 @@ final class DirectMessageRepositoryApiFailure
 final class DirectMessageRepositoryUnknownFailure
     extends DirectMessageRepositoryFailure {
   /// Creates an unknown failure.
-  const DirectMessageRepositoryUnknownFailure({this.cause});
+  const new({this.cause});
 
   /// Original error describing why the call failed, when available.
   ///

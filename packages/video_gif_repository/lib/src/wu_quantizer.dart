@@ -5,15 +5,12 @@ import 'dart:typed_data';
 /// optional nearest-neighbor table for lossy LZW phrase matching.
 final class QuantizedPalette {
   /// Creates a palette from parallel red, green, and blue channel tables.
-  QuantizedPalette({
-    required this.reds,
-    required this.greens,
-    required this.blues,
-  }) : assert(
-         reds.length == greens.length && greens.length == blues.length,
-         'Palette channel arrays must share the same length.',
-       ),
-       _lut = Int16List(32768)..fillRange(0, 32768, -1);
+  new({required this.reds, required this.greens, required this.blues})
+    : assert(
+        reds.length == greens.length && greens.length == blues.length,
+        'Palette channel arrays must share the same length.',
+      ),
+      _lut = Int16List(32768)..fillRange(0, 32768, -1);
 
   /// Red channel values (`0..255`).
   final Uint8List reds;

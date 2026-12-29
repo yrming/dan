@@ -5,10 +5,9 @@ import 'package:video_media_client/video_media_client.dart';
 /// AVFoundation (iOS/macOS) and MediaMetadataRetriever (Android).
 class MethodChannelVideoMediaClient implements VideoMediaClient {
   /// Creates a platform-channel video media client.
-  const MethodChannelVideoMediaClient({MethodChannel channel = defaultChannel})
-    : this._(channel);
+  const new({MethodChannel channel = defaultChannel}) : this._(channel);
 
-  const MethodChannelVideoMediaClient._(this._channel);
+  const new _(this._channel);
 
   /// Default platform channel name shared with native hosts.
   static const defaultChannel = MethodChannel('dev.yrm.dan/video_media');
@@ -89,14 +88,16 @@ class MethodChannelVideoMediaClient implements VideoMediaClient {
     required int maxDimension,
   }) async {
     try {
-      final result = await _channel
-          .invokeMapMethod<String, Object?>('extractRgbFrames', {
-            'path': videoPath,
-            'startMs': startMs,
-            'endMs': endMs,
-            'fps': fps,
-            'maxDimension': maxDimension,
-          });
+      final result = await _channel.invokeMapMethod<String, Object?>(
+        'extractRgbFrames',
+        {
+          'path': videoPath,
+          'startMs': startMs,
+          'endMs': endMs,
+          'fps': fps,
+          'maxDimension': maxDimension,
+        },
+      );
       if (result == null) {
         throw const VideoMediaFrameExtractionFailure(
           'Platform returned no extracted frames.',

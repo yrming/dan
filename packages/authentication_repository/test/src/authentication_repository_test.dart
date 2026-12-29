@@ -3,14 +3,13 @@ import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-class _MockFanfouClient extends Mock implements fanfou.FanfouClient {}
+class _MockFanfouClient extends Mock implements fanfou.FanfouClient;
 
-class _MockOAuthClient extends Mock implements fanfou.OAuthClient {}
+class _MockOAuthClient extends Mock implements fanfou.OAuthClient;
 
-class _MockAccountApi extends Mock implements fanfou.AccountApi {}
+class _MockAccountApi extends Mock implements fanfou.AccountApi;
 
-class _MockSessionStorage extends Mock
-    implements AuthenticationSessionStorage {}
+class _MockSessionStorage extends Mock implements AuthenticationSessionStorage;
 
 void main() {
   group(AuthenticationRepository, () {
@@ -52,21 +51,16 @@ void main() {
     Future<void> restoreAccountA({
       List<AuthenticatedAccount> accounts = const [_accountA],
     }) async {
-      when(
-        () => sessionStorage.readAccounts(),
-      ).thenAnswer((_) async => accounts);
-      when(
-        () => sessionStorage.readActiveAccountId(),
-      ).thenAnswer((_) async => _accountA.id);
-      when(
-        () => sessionStorage.readSession(_accountA.id),
-      ).thenAnswer((_) async => _sessionA);
-      when(
-        () => accountApi.verifyCredentials(format: 'html'),
-      ).thenAnswer((_) async => _fanfouUserA);
-      when(
-        () => sessionStorage.setActiveAccountId(_accountA.id),
-      ).thenAnswer((_) async {});
+      when(() => sessionStorage.readAccounts())
+          .thenAnswer((_) async => accounts);
+      when(() => sessionStorage.readActiveAccountId())
+          .thenAnswer((_) async => _accountA.id);
+      when(() => sessionStorage.readSession(_accountA.id))
+          .thenAnswer((_) async => _sessionA);
+      when(() => accountApi.verifyCredentials(format: 'html'))
+          .thenAnswer((_) async => _fanfouUserA);
+      when(() => sessionStorage.setActiveAccountId(_accountA.id))
+          .thenAnswer((_) async {});
 
       await subject.restoreAccounts();
     }
@@ -132,9 +126,8 @@ void main() {
           await restoreAccountA();
           clearInteractions(sessionStorage);
           createdClientSessions.clear();
-          when(
-            () => sessionStorage.readSession(_accountA.id),
-          ).thenAnswer((_) async => null);
+          when(() => sessionStorage.readSession(_accountA.id))
+              .thenAnswer((_) async => null);
 
           await expectLater(
             subject.createClientForActiveAccount(),
@@ -156,9 +149,8 @@ void main() {
           await restoreAccountA();
           clearInteractions(sessionStorage);
           createdClientSessions.clear();
-          when(
-            () => sessionStorage.readSession(_accountA.id),
-          ).thenThrow(Exception('storage failed'));
+          when(() => sessionStorage.readSession(_accountA.id))
+              .thenThrow(Exception('storage failed'));
 
           await expectLater(
             subject.createClientForActiveAccount(),
@@ -196,9 +188,8 @@ void main() {
               session: _sessionA,
             ),
           ).thenAnswer((_) async {});
-          when(
-            () => sessionStorage.readSession(updatedAccount.id),
-          ).thenAnswer((_) async => _sessionA);
+          when(() => sessionStorage.readSession(updatedAccount.id))
+              .thenAnswer((_) async => _sessionA);
 
           final result = await subject.updateAccount(updatedAccount);
 
@@ -244,9 +235,8 @@ void main() {
       test('maps storage write failures', () async {
         await restoreAccountA();
         clearInteractions(sessionStorage);
-        when(
-          () => sessionStorage.readSession(_accountA.id),
-        ).thenAnswer((_) async => _sessionA);
+        when(() => sessionStorage.readSession(_accountA.id))
+            .thenAnswer((_) async => _sessionA);
         when(
           () => sessionStorage.upsertAccount(
             account: _accountA,
@@ -266,12 +256,10 @@ void main() {
     group('restoreAccounts', () {
       test('emits unauthenticated when no stored accounts exist', () async {
         when(() => sessionStorage.readAccounts()).thenAnswer((_) async => []);
-        when(
-          () => sessionStorage.readActiveAccountId(),
-        ).thenAnswer((_) async => null);
-        when(
-          () => sessionStorage.setActiveAccountId(null),
-        ).thenAnswer((_) async {});
+        when(() => sessionStorage.readActiveAccountId())
+            .thenAnswer((_) async => null);
+        when(() => sessionStorage.setActiveAccountId(null))
+            .thenAnswer((_) async {});
 
         final result = await subject.restoreAccounts();
 
@@ -283,21 +271,16 @@ void main() {
       test(
         'restores the previously active account from multiple accounts',
         () async {
-          when(
-            () => sessionStorage.readAccounts(),
-          ).thenAnswer((_) async => [_accountA, _accountB]);
-          when(
-            () => sessionStorage.readActiveAccountId(),
-          ).thenAnswer((_) async => _accountB.id);
-          when(
-            () => sessionStorage.readSession(_accountB.id),
-          ).thenAnswer((_) async => _sessionB);
-          when(
-            () => accountApi.verifyCredentials(format: 'html'),
-          ).thenAnswer((_) async => _fanfouUserB);
-          when(
-            () => sessionStorage.setActiveAccountId(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.readAccounts())
+              .thenAnswer((_) async => [_accountA, _accountB]);
+          when(() => sessionStorage.readActiveAccountId())
+              .thenAnswer((_) async => _accountB.id);
+          when(() => sessionStorage.readSession(_accountB.id))
+              .thenAnswer((_) async => _sessionB);
+          when(() => accountApi.verifyCredentials(format: 'html'))
+              .thenAnswer((_) async => _fanfouUserB);
+          when(() => sessionStorage.setActiveAccountId(_accountB.id))
+              .thenAnswer((_) async {});
 
           final result = await subject.restoreAccounts();
 
@@ -318,30 +301,23 @@ void main() {
       test(
         'removes a rejected active account and falls back to the next one',
         () async {
-          when(
-            () => sessionStorage.readAccounts(),
-          ).thenAnswer((_) async => [_accountA, _accountB]);
-          when(
-            () => sessionStorage.readActiveAccountId(),
-          ).thenAnswer((_) async => _accountA.id);
-          when(
-            () => sessionStorage.readSession(_accountA.id),
-          ).thenAnswer((_) async => _sessionA);
+          when(() => sessionStorage.readAccounts())
+              .thenAnswer((_) async => [_accountA, _accountB]);
+          when(() => sessionStorage.readActiveAccountId())
+              .thenAnswer((_) async => _accountA.id);
+          when(() => sessionStorage.readSession(_accountA.id))
+              .thenAnswer((_) async => _sessionA);
           when(() => accountApi.verifyCredentials(format: 'html')).thenThrow(
             fanfou.FanfouApiException(401, 'sensitive response body'),
           );
-          when(
-            () => sessionStorage.deleteAccount(_accountA.id),
-          ).thenAnswer((_) async {});
-          when(
-            () => sessionStorage.readSession(_accountB.id),
-          ).thenAnswer((_) async => _sessionB);
-          when(
-            () => accountApi.verifyCredentials(format: 'html'),
-          ).thenAnswer((_) async => _fanfouUserB);
-          when(
-            () => sessionStorage.setActiveAccountId(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.deleteAccount(_accountA.id))
+              .thenAnswer((_) async {});
+          when(() => sessionStorage.readSession(_accountB.id))
+              .thenAnswer((_) async => _sessionB);
+          when(() => accountApi.verifyCredentials(format: 'html'))
+              .thenAnswer((_) async => _fanfouUserB);
+          when(() => sessionStorage.setActiveAccountId(_accountB.id))
+              .thenAnswer((_) async {});
 
           final result = await subject.restoreAccounts();
 
@@ -355,15 +331,12 @@ void main() {
       test(
         'preserves every account when active account verification is retryable',
         () async {
-          when(
-            () => sessionStorage.readAccounts(),
-          ).thenAnswer((_) async => [_accountA, _accountB]);
-          when(
-            () => sessionStorage.readActiveAccountId(),
-          ).thenAnswer((_) async => _accountA.id);
-          when(
-            () => sessionStorage.readSession(_accountA.id),
-          ).thenAnswer((_) async => _sessionA);
+          when(() => sessionStorage.readAccounts())
+              .thenAnswer((_) async => [_accountA, _accountB]);
+          when(() => sessionStorage.readActiveAccountId())
+              .thenAnswer((_) async => _accountA.id);
+          when(() => sessionStorage.readSession(_accountA.id))
+              .thenAnswer((_) async => _sessionA);
           when(() => accountApi.verifyCredentials(format: 'html')).thenThrow(
             fanfou.FanfouApiException(503, 'sensitive response body'),
           );
@@ -392,9 +365,8 @@ void main() {
       test(
         'throws storage failure when account metadata cannot be read',
         () async {
-          when(
-            () => sessionStorage.readAccounts(),
-          ).thenThrow(Exception('read failed'));
+          when(() => sessionStorage.readAccounts())
+              .thenThrow(Exception('read failed'));
 
           await expectLater(
             subject.restoreAccounts(),
@@ -440,18 +412,16 @@ void main() {
               'oauth_token_secret': _sessionB.tokenSecret,
             },
           );
-          when(
-            () => accountApi.verifyCredentials(format: 'html'),
-          ).thenAnswer((_) async => _fanfouUserB);
+          when(() => accountApi.verifyCredentials(format: 'html'))
+              .thenAnswer((_) async => _fanfouUserB);
           when(
             () => sessionStorage.upsertAccount(
               account: any(named: 'account'),
               session: any(named: 'session'),
             ),
           ).thenAnswer((_) async {});
-          when(
-            () => sessionStorage.setActiveAccountId(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.setActiveAccountId(_accountB.id))
+              .thenAnswer((_) async {});
 
           final result = await subject.completeOAuthAuthorization(
             _successfulOAuthCallbackUri,
@@ -490,18 +460,16 @@ void main() {
               'oauth_token_secret': _sessionB.tokenSecret,
             },
           );
-          when(
-            () => accountApi.verifyCredentials(format: 'html'),
-          ).thenAnswer((_) async => _fanfouUserB);
+          when(() => accountApi.verifyCredentials(format: 'html'))
+              .thenAnswer((_) async => _fanfouUserB);
           when(
             () => sessionStorage.upsertAccount(
               account: any(named: 'account'),
               session: any(named: 'session'),
             ),
           ).thenAnswer((_) async {});
-          when(
-            () => sessionStorage.setActiveAccountId(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.setActiveAccountId(_accountB.id))
+              .thenAnswer((_) async {});
 
           final result = await subject.completeOAuthAuthorization(
             Uri.parse(
@@ -518,9 +486,8 @@ void main() {
               session: any(named: 'session'),
             ),
           ).called(1);
-          verify(
-            () => sessionStorage.setActiveAccountId(_accountB.id),
-          ).called(1);
+          verify(() => sessionStorage.setActiveAccountId(_accountB.id))
+              .called(1);
           verify(() => fanfouClient.close()).called(1);
         },
       );
@@ -653,15 +620,12 @@ void main() {
     group('switchAccount', () {
       test('verifies and activates the selected account', () async {
         await restoreAccountA(accounts: const [_accountA, _accountB]);
-        when(
-          () => sessionStorage.readSession(_accountB.id),
-        ).thenAnswer((_) async => _sessionB);
-        when(
-          () => accountApi.verifyCredentials(format: 'html'),
-        ).thenAnswer((_) async => _fanfouUserB);
-        when(
-          () => sessionStorage.setActiveAccountId(_accountB.id),
-        ).thenAnswer((_) async {});
+        when(() => sessionStorage.readSession(_accountB.id))
+            .thenAnswer((_) async => _sessionB);
+        when(() => accountApi.verifyCredentials(format: 'html'))
+            .thenAnswer((_) async => _fanfouUserB);
+        when(() => sessionStorage.setActiveAccountId(_accountB.id))
+            .thenAnswer((_) async {});
 
         final result = await subject.switchAccount(_accountB.id);
 
@@ -678,15 +642,12 @@ void main() {
         'removes only the selected account when its session is rejected',
         () async {
           await restoreAccountA(accounts: const [_accountA, _accountB]);
-          when(
-            () => sessionStorage.readSession(_accountB.id),
-          ).thenAnswer((_) async => _sessionB);
-          when(
-            () => accountApi.verifyCredentials(format: 'html'),
-          ).thenThrow(fanfou.FanfouApiException(401, 'expired'));
-          when(
-            () => sessionStorage.deleteAccount(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.readSession(_accountB.id))
+              .thenAnswer((_) async => _sessionB);
+          when(() => accountApi.verifyCredentials(format: 'html'))
+              .thenThrow(fanfou.FanfouApiException(401, 'expired'));
+          when(() => sessionStorage.deleteAccount(_accountB.id))
+              .thenAnswer((_) async {});
 
           await expectLater(
             subject.switchAccount(_accountB.id),
@@ -715,9 +676,8 @@ void main() {
         'removes an inactive account without changing the active account',
         () async {
           await restoreAccountA(accounts: const [_accountA, _accountB]);
-          when(
-            () => sessionStorage.deleteAccount(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.deleteAccount(_accountB.id))
+              .thenAnswer((_) async {});
 
           await subject.removeAccount(_accountB.id);
 
@@ -730,18 +690,14 @@ void main() {
         'activates the next account after removing the active account',
         () async {
           await restoreAccountA(accounts: const [_accountA, _accountB]);
-          when(
-            () => sessionStorage.deleteAccount(_accountA.id),
-          ).thenAnswer((_) async {});
-          when(
-            () => sessionStorage.readSession(_accountB.id),
-          ).thenAnswer((_) async => _sessionB);
-          when(
-            () => accountApi.verifyCredentials(format: 'html'),
-          ).thenAnswer((_) async => _fanfouUserB);
-          when(
-            () => sessionStorage.setActiveAccountId(_accountB.id),
-          ).thenAnswer((_) async {});
+          when(() => sessionStorage.deleteAccount(_accountA.id))
+              .thenAnswer((_) async {});
+          when(() => sessionStorage.readSession(_accountB.id))
+              .thenAnswer((_) async => _sessionB);
+          when(() => accountApi.verifyCredentials(format: 'html'))
+              .thenAnswer((_) async => _fanfouUserB);
+          when(() => sessionStorage.setActiveAccountId(_accountB.id))
+              .thenAnswer((_) async {});
 
           await subject.removeAccount(_accountA.id);
 
@@ -752,9 +708,8 @@ void main() {
 
       test('emits unauthenticated after removing the only account', () async {
         await restoreAccountA();
-        when(
-          () => sessionStorage.deleteAccount(_accountA.id),
-        ).thenAnswer((_) async {});
+        when(() => sessionStorage.deleteAccount(_accountA.id))
+            .thenAnswer((_) async {});
 
         await subject.removeAccount(_accountA.id);
 

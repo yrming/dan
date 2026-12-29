@@ -452,7 +452,7 @@ final class VideoGifEncoder {
 /// Output of [VideoGifEncoder.encode].
 final class EncodedGif {
   /// Creates an encoded GIF result.
-  const EncodedGif({
+  const new({
     required this.bytes,
     required this.width,
     required this.height,
@@ -473,7 +473,7 @@ final class EncodedGif {
 }
 
 final class _ScenePalette {
-  const _ScenePalette({
+  const new({
     required this.palette,
     required this.tableBits,
     required this.tableSize,
@@ -491,7 +491,7 @@ final class _ScenePalette {
 }
 
 final class _PendingFrame {
-  _PendingFrame({
+  new({
     required this.left,
     required this.top,
     required this.width,

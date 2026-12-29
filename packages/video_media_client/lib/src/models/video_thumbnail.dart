@@ -5,7 +5,7 @@ import 'package:equatable/equatable.dart';
 /// An encoded thumbnail image extracted at a specific video timestamp.
 final class VideoThumbnail extends Equatable {
   /// Creates an immutable thumbnail.
-  VideoThumbnail({required this.timestampMs, required Uint8List bytes})
+  new({required this.timestampMs, required Uint8List bytes})
     : bytes = Uint8List.fromList(bytes).asUnmodifiableView();
 
   /// Video timestamp in milliseconds.

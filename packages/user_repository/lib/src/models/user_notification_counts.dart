@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 /// Unread notification counters for the active account.
 final class UserNotificationCounts extends Equatable {
   /// Creates notification counters.
-  const UserNotificationCounts({
+  const new({
     required this.mentions,
     required this.directMessages,
     required this.friendRequests,

@@ -7,7 +7,7 @@ import 'package:equatable/equatable.dart';
 /// native and platform-channel memory usage small.
 final class ExtractedVideoFrames extends Equatable {
   /// Creates an extracted frame sequence descriptor.
-  ExtractedVideoFrames({
+  new({
     required this.width,
     required this.height,
     required List<int> timestampsMs,

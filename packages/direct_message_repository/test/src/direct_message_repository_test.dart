@@ -3,9 +3,9 @@ import 'package:fanfou/fanfou.dart' as fanfou;
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
-class _MockFanfouClient extends Mock implements fanfou.FanfouClient {}
+class _MockFanfouClient extends Mock implements fanfou.FanfouClient;
 
-class _MockDirectMessagesApi extends Mock implements fanfou.DirectMessagesApi {}
+class _MockDirectMessagesApi extends Mock implements fanfou.DirectMessagesApi;
 
 void main() {
   group(DirectMessageRepository, () {
@@ -28,9 +28,8 @@ void main() {
       test(
         'returns $DirectMessageConversation list when the API call succeeds',
         () async {
-          when(
-            () => directMessagesApi.conversationList(count: 20, page: 1),
-          ).thenAnswer((_) async => [_fanfouSummary]);
+          when(() => directMessagesApi.conversationList(count: 20, page: 1))
+              .thenAnswer((_) async => [_fanfouSummary]);
 
           final result = await subject.getConversationList(limit: 20, page: 1);
 
@@ -42,9 +41,8 @@ void main() {
               nextPage: null,
             ),
           );
-          verify(
-            () => directMessagesApi.conversationList(count: 20, page: 1),
-          ).called(1);
+          verify(() => directMessagesApi.conversationList(count: 20, page: 1))
+              .called(1);
           verify(() => fanfouClient.close()).called(1);
         },
       );
@@ -62,18 +60,17 @@ void main() {
               sender: outgoing ? _fanfouActiveUser : _fanfouPeerUser,
               recipient: outgoing ? _fanfouPeerUser : _fanfouActiveUser,
             );
-            when(
-              () => directMessagesApi.conversationList(count: 20, page: 1),
-            ).thenAnswer(
-              (_) async => [
-                fanfou.ConversationSummary(
-                  dm: dm,
-                  otherId: 'user-b',
-                  msgNum: 1,
-                  newConv: false,
-                ),
-              ],
-            );
+            when(() => directMessagesApi.conversationList(count: 20, page: 1))
+                .thenAnswer(
+                  (_) async => [
+                    fanfou.ConversationSummary(
+                      dm: dm,
+                      otherId: 'user-b',
+                      msgNum: 1,
+                      newConv: false,
+                    ),
+                  ],
+                );
             final result = await subject.getConversationList(
               limit: 20,
               page: 1,
@@ -90,27 +87,26 @@ void main() {
         test(
           'uses only matching fallback fields for otherId=$otherId',
           () async {
-            when(
-              () => directMessagesApi.conversationList(count: 20, page: 1),
-            ).thenAnswer(
-              (_) async => [
-                fanfou.ConversationSummary(
-                  dm: fanfou.DirectMessage(
-                    id: 'dm-1',
-                    text: '你好',
-                    createdAt: 'today',
-                    senderId: 'account-a',
-                    recipientId: 'user-b',
-                    senderScreenName: 'Account',
-                    recipientScreenName: 'Peer',
-                    sender: _fanfouActiveUser,
-                  ),
-                  otherId: otherId,
-                  msgNum: 1,
-                  newConv: false,
-                ),
-              ],
-            );
+            when(() => directMessagesApi.conversationList(count: 20, page: 1))
+                .thenAnswer(
+                  (_) async => [
+                    fanfou.ConversationSummary(
+                      dm: fanfou.DirectMessage(
+                        id: 'dm-1',
+                        text: '你好',
+                        createdAt: 'today',
+                        senderId: 'account-a',
+                        recipientId: 'user-b',
+                        senderScreenName: 'Account',
+                        recipientScreenName: 'Peer',
+                        sender: _fanfouActiveUser,
+                      ),
+                      otherId: otherId,
+                      msgNum: 1,
+                      newConv: false,
+                    ),
+                  ],
+                );
             final result = await subject.getConversationList(
               limit: 20,
               page: 1,
@@ -130,15 +126,13 @@ void main() {
       }
 
       test('requests the provided page and limit', () async {
-        when(
-          () => directMessagesApi.conversationList(count: 5, page: 2),
-        ).thenAnswer((_) async => const []);
+        when(() => directMessagesApi.conversationList(count: 5, page: 2))
+            .thenAnswer((_) async => const []);
 
         await subject.getConversationList(limit: 5, page: 2);
 
-        verify(
-          () => directMessagesApi.conversationList(count: 5, page: 2),
-        ).called(1);
+        verify(() => directMessagesApi.conversationList(count: 5, page: 2))
+            .called(1);
       });
 
       test(
@@ -158,18 +152,17 @@ void main() {
             hasUnread: true,
             otherUserScreenName: 'fanfou_b',
           );
-          when(
-            () => directMessagesApi.conversationList(count: 20, page: 1),
-          ).thenAnswer(
-            (_) async => [
-              fanfou.ConversationSummary(
-                dm: _fanfouMessageWithoutUsers,
-                otherId: 'user-b',
-                msgNum: 1,
-                newConv: true,
-              ),
-            ],
-          );
+          when(() => directMessagesApi.conversationList(count: 20, page: 1))
+              .thenAnswer(
+                (_) async => [
+                  fanfou.ConversationSummary(
+                    dm: _fanfouMessageWithoutUsers,
+                    otherId: 'user-b',
+                    msgNum: 1,
+                    newConv: true,
+                  ),
+                ],
+              );
 
           final result = await subject.getConversationList(limit: 20, page: 1);
 
@@ -182,9 +175,8 @@ void main() {
       test(
         'keeps loading available when the API returns a full page',
         () async {
-          when(
-            () => directMessagesApi.conversationList(count: 2, page: 1),
-          ).thenAnswer((_) async => [_fanfouSummary, _fanfouSummary]);
+          when(() => directMessagesApi.conversationList(count: 2, page: 1))
+              .thenAnswer((_) async => [_fanfouSummary, _fanfouSummary]);
 
           final result = await subject.getConversationList(limit: 2, page: 1);
 
@@ -196,9 +188,8 @@ void main() {
       test(
         'throws an API failure when Fanfou responds with an error',
         () async {
-          when(
-            () => directMessagesApi.conversationList(count: 20, page: 1),
-          ).thenThrow(fanfou.FanfouApiException(500, 'boom'));
+          when(() => directMessagesApi.conversationList(count: 20, page: 1))
+              .thenThrow(fanfou.FanfouApiException(500, 'boom'));
 
           await expectLater(
             subject.getConversationList(limit: 20, page: 1),
@@ -231,9 +222,8 @@ void main() {
       test(
         'throws an unknown failure when the call fails unexpectedly',
         () async {
-          when(
-            () => directMessagesApi.conversationList(count: 20, page: 1),
-          ).thenThrow(StateError('bad parse'));
+          when(() => directMessagesApi.conversationList(count: 20, page: 1))
+              .thenThrow(StateError('bad parse'));
 
           await expectLater(
             subject.getConversationList(limit: 20, page: 1),
@@ -245,9 +235,8 @@ void main() {
 
     group('getConversation', () {
       test('returns $DirectMessage list when the API call succeeds', () async {
-        when(
-          () => directMessagesApi.conversation('user-b', count: 20, page: 1),
-        ).thenAnswer((_) async => [_fanfouMessageWithUsers]);
+        when(() => directMessagesApi.conversation('user-b', count: 20, page: 1))
+            .thenAnswer((_) async => [_fanfouMessageWithUsers]);
 
         final result = await subject.getConversation(
           'user-b',
@@ -285,9 +274,8 @@ void main() {
       );
 
       test('requests the provided page and limit', () async {
-        when(
-          () => directMessagesApi.conversation('user-b', count: 5, page: 3),
-        ).thenAnswer((_) async => const []);
+        when(() => directMessagesApi.conversation('user-b', count: 5, page: 3))
+            .thenAnswer((_) async => const []);
 
         await subject.getConversation('user-b', limit: 5, page: 3);
 
@@ -329,16 +317,14 @@ void main() {
       test(
         'returns the sent $DirectMessage when the API call succeeds',
         () async {
-          when(
-            () => directMessagesApi.send(user: 'user-b', text: '你好'),
-          ).thenAnswer((_) async => _fanfouMessageWithUsers);
+          when(() => directMessagesApi.send(user: 'user-b', text: '你好'))
+              .thenAnswer((_) async => _fanfouMessageWithUsers);
 
           final result = await subject.sendMessage('user-b', '你好');
 
           expect(result, _incomingMessage);
-          verify(
-            () => directMessagesApi.send(user: 'user-b', text: '你好'),
-          ).called(1);
+          verify(() => directMessagesApi.send(user: 'user-b', text: '你好'))
+              .called(1);
           verify(() => fanfouClient.close()).called(1);
         },
       );
@@ -354,9 +340,8 @@ void main() {
 
     group('deleteMessage', () {
       test('deletes the message when the API call succeeds', () async {
-        when(
-          () => directMessagesApi.destroy('dm-1'),
-        ).thenAnswer((_) async => _fanfouMessageWithUsers);
+        when(() => directMessagesApi.destroy('dm-1'))
+            .thenAnswer((_) async => _fanfouMessageWithUsers);
 
         await subject.deleteMessage('dm-1');
 
@@ -373,9 +358,8 @@ void main() {
       });
 
       test('maps API errors to a repository failure', () async {
-        when(
-          () => directMessagesApi.destroy('dm-1'),
-        ).thenThrow(fanfou.FanfouApiException(403, 'denied'));
+        when(() => directMessagesApi.destroy('dm-1'))
+            .thenThrow(fanfou.FanfouApiException(403, 'denied'));
 
         await expectLater(
           subject.deleteMessage('dm-1'),
@@ -393,9 +377,8 @@ void main() {
       test(
         'publishes a $DirectMessageDeleted change for the active account',
         () async {
-          when(
-            () => directMessagesApi.destroy('dm-1'),
-          ).thenAnswer((_) async => _fanfouMessageWithUsers);
+          when(() => directMessagesApi.destroy('dm-1'))
+              .thenAnswer((_) async => _fanfouMessageWithUsers);
 
           final changes = <DirectMessageChange>[];
           final subscription = subject.messageChanges.listen(changes.add);
@@ -415,9 +398,8 @@ void main() {
           clientFactory: () async => fanfouClient,
           activeAccountIdProvider: () => null,
         );
-        when(
-          () => directMessagesApi.destroy('dm-1'),
-        ).thenAnswer((_) async => _fanfouMessageWithUsers);
+        when(() => directMessagesApi.destroy('dm-1'))
+            .thenAnswer((_) async => _fanfouMessageWithUsers);
 
         final changes = <DirectMessageChange>[];
         final subscription = subjectWithoutAccount.messageChanges.listen(
@@ -434,9 +416,8 @@ void main() {
       test(
         'publishes a $DirectMessageSent change when sendMessage succeeds',
         () async {
-          when(
-            () => directMessagesApi.send(user: 'user-b', text: '你好'),
-          ).thenAnswer((_) async => _fanfouMessageWithUsers);
+          when(() => directMessagesApi.send(user: 'user-b', text: '你好'))
+              .thenAnswer((_) async => _fanfouMessageWithUsers);
 
           final changes = <DirectMessageChange>[];
           final subscription = subject.messageChanges.listen(changes.add);

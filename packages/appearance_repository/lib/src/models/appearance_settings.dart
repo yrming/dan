@@ -5,7 +5,7 @@ import 'package:equatable/equatable.dart';
 /// Persisted appearance preferences for the application.
 final class AppearanceSettings extends Equatable {
   /// Creates appearance settings.
-  const AppearanceSettings({
+  const new({
     this.fontSize = defaultFontSize,
     this.themeMode = AppThemeMode.system,
     this.statusPhotoStyle = StatusPhotoStyle.x,

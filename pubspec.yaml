@@ -4,8 +4,8 @@ publish_to: 'none'
 version: 1.0.0+5
 
 environment:
-  sdk: ^3.14.0
-  flutter: ^3.50.1
+  sdk: ^3.14.4
+  flutter: ^3.50.4
 
 dependencies:
   appearance_repository:

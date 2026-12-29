@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 /// Domain model for a Fanfou direct message.
 final class DirectMessage extends Equatable {
   /// Creates a direct message.
-  const DirectMessage({
+  const new({
     required this.id,
     required this.text,
     required this.createdAt,

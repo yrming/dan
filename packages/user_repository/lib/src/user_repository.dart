@@ -10,11 +10,11 @@ import 'package:user_repository/src/models/models.dart';
 /// Repository for loading and temporarily caching Fanfou user profiles.
 class UserRepository {
   /// Creates a user repository.
-  factory UserRepository({required UserApiClient userApiClient}) {
+  factory({required UserApiClient userApiClient}) {
     return UserRepository._(userApiClient);
   }
 
-  UserRepository._(this._userApiClient);
+  new _(this._userApiClient);
 
   /// Number of users in a full following or followers page.
   static const int relationPageSize = UserApiClient.relationPageSize;

@@ -6,19 +6,19 @@ import 'package:status_repository/status_repository.dart';
 import 'package:test/test.dart';
 
 class _MockPhotoUploadPreparer extends Mock
-    implements StatusPhotoUploadPreparer {}
+    implements StatusPhotoUploadPreparer;
 
-class _MockPreparedStatusPhoto extends Mock implements PreparedStatusPhoto {}
+class _MockPreparedStatusPhoto extends Mock implements PreparedStatusPhoto;
 
-class _MockFanfouClient extends Mock implements fanfou.FanfouClient {}
+class _MockFanfouClient extends Mock implements fanfou.FanfouClient;
 
-class _MockStatusesApi extends Mock implements fanfou.StatusesApi {}
+class _MockStatusesApi extends Mock implements fanfou.StatusesApi;
 
-class _MockPhotosApi extends Mock implements fanfou.PhotosApi {}
+class _MockPhotosApi extends Mock implements fanfou.PhotosApi;
 
-class _MockSearchApi extends Mock implements fanfou.SearchApi {}
+class _MockSearchApi extends Mock implements fanfou.SearchApi;
 
-class _MockFavoritesApi extends Mock implements fanfou.FavoritesApi {}
+class _MockFavoritesApi extends Mock implements fanfou.FavoritesApi;
 
 void main() {
   group(StatusRepository, () {
@@ -144,11 +144,10 @@ void main() {
               largeUrl: 'https://example.com/@user/photo@2x.png',
             ),
           );
-          when(
-            () => statusesApi.homeTimeline(format: 'html', count: 20),
-          ).thenAnswer(
-            (_) async => [explicitOrigin, derivedOrigin, nonResizedAt],
-          );
+          when(() => statusesApi.homeTimeline(format: 'html', count: 20))
+              .thenAnswer(
+                (_) async => [explicitOrigin, derivedOrigin, nonResizedAt],
+              );
 
           final result = await subject.getHomeTimeline();
 
@@ -196,9 +195,8 @@ void main() {
           inReplyToStatusId: 'original',
           inReplyToUserId: 'original-author',
         );
-        when(
-          () => statusesApi.contextTimeline('reply', format: 'html'),
-        ).thenAnswer((_) async => [response]);
+        when(() => statusesApi.contextTimeline('reply', format: 'html'))
+            .thenAnswer((_) async => [response]);
 
         final result = await subject.getContextTimeline('reply');
 
@@ -207,36 +205,33 @@ void main() {
         expect(result.single.inReplyToStatusId, 'original');
         expect(result.single.inReplyToUserId, 'original-author');
         expect(result.clear, throwsUnsupportedError);
-        verify(
-          () => statusesApi.contextTimeline('reply', format: 'html'),
-        ).called(1);
+        verify(() => statusesApi.contextTimeline('reply', format: 'html'))
+            .called(1);
         verify(() => fanfouClient.close()).called(1);
       });
 
       test(
         'returns an empty conversation when the API returns no statuses',
         () async {
-          when(
-            () => statusesApi.contextTimeline('original', format: 'html'),
-          ).thenAnswer((_) async => []);
+          when(() => statusesApi.contextTimeline('original', format: 'html'))
+              .thenAnswer((_) async => []);
           expect(await subject.getContextTimeline('original'), isEmpty);
         },
       );
 
       test('normalizes empty parent identifiers to null', () async {
-        when(
-          () => statusesApi.contextTimeline('original', format: 'html'),
-        ).thenAnswer(
-          (_) async => [
-            fanfou.Status(
-              id: 'original',
-              text: 'hello',
-              createdAt: '',
-              inReplyToStatusId: '',
-              inReplyToUserId: '',
-            ),
-          ],
-        );
+        when(() => statusesApi.contextTimeline('original', format: 'html'))
+            .thenAnswer(
+              (_) async => [
+                fanfou.Status(
+                  id: 'original',
+                  text: 'hello',
+                  createdAt: '',
+                  inReplyToStatusId: '',
+                  inReplyToUserId: '',
+                ),
+              ],
+            );
         final result = await subject.getContextTimeline('original');
         expect(result.single.inReplyToStatusId, isNull);
         expect(result.single.inReplyToUserId, isNull);
@@ -245,9 +240,8 @@ void main() {
       test(
         'sanitizes a failed context request and closes the client',
         () async {
-          when(
-            () => statusesApi.contextTimeline('reply', format: 'html'),
-          ).thenThrow(fanfou.FanfouApiException(404, 'private body'));
+          when(() => statusesApi.contextTimeline('reply', format: 'html'))
+              .thenThrow(fanfou.FanfouApiException(404, 'private body'));
           await expectLater(
             subject.getContextTimeline('reply'),
             throwsA(
@@ -371,9 +365,8 @@ void main() {
       });
 
       test('returns an empty page when no statuses match', () async {
-        when(
-          () => searchApi.publicTimeline('猫', count: 20, format: 'html'),
-        ).thenAnswer((_) async => []);
+        when(() => searchApi.publicTimeline('猫', count: 20, format: 'html'))
+            .thenAnswer((_) async => []);
         expect(
           await subject.searchStatuses(query: '猫'),
           StatusPage(statuses: const [], hasMore: false),
@@ -381,16 +374,14 @@ void main() {
       });
 
       test('searches the current account without sending an id', () async {
-        when(
-          () => searchApi.userTimeline('猫', count: 20, format: 'html'),
-        ).thenAnswer((_) async => []);
+        when(() => searchApi.userTimeline('猫', count: 20, format: 'html'))
+            .thenAnswer((_) async => []);
 
         final result = await subject.searchMyStatuses(query: '猫');
 
         expect(result.statuses, isEmpty);
-        verify(
-          () => searchApi.userTimeline('猫', count: 20, format: 'html'),
-        ).called(1);
+        verify(() => searchApi.userTimeline('猫', count: 20, format: 'html'))
+            .called(1);
       });
 
       test('searches a selected user with the user id', () async {
@@ -428,9 +419,8 @@ void main() {
       });
 
       test('maps failures and closes the client', () async {
-        when(
-          () => searchApi.publicTimeline('猫', count: 20, format: 'html'),
-        ).thenThrow(Exception('network failure'));
+        when(() => searchApi.publicTimeline('猫', count: 20, format: 'html'))
+            .thenThrow(Exception('network failure'));
         await expectLater(
           subject.searchStatuses(query: '猫'),
           throwsA(isA<StatusRepositoryUnknownFailure>()),
@@ -640,9 +630,8 @@ void main() {
 
     group('getStatus', () {
       test('returns mapped $Status when the API call succeeds', () async {
-        when(
-          () => statusesApi.show('status-a', format: 'html'),
-        ).thenAnswer((_) async => _fanfouStatus);
+        when(() => statusesApi.show('status-a', format: 'html'))
+            .thenAnswer((_) async => _fanfouStatus);
 
         final result = await subject.getStatus('status-a');
 
@@ -726,9 +715,8 @@ void main() {
       }
 
       test('publishes $StatusCreated for the active account', () async {
-        when(
-          () => statusesApi.update(_status.text, format: 'html'),
-        ).thenAnswer((_) async => _fanfouStatus);
+        when(() => statusesApi.update(_status.text, format: 'html'))
+            .thenAnswer((_) async => _fanfouStatus);
         final change = expectLater(
           subject.statusChanges,
           emits(const StatusCreated(accountId: 'account-a', status: _status)),
@@ -738,9 +726,8 @@ void main() {
 
         expect(result, _status);
         await change;
-        verify(
-          () => statusesApi.update(_status.text, format: 'html'),
-        ).called(1);
+        verify(() => statusesApi.update(_status.text, format: 'html'))
+            .called(1);
       });
 
       test('throws $ArgumentError for whitespace-only text', () {
@@ -761,9 +748,8 @@ void main() {
         preparedPhoto = _MockPreparedStatusPhoto();
         when(() => preparedPhoto.file).thenReturn(File('/prepared.jpg'));
         when(preparedPhoto.dispose).thenAnswer((_) async {});
-        when(
-          () => preparer.prepare(any()),
-        ).thenAnswer((_) async => preparedPhoto);
+        when(() => preparer.prepare(any()))
+            .thenAnswer((_) async => preparedPhoto);
         subject = StatusRepository(
           clientFactory: () async => fanfouClient,
           activeAccountIdProvider: () => 'account-a',
@@ -774,9 +760,8 @@ void main() {
       test(
         'does not upload or emit a created status when preparation fails',
         () async {
-          when(
-            () => preparer.prepare(any()),
-          ).thenThrow(const StatusRepositoryPhotoPreparationFailure());
+          when(() => preparer.prepare(any()))
+              .thenThrow(const StatusRepositoryPhotoPreparationFailure());
           final changes = <StatusChange>[];
           final subscription = subject.statusChanges.listen(changes.add);
           addTearDown(subscription.cancel);
@@ -834,9 +819,8 @@ void main() {
       }
 
       test('maps an upload failure and closes the client', () async {
-        when(
-          () => photosApi.upload(any(), format: 'html'),
-        ).thenThrow(fanfou.FanfouApiException(413, 'too large'));
+        when(() => photosApi.upload(any(), format: 'html'))
+            .thenThrow(fanfou.FanfouApiException(413, 'too large'));
         final changes = <StatusChange>[];
         final subscription = subject.statusChanges.listen(changes.add);
         addTearDown(subscription.cancel);
@@ -859,9 +843,8 @@ void main() {
 
     group('deleteStatus', () {
       test('publishes $StatusDeleted for the active account', () async {
-        when(
-          () => statusesApi.destroy(_status.id, format: 'html'),
-        ).thenAnswer((_) async => _fanfouStatus);
+        when(() => statusesApi.destroy(_status.id, format: 'html'))
+            .thenAnswer((_) async => _fanfouStatus);
         final change = expectLater(
           subject.statusChanges,
           emits(
@@ -878,9 +861,8 @@ void main() {
 
     group('favoriteStatus', () {
       test('publishes an updated favorited status', () async {
-        when(
-          () => favoritesApi.create(_status.id, format: 'html'),
-        ).thenAnswer((_) async => _unfavoritedFanfouStatus);
+        when(() => favoritesApi.create(_status.id, format: 'html'))
+            .thenAnswer((_) async => _unfavoritedFanfouStatus);
         final change = expectLater(
           subject.statusChanges,
           emits(
@@ -903,9 +885,8 @@ void main() {
 
     group('unfavoriteStatus', () {
       test('publishes an updated unfavorited status', () async {
-        when(
-          () => favoritesApi.destroy(_status.id, format: 'html'),
-        ).thenAnswer((_) async => _fanfouStatus);
+        when(() => favoritesApi.destroy(_status.id, format: 'html'))
+            .thenAnswer((_) async => _fanfouStatus);
         final change = expectLater(
           subject.statusChanges,
           emits(
@@ -933,16 +914,15 @@ void main() {
             _status.text,
             '";}',
           ].join();
-          when(
-            () => favoritesApi.destroy(_status.id, format: 'html'),
-          ).thenAnswer(
-            (_) async => fanfou.Status(
-              id: _status.id,
-              createdAt: _status.createdAt,
-              text: malformedText,
-              favorited: false,
-            ),
-          );
+          when(() => favoritesApi.destroy(_status.id, format: 'html'))
+              .thenAnswer(
+                (_) async => fanfou.Status(
+                  id: _status.id,
+                  createdAt: _status.createdAt,
+                  text: malformedText,
+                  favorited: false,
+                ),
+              );
 
           final result = await subject.unfavoriteStatus(
             _status.id,
@@ -960,9 +940,8 @@ void main() {
     test(
       'throws $StatusRepositoryApiFailure for Fanfou API failures',
       () async {
-        when(
-          () => statusesApi.homeTimeline(format: 'html', count: 20),
-        ).thenThrow(fanfou.FanfouApiException(503, 'sensitive body'));
+        when(() => statusesApi.homeTimeline(format: 'html', count: 20))
+            .thenThrow(fanfou.FanfouApiException(503, 'sensitive body'));
 
         await expectLater(
           subject.getHomeTimeline(),

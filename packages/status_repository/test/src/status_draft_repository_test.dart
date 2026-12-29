@@ -1,10 +1,11 @@
 import 'dart:typed_data';
+
 import 'package:mocktail/mocktail.dart';
 import 'package:status_draft_storage/status_draft_storage.dart';
 import 'package:status_repository/status_repository.dart';
 import 'package:test/test.dart';
 
-class _MockStorage extends Mock implements StatusDraftStorage {}
+class _MockStorage extends Mock implements StatusDraftStorage;
 
 void main() {
   group(StatusDraftRepository, () {

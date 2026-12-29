@@ -9,11 +9,11 @@ typedef UserClientFactory = Future<fanfou.FanfouClient> Function();
 /// Typed data client for Fanfou user endpoints.
 class UserApiClient {
   /// Creates a user API client.
-  factory UserApiClient({required UserClientFactory clientFactory}) {
+  factory({required UserClientFactory clientFactory}) {
     return UserApiClient._(clientFactory);
   }
 
-  UserApiClient._(this._clientFactory);
+  new _(this._clientFactory);
 
   /// Number of users requested per following or followers page.
   static const relationPageSize = 60;

@@ -1,13 +1,13 @@
 /// Base type for sanitized user API failures.
 sealed class UserApiClientFailure implements Exception {
   /// Creates a user API failure.
-  const UserApiClientFailure();
+  const new();
 }
 
 /// Thrown when Fanfou returns an unsuccessful user API response.
 final class UserApiClientApiFailure extends UserApiClientFailure {
   /// Creates an API failure without retaining the response body.
-  const UserApiClientApiFailure({required this.statusCode, this.message});
+  const new({required this.statusCode, this.message});
 
   /// HTTP status code returned by Fanfou.
   final int statusCode;
@@ -19,5 +19,5 @@ final class UserApiClientApiFailure extends UserApiClientFailure {
 /// Thrown when a user request fails for an unexpected reason.
 final class UserApiClientUnknownFailure extends UserApiClientFailure {
   /// Creates an unknown user API failure.
-  const UserApiClientUnknownFailure();
+  const new();
 }

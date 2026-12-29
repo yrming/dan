@@ -1,7 +1,7 @@
 /// Data returned by Fanfou's user endpoint.
 final class UserResponse {
   /// Creates a typed user response.
-  const UserResponse({
+  const new({
     required this.id,
     required this.name,
     required this.screenName,

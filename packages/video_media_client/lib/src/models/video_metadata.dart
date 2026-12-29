@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 /// Basic container metadata read from a local video file.
 final class VideoMetadata extends Equatable {
   /// Creates video metadata.
-  const VideoMetadata({
+  const new({
     required this.durationMs,
     required this.width,
     required this.height,

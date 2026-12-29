@@ -1,7 +1,7 @@
 /// Notification counters returned by Fanfou's account endpoint.
 final class NotificationCountsResponse {
   /// Creates typed notification counters.
-  const NotificationCountsResponse({
+  const new({
     required this.mentions,
     required this.directMessages,
     required this.friendRequests,

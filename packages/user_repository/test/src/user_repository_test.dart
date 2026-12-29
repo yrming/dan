@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 import 'package:user_api_client/user_api_client.dart';
 import 'package:user_repository/user_repository.dart';
 
-class _MockUserApiClient extends Mock implements UserApiClient {}
+class _MockUserApiClient extends Mock implements UserApiClient;
 
 void main() {
   group(UserRepository, () {
@@ -77,9 +77,8 @@ void main() {
 
     group('isBlocked', () {
       test('forwards the user identifier', () async {
-        when(
-          () => userApiClient.isBlocked('peer'),
-        ).thenAnswer((_) async => true);
+        when(() => userApiClient.isBlocked('peer'))
+            .thenAnswer((_) async => true);
 
         expect(await subject.isBlocked('peer'), isTrue);
         verify(() => userApiClient.isBlocked('peer')).called(1);
@@ -93,39 +92,34 @@ void main() {
           subject.cacheUser(
             const UserProfile(id: 'peer', name: 'Peer', screenName: 'peer'),
           );
-          when(
-            () => userApiClient.setBlocked('peer', blocked: true),
-          ).thenAnswer((_) async => true);
+          when(() => userApiClient.setBlocked('peer', blocked: true))
+              .thenAnswer((_) async => true);
 
           expect(await subject.setBlocked('peer', blocked: true), isTrue);
           expect(subject.getCachedUser('peer'), isNull);
-          verify(
-            () => userApiClient.setBlocked('peer', blocked: true),
-          ).called(1);
+          verify(() => userApiClient.setBlocked('peer', blocked: true))
+              .called(1);
         },
       );
     });
 
     group('getFriends', () {
       test('forwards the page and maps and caches users', () async {
-        when(
-          () => userApiClient.getFriends('owner', page: 2),
-        ).thenAnswer((_) async => [_response]);
+        when(() => userApiClient.getFriends('owner', page: 2))
+            .thenAnswer((_) async => [_response]);
         final users = await subject.getFriends('owner', page: 2);
         expect(users, [_profile]);
         expect(subject.getCachedUser(_profile.id), _profile);
         verify(() => userApiClient.getFriends('owner', page: 2)).called(1);
       });
       test('returns an empty page when pagination ends', () async {
-        when(
-          () => userApiClient.getFriends('owner', page: 3),
-        ).thenAnswer((_) async => []);
+        when(() => userApiClient.getFriends('owner', page: 3))
+            .thenAnswer((_) async => []);
         expect(await subject.getFriends('owner', page: 3), isEmpty);
       });
       test('propagates failures for the requested page', () async {
-        when(
-          () => userApiClient.getFriends('owner', page: 2),
-        ).thenThrow(const UserApiClientUnknownFailure());
+        when(() => userApiClient.getFriends('owner', page: 2))
+            .thenThrow(const UserApiClientUnknownFailure());
         await expectLater(
           subject.getFriends('owner', page: 2),
           throwsA(isA<UserRepositoryUnknownFailure>()),
@@ -135,24 +129,21 @@ void main() {
 
     group('getFollowers', () {
       test('forwards the page and maps and caches users', () async {
-        when(
-          () => userApiClient.getFollowers('owner', page: 2),
-        ).thenAnswer((_) async => [_response]);
+        when(() => userApiClient.getFollowers('owner', page: 2))
+            .thenAnswer((_) async => [_response]);
         final users = await subject.getFollowers('owner', page: 2);
         expect(users, [_profile]);
         expect(subject.getCachedUser(_profile.id), _profile);
         verify(() => userApiClient.getFollowers('owner', page: 2)).called(1);
       });
       test('returns an empty page when pagination ends', () async {
-        when(
-          () => userApiClient.getFollowers('owner', page: 3),
-        ).thenAnswer((_) async => []);
+        when(() => userApiClient.getFollowers('owner', page: 3))
+            .thenAnswer((_) async => []);
         expect(await subject.getFollowers('owner', page: 3), isEmpty);
       });
       test('propagates failures for the requested page', () async {
-        when(
-          () => userApiClient.getFollowers('owner', page: 2),
-        ).thenThrow(const UserApiClientUnknownFailure());
+        when(() => userApiClient.getFollowers('owner', page: 2))
+            .thenThrow(const UserApiClientUnknownFailure());
         await expectLater(
           subject.getFollowers('owner', page: 2),
           throwsA(isA<UserRepositoryUnknownFailure>()),
@@ -172,18 +163,16 @@ void main() {
           subject
             ..cacheUser(_profile)
             ..cacheUser(peer);
-          when(
-            () => userApiClient.setFollowing('peer', following: following),
-          ).thenAnswer((_) async => following);
+          when(() => userApiClient.setFollowing('peer', following: following))
+              .thenAnswer((_) async => following);
           expect(
             await subject.setFollowing('peer', following: following),
             following,
           );
           expect(subject.getCachedUser('peer'), isNull);
           expect(subject.getCachedUser(_profile.id), _profile);
-          verify(
-            () => userApiClient.setFollowing('peer', following: following),
-          ).called(1);
+          verify(() => userApiClient.setFollowing('peer', following: following))
+              .called(1);
           verifyNoMoreInteractions(userApiClient);
         });
       }
@@ -192,11 +181,10 @@ void main() {
           'exposes follow feedback and retains cache for message=$message',
           () async {
             subject.cacheUser(_profile);
-            when(
-              () => userApiClient.setFollowing('peer', following: true),
-            ).thenThrow(
-              UserApiClientApiFailure(statusCode: 403, message: message),
-            );
+            when(() => userApiClient.setFollowing('peer', following: true))
+                .thenThrow(
+                  UserApiClientApiFailure(statusCode: 403, message: message),
+                );
             await expectLater(
               subject.setFollowing('peer', following: true),
               throwsA(
@@ -210,17 +198,15 @@ void main() {
               ),
             );
             expect(subject.getCachedUser(_profile.id), _profile);
-            verify(
-              () => userApiClient.setFollowing('peer', following: true),
-            ).called(1);
+            verify(() => userApiClient.setFollowing('peer', following: true))
+                .called(1);
           },
         );
       }
       test('retains cached profiles on failure', () async {
         subject.cacheUser(_profile);
-        when(
-          () => userApiClient.setFollowing('peer', following: true),
-        ).thenThrow(const UserApiClientUnknownFailure());
+        when(() => userApiClient.setFollowing('peer', following: true))
+            .thenThrow(const UserApiClientUnknownFailure());
         await expectLater(
           subject.setFollowing('peer', following: true),
           throwsA(isA<UserRepositoryUnknownFailure>()),
@@ -255,9 +241,8 @@ void main() {
           subject
             ..cacheUser(_profile)
             ..cacheUser(other);
-          when(
-            () => userApiClient.setFollowing(_profile.id, following: true),
-          ).thenAnswer((_) async => true);
+          when(() => userApiClient.setFollowing(_profile.id, following: true))
+              .thenAnswer((_) async => true);
 
           await subject.setFollowing(_profile.id, following: true);
 
@@ -277,9 +262,8 @@ void main() {
           subject
             ..cacheUser(_profile)
             ..cacheUser(other);
-          when(
-            () => userApiClient.setBlocked(_profile.id, blocked: true),
-          ).thenAnswer((_) async => true);
+          when(() => userApiClient.setBlocked(_profile.id, blocked: true))
+              .thenAnswer((_) async => true);
 
           await subject.setBlocked(_profile.id, blocked: true);
 
@@ -297,9 +281,8 @@ void main() {
         );
         subject.cacheUser(other);
         final completer = Completer<UserResponse>();
-        when(
-          () => userApiClient.getUser(_profile.id),
-        ).thenAnswer((_) => completer.future);
+        when(() => userApiClient.getUser(_profile.id))
+            .thenAnswer((_) => completer.future);
 
         final future = subject.getUser(_profile.id);
         subject.invalidateUser(_profile.id);
@@ -344,9 +327,8 @@ void main() {
 
     group('getUser', () {
       test('returns and caches the mapped $UserProfile', () async {
-        when(
-          () => userApiClient.getUser(_profile.id),
-        ).thenAnswer((_) async => _response);
+        when(() => userApiClient.getUser(_profile.id))
+            .thenAnswer((_) async => _response);
 
         final result = await subject.getUser(_profile.id);
 
@@ -357,9 +339,8 @@ void main() {
 
       test('does not repopulate cache if clearCache runs in flight', () async {
         final completer = Completer<UserResponse>();
-        when(
-          () => userApiClient.getUser(_profile.id),
-        ).thenAnswer((_) => completer.future);
+        when(() => userApiClient.getUser(_profile.id))
+            .thenAnswer((_) => completer.future);
 
         final future = subject.getUser(_profile.id);
         subject.clearCache();
@@ -373,9 +354,8 @@ void main() {
 
     group('getNotificationCounts', () {
       test('returns mapped $UserNotificationCounts', () async {
-        when(
-          () => userApiClient.getNotificationCounts(),
-        ).thenAnswer((_) async => _notificationResponse);
+        when(() => userApiClient.getNotificationCounts())
+            .thenAnswer((_) async => _notificationResponse);
 
         final result = await subject.getNotificationCounts();
 

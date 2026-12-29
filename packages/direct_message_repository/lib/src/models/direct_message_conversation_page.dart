@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 /// One page of the active account's direct message conversations.
 final class DirectMessageConversationPage extends Equatable {
   /// Creates a direct message conversation page.
-  const DirectMessageConversationPage({
+  const new({
     required this.conversations,
     required this.hasMore,
     required this.nextPage,

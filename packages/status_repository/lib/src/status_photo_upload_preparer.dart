@@ -10,7 +10,7 @@ import 'package:status_repository/src/status_photo_format.dart';
 /// Prepares an upload without changing the original photo.
 class StatusPhotoUploadPreparer {
   /// Uses Fanfou's 4 MiB photo limit and 3 MiB GIF limit by default.
-  const StatusPhotoUploadPreparer({
+  const new({
     this.maxBytes = 4194304,
     this.maxGifBytes = 3145728,
     this.maxInputBytes = 52428800,
@@ -94,7 +94,7 @@ class StatusPhotoUploadPreparer {
 /// An upload file and the temporary resources it owns, if any.
 class PreparedStatusPhoto {
   /// Creates a prepared photo. Original files do not own temporary resources.
-  const PreparedStatusPhoto({required this.file, this.temporaryDirectory});
+  const new({required this.file, this.temporaryDirectory});
 
   /// File ready to upload.
   final File file;

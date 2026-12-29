@@ -5,7 +5,7 @@
 /// these values are encrypted at rest.
 final class AuthenticationSession {
   /// Creates an authentication session.
-  const AuthenticationSession({
+  const new({
     required this.accountId,
     required this.token,
     required this.tokenSecret,

@@ -4,7 +4,7 @@ import 'package:status_repository/src/models/status.dart';
 /// Account-scoped status mutation published by the status repository.
 sealed class StatusChange extends Equatable {
   /// Creates a status change.
-  const StatusChange({required this.accountId});
+  const new({required this.accountId});
 
   /// Account whose data changed.
   final String accountId;
@@ -19,7 +19,7 @@ sealed class StatusChange extends Equatable {
 /// A status was created successfully.
 final class StatusCreated extends StatusChange {
   /// Creates a status creation change.
-  const StatusCreated({required super.accountId, required this.status});
+  const new({required super.accountId, required this.status});
 
   /// Newly created domain value returned by Fanfou.
   final Status status;
@@ -34,7 +34,7 @@ final class StatusCreated extends StatusChange {
 /// A status was deleted successfully.
 final class StatusDeleted extends StatusChange {
   /// Creates a deletion change.
-  const StatusDeleted({required super.accountId, required this.statusId});
+  const new({required super.accountId, required this.statusId});
 
   @override
   final String statusId;
@@ -46,7 +46,7 @@ final class StatusDeleted extends StatusChange {
 /// A status was updated successfully.
 final class StatusUpdated extends StatusChange {
   /// Creates an update change.
-  const StatusUpdated({required super.accountId, required this.status});
+  const new({required super.accountId, required this.status});
 
   /// Latest domain value returned by Fanfou.
   final Status status;

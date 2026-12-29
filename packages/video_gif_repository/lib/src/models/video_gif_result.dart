@@ -5,7 +5,7 @@ import 'package:equatable/equatable.dart';
 /// A generated animated GIF file ready to attach to a status draft.
 final class VideoGifResult extends Equatable {
   /// Creates an immutable GIF result.
-  VideoGifResult({
+  new({
     required this.filePath,
     required Uint8List bytes,
     required this.width,

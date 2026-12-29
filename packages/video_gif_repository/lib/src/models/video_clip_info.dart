@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 /// Domain metadata describing a local video selected for GIF trimming.
 final class VideoClipInfo extends Equatable {
   /// Creates video clip information.
-  const VideoClipInfo({
+  const new({
     required this.path,
     required this.duration,
     required this.width,

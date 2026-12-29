@@ -6,11 +6,7 @@ import 'dart:typed_data';
 /// A draft read from local storage.
 class StoredStatusDraft {
   /// Creates a stored draft.
-  const StoredStatusDraft({
-    required this.content,
-    this.photoPath,
-    this.photoBytes,
-  });
+  const new({required this.content, this.photoPath, this.photoBytes});
 
   /// Unmodified composer text.
   final String content;
@@ -25,7 +21,7 @@ class StoredStatusDraft {
 /// Persists drafts in an application-owned directory, isolated by account.
 class StatusDraftStorage {
   /// Injects the platform-specific application directory lookup.
-  const StatusDraftStorage({required this.directory});
+  const new({required this.directory});
 
   /// Subdirectory under the application directory storing per-account drafts.
   ///

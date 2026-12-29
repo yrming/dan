@@ -15,14 +15,14 @@ import 'package:fanfou_user/fanfou_user_mapper.dart';
 /// [AuthenticationSessionStorage] implementation.
 class AuthenticationRepository {
   /// Creates a multi-account authentication repository.
-  factory AuthenticationRepository({
+  factory({
     required AuthenticationClientFactory clientFactory,
     required AuthenticationSessionStorage sessionStorage,
   }) {
     return AuthenticationRepository._(clientFactory, sessionStorage);
   }
 
-  AuthenticationRepository._(this._clientFactory, this._sessionStorage);
+  new _(this._clientFactory, this._sessionStorage);
 
   final AuthenticationClientFactory _clientFactory;
   final AuthenticationSessionStorage _sessionStorage;
@@ -646,7 +646,7 @@ class AuthenticationRepository {
 }
 
 final class _PendingOAuthAuthorization {
-  const _PendingOAuthAuthorization({
+  const new({
     required this.client,
     required this.requestToken,
     required this.callbackUri,

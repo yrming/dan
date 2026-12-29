@@ -4,7 +4,7 @@ import 'package:status_repository/src/models/status.dart';
 /// One immutable page of statuses returned by the repository.
 final class StatusPage extends Equatable {
   /// Creates a status page.
-  StatusPage({
+  new({
     required Iterable<Status> statuses,
     required this.hasMore,
     this.nextCursor,

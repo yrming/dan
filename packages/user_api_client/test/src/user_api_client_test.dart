@@ -3,15 +3,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:user_api_client/user_api_client.dart';
 
-class _MockFanfouClient extends Mock implements fanfou.FanfouClient {}
+class _MockFanfouClient extends Mock implements fanfou.FanfouClient;
 
-class _MockUsersApi extends Mock implements fanfou.UsersApi {}
+class _MockUsersApi extends Mock implements fanfou.UsersApi;
 
-class _MockAccountApi extends Mock implements fanfou.AccountApi {}
+class _MockAccountApi extends Mock implements fanfou.AccountApi;
 
-class _MockFriendshipsApi extends Mock implements fanfou.FriendshipsApi {}
+class _MockFriendshipsApi extends Mock implements fanfou.FriendshipsApi;
 
-class _MockBlocksApi extends Mock implements fanfou.BlocksApi {}
+class _MockBlocksApi extends Mock implements fanfou.BlocksApi;
 
 void main() {
   group(UserApiClient, () {
@@ -38,17 +38,15 @@ void main() {
 
     group('isFollowing', () {
       test('returns the relationship reported by the API', () async {
-        when(
-          () => friendships.exists(userA: 'peer', userB: 'account'),
-        ).thenAnswer((_) async => true);
+        when(() => friendships.exists(userA: 'peer', userB: 'account'))
+            .thenAnswer((_) async => true);
 
         expect(
           await subject.isFollowing(userId: 'peer', targetUserId: 'account'),
           isTrue,
         );
-        verify(
-          () => friendships.exists(userA: 'peer', userB: 'account'),
-        ).called(1);
+        verify(() => friendships.exists(userA: 'peer', userB: 'account'))
+            .called(1);
         verify(() => fanfouClient.close()).called(1);
       });
     });
@@ -65,13 +63,11 @@ void main() {
               following: following,
             );
             if (following) {
-              when(
-                () => friendships.create('peer'),
-              ).thenAnswer((_) async => user);
+              when(() => friendships.create('peer'))
+                  .thenAnswer((_) async => user);
             } else {
-              when(
-                () => friendships.destroy('peer'),
-              ).thenAnswer((_) async => user);
+              when(() => friendships.destroy('peer'))
+                  .thenAnswer((_) async => user);
             }
             expect(
               await subject.setFollowing('peer', following: following),
@@ -88,9 +84,8 @@ void main() {
         );
       }
       test('sanitizes errors and closes the client', () async {
-        when(
-          () => friendships.create('peer'),
-        ).thenThrow(fanfou.FanfouApiException(403, 'private'));
+        when(() => friendships.create('peer'))
+            .thenThrow(fanfou.FanfouApiException(403, 'private'));
         await expectLater(
           subject.setFollowing('peer', following: true),
           throwsA(isA<UserApiClientApiFailure>()),
@@ -109,12 +104,10 @@ void main() {
           test(
             'extracts only error text from $body for following=$following',
             () async {
-              when(
-                () => friendships.create('peer'),
-              ).thenThrow(fanfou.FanfouApiException(403, body));
-              when(
-                () => friendships.destroy('peer'),
-              ).thenThrow(fanfou.FanfouApiException(403, body));
+              when(() => friendships.create('peer'))
+                  .thenThrow(fanfou.FanfouApiException(403, body));
+              when(() => friendships.destroy('peer'))
+                  .thenThrow(fanfou.FanfouApiException(403, body));
               await expectLater(
                 subject.setFollowing('peer', following: following),
                 throwsA(
@@ -149,9 +142,8 @@ void main() {
 
     group('isBlocked', () {
       test('returns true when the blocks endpoint returns a user', () async {
-        when(
-          () => blocks.exists('peer', mode: 'lite'),
-        ).thenAnswer((_) async => _user);
+        when(() => blocks.exists('peer', mode: 'lite'))
+            .thenAnswer((_) async => _user);
 
         expect(await subject.isBlocked('peer'), isTrue);
         verify(() => blocks.exists('peer', mode: 'lite')).called(1);
@@ -159,9 +151,8 @@ void main() {
       });
 
       test('returns false when the blocks endpoint returns 404', () async {
-        when(
-          () => blocks.exists('peer', mode: 'lite'),
-        ).thenThrow(fanfou.FanfouApiException(404, '{"error":"Not found"}'));
+        when(() => blocks.exists('peer', mode: 'lite'))
+            .thenThrow(fanfou.FanfouApiException(404, '{"error":"Not found"}'));
 
         expect(await subject.isBlocked('peer'), isFalse);
         verify(() => fanfouClient.close()).called(1);
@@ -172,13 +163,11 @@ void main() {
       for (final blocked in [true, false]) {
         test('calls the block mutation endpoint', () async {
           if (blocked) {
-            when(
-              () => blocks.create('peer', mode: 'lite'),
-            ).thenAnswer((_) async => _user);
+            when(() => blocks.create('peer', mode: 'lite'))
+                .thenAnswer((_) async => _user);
           } else {
-            when(
-              () => blocks.destroy('peer', mode: 'lite'),
-            ).thenAnswer((_) async => _user);
+            when(() => blocks.destroy('peer', mode: 'lite'))
+                .thenAnswer((_) async => _user);
           }
 
           expect(await subject.setBlocked('peer', blocked: blocked), blocked);
@@ -215,9 +204,8 @@ void main() {
       );
 
       test('throws $UserApiClientApiFailure for API failures', () async {
-        when(
-          () => accountApi.notification(),
-        ).thenThrow(fanfou.FanfouApiException(401, 'sensitive body'));
+        when(() => accountApi.notification())
+            .thenThrow(fanfou.FanfouApiException(401, 'sensitive body'));
 
         await expectLater(
           subject.getNotificationCounts(),
@@ -335,9 +323,8 @@ void main() {
 
     group('getBlockedUsers', () {
       test('requests the specified page with the relation page size', () async {
-        when(
-          () => blocks.blocking(count: 60, page: 2),
-        ).thenAnswer((_) async => [_user]);
+        when(() => blocks.blocking(count: 60, page: 2))
+            .thenAnswer((_) async => [_user]);
         final users = await subject.getBlockedUsers(page: 2);
         expect(users.single.id, _user.id);
         verify(() => blocks.blocking(count: 60, page: 2)).called(1);
@@ -345,9 +332,8 @@ void main() {
       });
 
       test('removes a blocked user through the blocks API', () async {
-        when(
-          () => blocks.destroy('blocked', mode: 'lite'),
-        ).thenAnswer((_) async => _user);
+        when(() => blocks.destroy('blocked', mode: 'lite'))
+            .thenAnswer((_) async => _user);
         final user = await subject.removeBlockedUser('blocked');
         expect(user.id, _user.id);
         verify(() => blocks.destroy('blocked', mode: 'lite')).called(1);
@@ -357,9 +343,8 @@ void main() {
 
     group('getUser', () {
       test('returns a typed $UserResponse when the request succeeds', () async {
-        when(
-          () => usersApi.show(id: 'user-a', format: 'html'),
-        ).thenAnswer((_) async => _user);
+        when(() => usersApi.show(id: 'user-a', format: 'html'))
+            .thenAnswer((_) async => _user);
 
         final result = await subject.getUser('user-a');
 
@@ -380,9 +365,8 @@ void main() {
       });
 
       test('throws $UserApiClientApiFailure for API failures', () async {
-        when(
-          () => usersApi.show(id: 'user-a', format: 'html'),
-        ).thenThrow(fanfou.FanfouApiException(404, 'sensitive body'));
+        when(() => usersApi.show(id: 'user-a', format: 'html'))
+            .thenThrow(fanfou.FanfouApiException(404, 'sensitive body'));
 
         await expectLater(
           subject.getUser('user-a'),

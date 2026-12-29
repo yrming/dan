@@ -3,7 +3,7 @@ import 'package:equatable/equatable.dart';
 /// Canonical domain model for a Fanfou user shared across repository packages.
 final class FanfouUser extends Equatable {
   /// Creates a Fanfou user model.
-  const FanfouUser({
+  const new({
     required this.id,
     required this.name,
     required this.screenName,

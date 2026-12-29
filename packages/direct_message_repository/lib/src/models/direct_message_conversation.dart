@@ -5,7 +5,7 @@ import 'package:equatable/equatable.dart';
 /// Domain model for one entry of the active account's conversation list.
 final class DirectMessageConversation extends Equatable {
   /// Creates a direct message conversation entry.
-  const DirectMessageConversation({
+  const new({
     required this.otherUserId,
     required this.lastMessage,
     required this.messageCount,

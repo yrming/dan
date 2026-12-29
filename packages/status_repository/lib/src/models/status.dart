@@ -5,7 +5,7 @@ import 'package:status_repository/src/models/status_photo_urls.dart';
 /// Domain model for a Fanfou status.
 final class Status extends Equatable {
   /// Creates a status.
-  const Status({
+  const new({
     required this.id,
     required this.text,
     required this.createdAt,
