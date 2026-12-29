@@ -777,6 +777,74 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('保存为草稿？'), findsOneWidget);
       });
+
+      testWidgets(
+        'tracks composer linearly during iOS edge swipe back from drafts',
+        (tester) async {
+          when(() => draftRepository.list(any())).thenAnswer(
+            (_) async => [
+              status_repository.StatusDraft(
+                id: 'draft-1',
+                content: '草稿一',
+                updatedAt: DateTime.utc(2026, 12, 29, 12),
+              ),
+            ],
+          );
+
+          await pumpAppView(tester, _authenticatedState);
+          await tester.tap(
+            find.byKey(const Key('app-bottom-navigation-create-status')),
+          );
+          await tester.pumpAndSettle();
+
+          final composerRoute = ModalRoute.of(
+            tester.element(find.byType(StatusComposerPage)),
+          )!;
+          await tester.tap(find.byKey(const Key('status-composer-drafts')));
+          await tester.pumpAndSettle();
+
+          expect(composerRoute.receivedTransition, isNull);
+
+          final drafts = find.byKey(const Key('drafts-page'));
+          final bounds = tester.getRect(drafts);
+          final gesture = await tester.startGesture(
+            Offset(bounds.left + 1, bounds.center.dy),
+          );
+          await gesture.moveBy(const Offset(20, 0));
+          await gesture.moveBy(
+            Offset(bounds.width * 0.5, 0),
+            timeStamp: const Duration(milliseconds: 200),
+          );
+          await tester.pump();
+
+          final composer = find.byKey(const Key('status-composer-page'));
+          final draftsLeft = tester.getTopLeft(drafts).dx;
+          final expectedComposerLeft = -(bounds.width - draftsLeft) / 3;
+          expect(
+            tester.getTopLeft(composer).dx,
+            closeTo(expectedComposerLeft, 1.0),
+          );
+
+          await gesture.moveBy(
+            Offset(bounds.width * 0.3, 0),
+            timeStamp: const Duration(milliseconds: 400),
+          );
+          await gesture.up(timeStamp: const Duration(milliseconds: 450));
+          await tester.pump();
+
+          // Focus waits until the swipe-back transition finishes.
+          final textField = tester.widget<TextField>(
+            find.byKey(const Key('status-composer-text-field')),
+          );
+          expect(textField.focusNode!.hasFocus, isFalse);
+
+          await tester.pumpAndSettle();
+          expect(drafts, findsNothing);
+          expect(tester.getTopLeft(composer).dx, closeTo(0, 0.001));
+          expect(textField.focusNode!.hasFocus, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
     });
 
     testWidgets('selects a photo and publishes it through the photo endpoint', (

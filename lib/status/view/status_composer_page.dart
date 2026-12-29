@@ -152,6 +152,8 @@ class _StatusComposerViewState extends State<StatusComposerView> {
   final _textFocusNode = FocusNode();
   bool _allowPop = false;
   bool _showingClosePrompt = false;
+  Animation<double>? _pendingFocusAnimation;
+  AnimationStatusListener? _pendingFocusListener;
   final _sourcePhotoHeroTag = 'status-composer-source-photo-${UniqueKey()}';
 
   @override
@@ -166,9 +168,46 @@ class _StatusComposerViewState extends State<StatusComposerView> {
 
   @override
   void dispose() {
+    _clearPendingFocusListener();
     _textFocusNode.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _clearPendingFocusListener() {
+    final listener = _pendingFocusListener;
+    if (listener != null) {
+      _pendingFocusAnimation?.removeStatusListener(listener);
+    }
+    _pendingFocusAnimation = null;
+    _pendingFocusListener = null;
+  }
+
+  void _requestFocusAfterTransition() {
+    _clearPendingFocusListener();
+    final route = ModalRoute.of(context);
+    final secondaryAnimation = route?.secondaryAnimation;
+    if (secondaryAnimation == null || secondaryAnimation.isDismissed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          _textFocusNode.requestFocus();
+        }
+      });
+      return;
+    }
+    void onStatusChanged(AnimationStatus status) {
+      if (status != AnimationStatus.dismissed) return;
+      _clearPendingFocusListener();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          _textFocusNode.requestFocus();
+        }
+      });
+    }
+
+    _pendingFocusAnimation = secondaryAnimation;
+    _pendingFocusListener = onStatusChanged;
+    secondaryAnimation.addStatusListener(onStatusChanged);
   }
 
   @override
@@ -190,11 +229,7 @@ class _StatusComposerViewState extends State<StatusComposerView> {
                   current.draftStatus != StatusDraftStatus.loading,
           listener: (context, state) {
             if (!state.isBusy && ModalRoute.of(context)?.isCurrent == true) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-                  _textFocusNode.requestFocus();
-                }
-              });
+              _requestFocusAfterTransition();
             }
           },
         ),
@@ -586,11 +621,7 @@ class _StatusComposerViewState extends State<StatusComposerView> {
       await cubit.loadDraft(selectedDraftId);
     }
     if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        _textFocusNode.requestFocus();
-      }
-    });
+    _requestFocusAfterTransition();
   }
 
   void _pickMention() {
@@ -625,11 +656,7 @@ class _StatusComposerViewState extends State<StatusComposerView> {
     if (photo != null) {
       context.read<StatusComposerCubit>().attachPhoto(photo);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        _textFocusNode.requestFocus();
-      }
-    });
+    _requestFocusAfterTransition();
   }
 
   void _previewSourcePhoto(String imageUrl) {

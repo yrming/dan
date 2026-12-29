@@ -117,9 +117,8 @@ GoRouter createAppRouter(
       GoRoute(
         name: AppRouteName.statusComposer,
         path: AppRoutePath.statusComposer,
-        pageBuilder: (context, state) => CupertinoPage<void>(
+        pageBuilder: (context, state) => _FullscreenCupertinoPage(
           key: state.pageKey,
-          fullscreenDialog: true,
           child: _buildLoggedPage(
             routeName: AppRouteName.statusComposer,
             state: state,
@@ -571,9 +570,8 @@ GoRouter createAppRouter(
               GoRoute(
                 name: AppRouteName.addAccount,
                 path: AppRoutePath.addAccount,
-                pageBuilder: (context, state) => CupertinoPage<void>(
+                pageBuilder: (context, state) => _FullscreenCupertinoPage(
                   key: state.pageKey,
-                  fullscreenDialog: true,
                   child: _buildLoggedPage(
                     routeName: AppRouteName.addAccount,
                     state: state,
@@ -622,6 +620,35 @@ Page<void> _buildNoTransitionPage(GoRouterState state, Widget child) {
 
 Page<void> _buildCupertinoPage(GoRouterState state, Widget child) {
   return CupertinoPage<void>(key: state.pageKey, child: child);
+}
+
+/// Fullscreen Cupertino modal page backed by [CupertinoPageRoute] so a
+/// standard Cupertino subpage pushed above it keeps native linear parallax
+/// during iOS edge-swipe dismissal.
+///
+/// Flutter's default `CupertinoPage` creates `_PageBasedCupertinoPageRoute`,
+/// which returns `null` from `delegatedTransition` when `fullscreenDialog` is
+/// `true`. That causes `ModalRoute` to adopt
+/// `CupertinoPageTransition.delegatedTransition` from a non-fullscreen child
+/// Cupertino route—ignoring `linearTransition` and swapping the transition
+/// tree on dismissal. Using [CupertinoPageRoute] directly matches the child's
+/// `delegatedTransition`, so `CupertinoFullscreenDialogTransition` drives its
+/// own smooth linear secondary parallax while routes beneath still ignore the
+/// modal because `fullscreenDialog` is `true`.
+class _FullscreenCupertinoPage extends CupertinoPage<void> {
+  const new({required super.child, super.key}) : super(fullscreenDialog: true);
+
+  @override
+  Route<void> createRoute(BuildContext context) {
+    return CupertinoPageRoute<void>(
+      settings: this,
+      title: title,
+      maintainState: maintainState,
+      fullscreenDialog: fullscreenDialog,
+      allowSnapshotting: allowSnapshotting,
+      builder: (_) => child,
+    );
+  }
 }
 
 /// Tab-shell page that enters/exits immediately (no push-in transition from
