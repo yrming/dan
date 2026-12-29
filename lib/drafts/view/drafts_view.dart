@@ -107,6 +107,7 @@ class DraftsView extends StatelessWidget {
 
   Future<void> _showDraftActions(BuildContext context, String draftId) {
     final l10n = context.l10n;
+    final cubit = context.read<DraftsCubit>();
     return showAppActionSheet(
       context,
       sheetKey: const Key('draft-action-sheet'),
@@ -119,32 +120,11 @@ class DraftsView extends StatelessWidget {
               label: l10n.draftsDeleteLabel,
               icon: RemixIcons.delete_bin_7_line,
               foregroundColor: context.appColors.destructiveAction,
-              onPressed: () => unawaited(_confirmDelete(context, draftId)),
+              onPressed: () => unawaited(cubit.deleteDraft(draftId)),
             ),
           ],
         ),
       ],
-    );
-  }
-
-  Future<void> _confirmDelete(BuildContext context, String draftId) {
-    final l10n = context.l10n;
-    final cubit = context.read<DraftsCubit>();
-    return showAppAlertDialog(
-      context,
-      title: l10n.draftsDeleteConfirmTitle,
-      content: l10n.draftsDeleteConfirmMessage,
-      cancelAction: AppDialogAction(
-        label: l10n.draftsDeleteCancelAction,
-        color: context.appColors.textBase,
-        onPressed: () {},
-      ),
-      confirmAction: AppDialogAction(
-        label: l10n.draftsDeleteConfirmAction,
-        color: context.appColors.destructiveAction,
-        onSubmit: () => cubit.deleteDraft(draftId),
-        onPressed: () {},
-      ),
     );
   }
 }

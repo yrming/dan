@@ -160,10 +160,17 @@ class _UserProfileAppBar extends StatelessWidget
 
 Future<void> _showUserActions(BuildContext context) async {
   final cubit = context.read<UserProfileCubit>();
-  final loaded = await cubit.loadBlocked();
-  if (!loaded || !context.mounted) return;
+  final beforeState = cubit.state;
+  if (beforeState is! UserProfileLoadSuccess) return;
+  final previousLoadCount = beforeState.blockStatusLoadCount;
+  await cubit.loadBlocked();
+  if (!context.mounted) return;
   final state = cubit.state;
-  if (state is! UserProfileLoadSuccess || state.isBlocked == null) return;
+  if (state is! UserProfileLoadSuccess ||
+      state.blockStatusLoadCount == previousLoadCount ||
+      state.isBlocked == null) {
+    return;
+  }
   final isBlocked = state.isBlocked!;
   final l10n = context.l10n;
   final color = context.appColors.destructiveAction;

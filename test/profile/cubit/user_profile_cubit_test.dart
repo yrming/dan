@@ -414,72 +414,87 @@ void main() {
     });
 
     group('loadBlocked', () {
-      test('loads blocking state and returns true on success', () async {
-        when(() => userRepository.isBlocked(_profile.id))
-            .thenAnswer((_) async => true);
-        final cubit = UserProfileCubit(
+      blocTest<UserProfileCubit, UserProfileState>(
+        'loads blocking state and increments blockStatusLoadCount on success',
+        setUp: () {
+          when(() => userRepository.isBlocked(_profile.id))
+              .thenAnswer((_) async => true);
+        },
+        build: () => UserProfileCubit(
           userRepository: userRepository,
           userId: _profile.id,
           activeAccountId: 'active-account',
-        )..emit(const UserProfileLoadSuccess(profile: _profile));
-        addTearDown(cubit.close);
-
-        final loaded = await cubit.loadBlocked();
-
-        expect(loaded, isTrue);
-        expect(
-          cubit.state,
-          const UserProfileLoadSuccess(profile: _profile, isBlocked: true),
-        );
-        verify(() => userRepository.isBlocked(_profile.id)).called(1);
-      });
-
-      test(
-        'emits block failure feedback and returns false when isBlocked throws',
-        () async {
-          when(() => userRepository.isBlocked(_profile.id))
-              .thenThrow(const BlockActionFailure(message: '查询黑名单状态失败'));
-          final cubit = UserProfileCubit(
-            userRepository: userRepository,
-            userId: _profile.id,
-            activeAccountId: 'active-account',
-          )..emit(const UserProfileLoadSuccess(profile: _profile));
-          addTearDown(cubit.close);
-
-          final loaded = await cubit.loadBlocked();
-
-          expect(loaded, isFalse);
-          expect(
-            cubit.state,
-            const UserProfileLoadSuccess(
-              profile: _profile,
-              blockActionFailureCount: 1,
-              blockActionFailed: true,
-              blockActionMessage: '查询黑名单状态失败',
-            ),
-          );
+        ),
+        seed: () => const UserProfileLoadSuccess(profile: _profile),
+        act: (cubit) => cubit.loadBlocked(),
+        expect: () => const [
+          UserProfileLoadSuccess(
+            profile: _profile,
+            isBlockActionInProgress: true,
+          ),
+          UserProfileLoadSuccess(
+            profile: _profile,
+            isBlocked: true,
+            blockStatusLoadCount: 1,
+          ),
+        ],
+        verify: (_) {
+          verify(() => userRepository.isBlocked(_profile.id)).called(1);
         },
       );
 
-      test(
-        'returns false without calling repository for own profile or when not '
-        'loaded',
-        () async {
-          final ownProfileCubit = UserProfileCubit(
-            userRepository: userRepository,
-            userId: _profile.id,
-            activeAccountId: _profile.id,
-          )..emit(const UserProfileLoadSuccess(profile: _profile));
-          final unloadedCubit = UserProfileCubit(
-            userRepository: userRepository,
-            userId: _profile.id,
-            activeAccountId: 'active-account',
-          );
-          addTearDown(ownProfileCubit.close);
-          addTearDown(unloadedCubit.close);
+      blocTest<UserProfileCubit, UserProfileState>(
+        'emits block failure feedback when isBlocked throws',
+        setUp: () {
+          when(() => userRepository.isBlocked(_profile.id))
+              .thenThrow(const BlockActionFailure(message: '查询黑名单状态失败'));
+        },
+        build: () => UserProfileCubit(
+          userRepository: userRepository,
+          userId: _profile.id,
+          activeAccountId: 'active-account',
+        ),
+        seed: () => const UserProfileLoadSuccess(profile: _profile),
+        act: (cubit) => cubit.loadBlocked(),
+        expect: () => const [
+          UserProfileLoadSuccess(
+            profile: _profile,
+            isBlockActionInProgress: true,
+          ),
+          UserProfileLoadSuccess(
+            profile: _profile,
+            blockActionFailureCount: 1,
+            blockActionFailed: true,
+            blockActionMessage: '查询黑名单状态失败',
+          ),
+        ],
+      );
 
-          expect(await ownProfileCubit.loadBlocked(), isFalse);
-          expect(await unloadedCubit.loadBlocked(), isFalse);
+      blocTest<UserProfileCubit, UserProfileState>(
+        'does nothing without calling repository for own profile',
+        build: () => UserProfileCubit(
+          userRepository: userRepository,
+          userId: _profile.id,
+          activeAccountId: _profile.id,
+        ),
+        seed: () => const UserProfileLoadSuccess(profile: _profile),
+        act: (cubit) => cubit.loadBlocked(),
+        expect: () => const <UserProfileState>[],
+        verify: (_) {
+          verifyNever(() => userRepository.isBlocked(any()));
+        },
+      );
+
+      blocTest<UserProfileCubit, UserProfileState>(
+        'does nothing without calling repository when profile is not loaded',
+        build: () => UserProfileCubit(
+          userRepository: userRepository,
+          userId: _profile.id,
+          activeAccountId: 'active-account',
+        ),
+        act: (cubit) => cubit.loadBlocked(),
+        expect: () => const <UserProfileState>[],
+        verify: (_) {
           verifyNever(() => userRepository.isBlocked(any()));
         },
       );

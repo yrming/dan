@@ -119,50 +119,34 @@ void main() {
       },
     );
 
-    testWidgets(
-      'opens delete action sheet from more button and confirms before deleting',
-      (tester) async {
-        await pumpView(
-          tester,
-          state: DraftsState(
-            status: DraftsStatus.success,
-            drafts: [
-              StatusDraft(
-                id: 'draft-1',
-                content: '待删除草稿',
-                updatedAt: DateTime.utc(2026, 12, 29, 12),
-              ),
-            ],
-          ),
-        );
-        final context = tester.element(find.byType(DraftsView));
+    testWidgets('deletes the draft immediately from the action sheet without a '
+        'confirmation dialog', (tester) async {
+      await pumpView(
+        tester,
+        state: DraftsState(
+          status: DraftsStatus.success,
+          drafts: [
+            StatusDraft(
+              id: 'draft-1',
+              content: '待删除草稿',
+              updatedAt: DateTime.utc(2026, 12, 29, 12),
+            ),
+          ],
+        ),
+      );
+      final context = tester.element(find.byType(DraftsView));
 
-        await tester.tap(find.byKey(const ValueKey('draft-actions-draft-1')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const Key('draft-action-sheet')), findsOneWidget);
-        expect(find.text(context.l10n.draftsDeleteLabel), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('draft-actions-draft-1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('draft-action-sheet')), findsOneWidget);
+      expect(find.text(context.l10n.draftsDeleteLabel), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('draft-delete-action')));
-        await tester.pumpAndSettle();
-        expect(
-          find.text(context.l10n.draftsDeleteConfirmTitle),
-          findsOneWidget,
-        );
+      await tester.tap(find.byKey(const Key('draft-delete-action')));
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.text(context.l10n.draftsDeleteCancelAction));
-        await tester.pumpAndSettle();
-        verifyNever(() => draftsCubit.deleteDraft(any()));
-
-        await tester.tap(find.byKey(const ValueKey('draft-actions-draft-1')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('draft-delete-action')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(context.l10n.draftsDeleteConfirmAction));
-        await tester.pumpAndSettle();
-
-        verify(() => draftsCubit.deleteDraft('draft-1')).called(1);
-      },
-    );
+      expect(find.byType(AppAlertDialog), findsNothing);
+      verify(() => draftsCubit.deleteDraft('draft-1')).called(1);
+    });
 
     testWidgets('shows a toast when deleting a draft fails', (tester) async {
       final states = StreamController<DraftsState>();

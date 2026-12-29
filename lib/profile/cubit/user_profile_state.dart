@@ -36,6 +36,7 @@ final class UserProfileLoadSuccess extends UserProfileState {
     this.actionFailureMessage,
     this.requestSentCount = 0,
     this.isBlocked,
+    this.blockStatusLoadCount = 0,
     this.isBlockActionInProgress = false,
     this.blockActionCount = 0,
     this.blockActionFailureCount = 0,
@@ -60,6 +61,9 @@ final class UserProfileLoadSuccess extends UserProfileState {
 
   /// Whether the active account has blocked the displayed user.
   final bool? isBlocked;
+
+  /// Number of completed block-status refreshes for menu presentation.
+  final int blockStatusLoadCount;
 
   /// Whether a block or unblock request is in progress.
   final bool isBlockActionInProgress;
@@ -86,6 +90,7 @@ final class UserProfileLoadSuccess extends UserProfileState {
     String? actionFailureMessage,
     int? requestSentCount,
     bool? isBlocked,
+    int? blockStatusLoadCount,
     bool? isBlockActionInProgress,
     int? blockActionCount,
     int? blockActionFailureCount,
@@ -99,6 +104,7 @@ final class UserProfileLoadSuccess extends UserProfileState {
     actionFailureMessage: actionFailureMessage,
     requestSentCount: requestSentCount ?? this.requestSentCount,
     isBlocked: isBlocked ?? this.isBlocked,
+    blockStatusLoadCount: blockStatusLoadCount ?? this.blockStatusLoadCount,
     isBlockActionInProgress:
         isBlockActionInProgress ?? this.isBlockActionInProgress,
     blockActionCount: blockActionCount ?? this.blockActionCount,
@@ -117,6 +123,7 @@ final class UserProfileLoadSuccess extends UserProfileState {
     actionFailureMessage,
     requestSentCount,
     isBlocked,
+    blockStatusLoadCount,
     isBlockActionInProgress,
     blockActionCount,
     blockActionFailureCount,
