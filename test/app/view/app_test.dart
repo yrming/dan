@@ -28,7 +28,6 @@ import 'package:dan/profile/profile.dart';
 import 'package:dan/search/search.dart';
 import 'package:dan/settings/settings.dart';
 import 'package:dan/status/status.dart';
-import 'package:dan/status/widgets/status_action_button.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:dan/user_photos/user_photos.dart';
 import 'package:dan/user_statuses/user_statuses.dart';
@@ -120,8 +119,10 @@ void main() {
       videoGifRepository = _MockVideoGifRepository();
       statusRepository = _MockStatusRepository();
       draftRepository = _MockStatusDraftRepository();
-      when(() => draftRepository.load(any())).thenAnswer((_) async => null);
-      when(() => draftRepository.clear(any())).thenAnswer((_) async {});
+      when(() => draftRepository.list(any())).thenAnswer((_) async => const []);
+      when(() => draftRepository.load(any(), any()))
+          .thenAnswer((_) async => null);
+      when(() => draftRepository.delete(any(), any())).thenAnswer((_) async {});
       directMessageRepository = _MockDirectMessageRepository();
       when(() => directMessageRepository.messageChanges)
           .thenAnswer((_) => const Stream.empty());
@@ -588,80 +589,158 @@ void main() {
     });
 
     group('original status drafts', () {
-      testWidgets('prompts for a photo-only draft and restores its preview', (
-        tester,
-      ) async {
-        final photo = StatusComposerPhoto(
-          path: '/photo.png',
-          bytes: base64Decode(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=',
-          ),
-        );
-        status_repository.StatusDraft? saved;
-        when(() => statusPhotoPicker.pickPhoto())
-            .thenAnswer((_) async => photo);
-        when(() => draftRepository.load(any())).thenAnswer((_) async => saved);
-        when(() => draftRepository.save(any(), any())).thenAnswer((call) async {
-          saved = call.positionalArguments[1] as status_repository.StatusDraft;
-        });
-        await pumpAppView(tester, _authenticatedState);
-        await tester.tap(
-          find.byKey(const Key('app-bottom-navigation-create-status')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('status-composer-add-photo')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('status-composer-close')));
-        await tester.pumpAndSettle();
-        expect(find.text('保留当前内容？'), findsOneWidget);
-        await tester.tap(find.text('保留'));
-        await tester.pumpAndSettle();
-        expect(saved!.photoBytes, photo.bytes);
-        await tester.tap(
-          find.byKey(const Key('app-bottom-navigation-create-status')),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('status-composer-photo-preview')),
-          findsOneWidget,
-        );
-      });
-
-      for (final keep in [true, false]) {
-        testWidgets('closes and restores only when keep=$keep', (tester) async {
-          status_repository.StatusDraft? saved;
-          when(() => draftRepository.load(any()))
-              .thenAnswer((_) async => saved);
+      testWidgets(
+        'saves a photo-only draft to the drafts box and restores it on tap',
+        (tester) async {
+          final photo = StatusComposerPhoto(
+            path: '/photo.png',
+            bytes: base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=',
+            ),
+          );
+          final savedDrafts = <status_repository.StatusDraft>[];
+          when(() => statusPhotoPicker.pickPhoto())
+              .thenAnswer((_) async => photo);
+          when(() => draftRepository.list(any()))
+              .thenAnswer((_) async => List.unmodifiable(savedDrafts));
+          when(() => draftRepository.load(any(), any()))
+              .thenAnswer((invocation) async {
+                final id = invocation.positionalArguments[1] as String;
+                return savedDrafts.where((d) => d.id == id).firstOrNull;
+              });
           when(() => draftRepository.save(any(), any())).thenAnswer((
             call,
           ) async {
-            saved =
+            final input =
                 call.positionalArguments[1] as status_repository.StatusDraft;
+            final stored = status_repository.StatusDraft(
+              id: input.id.isEmpty
+                  ? 'draft-${savedDrafts.length + 1}'
+                  : input.id,
+              content: input.content,
+              updatedAt: DateTime.utc(2026, 12, 29, 12),
+              photoPath: input.photoPath,
+              photoBytes: input.photoBytes,
+            );
+            savedDrafts
+              ..removeWhere((d) => d.id == stored.id)
+              ..insert(0, stored);
+            return stored;
           });
-          when(() => draftRepository.clear(any())).thenAnswer((_) async {
-            saved = null;
-          });
+
           await pumpAppView(tester, _authenticatedState);
           await tester.tap(
             find.byKey(const Key('app-bottom-navigation-create-status')),
           );
           await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField), '  未完成的消息\n第二行');
+          expect(find.byKey(const Key('status-composer-drafts')), findsNothing);
+
+          await tester.tap(find.byKey(const Key('status-composer-add-photo')));
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(const Key('status-composer-close')));
           await tester.pumpAndSettle();
-          expect(find.text('保留当前内容？'), findsOneWidget);
-          await tester.tap(find.text(keep ? '保留' : '不保留'));
+          expect(find.text('保存为草稿？'), findsOneWidget);
+          await tester.tap(find.text('保存'));
           await tester.pumpAndSettle();
-          expect(find.byType(StatusComposerPage), findsNothing);
+          expect(savedDrafts.single.photoBytes, photo.bytes);
+
+          // Reopening starts blank with the Threads-style drafts button.
           await tester.tap(
             find.byKey(const Key('app-bottom-navigation-create-status')),
           );
           await tester.pumpAndSettle();
           expect(
-            tester.widget<TextField>(find.byType(TextField)).controller!.text,
-            keep ? '  未完成的消息\n第二行' : '',
+            find.byKey(const Key('status-composer-photo-preview')),
+            findsNothing,
           );
-        });
+          expect(
+            find.byKey(const Key('status-composer-drafts')),
+            findsOneWidget,
+          );
+
+          // Opening Drafts Box and picking it restores the photo preview.
+          await tester.tap(find.byKey(const Key('status-composer-drafts')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('draft-item-draft-1')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('status-composer-photo-preview')),
+            findsOneWidget,
+          );
+        },
+      );
+
+      for (final keep in [true, false]) {
+        testWidgets(
+          'saves to drafts box only when keep=$keep and opens blank next time',
+          (tester) async {
+            final savedDrafts = <status_repository.StatusDraft>[];
+            when(() => draftRepository.list(any()))
+                .thenAnswer((_) async => List.unmodifiable(savedDrafts));
+            when(() => draftRepository.load(any(), any()))
+                .thenAnswer((invocation) async {
+                  final id = invocation.positionalArguments[1] as String;
+                  return savedDrafts.where((d) => d.id == id).firstOrNull;
+                });
+            when(() => draftRepository.save(any(), any())).thenAnswer((
+              call,
+            ) async {
+              final input =
+                  call.positionalArguments[1] as status_repository.StatusDraft;
+              final stored = status_repository.StatusDraft(
+                id: input.id.isEmpty ? 'draft-1' : input.id,
+                content: input.content,
+                updatedAt: DateTime.utc(2026, 12, 29, 12),
+              );
+              savedDrafts
+                ..removeWhere((d) => d.id == stored.id)
+                ..insert(0, stored);
+              return stored;
+            });
+
+            await pumpAppView(tester, _authenticatedState);
+            await tester.tap(
+              find.byKey(const Key('app-bottom-navigation-create-status')),
+            );
+            await tester.pumpAndSettle();
+            await tester.enterText(find.byType(TextField), '  未完成的消息\n第二行');
+            await tester.tap(find.byKey(const Key('status-composer-close')));
+            await tester.pumpAndSettle();
+            expect(find.text('保存为草稿？'), findsOneWidget);
+            await tester.tap(find.text(keep ? '保存' : '不保存'));
+            await tester.pumpAndSettle();
+            expect(find.byType(StatusComposerPage), findsNothing);
+
+            await tester.tap(
+              find.byKey(const Key('app-bottom-navigation-create-status')),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              tester.widget<TextField>(find.byType(TextField)).controller!.text,
+              '',
+            );
+            expect(
+              find.byKey(const Key('status-composer-drafts')),
+              keep ? findsOneWidget : findsNothing,
+            );
+
+            if (keep) {
+              await tester.tap(find.byKey(const Key('status-composer-drafts')));
+              await tester.pumpAndSettle();
+              await tester.tap(
+                find.byKey(const ValueKey('draft-item-draft-1')),
+              );
+              await tester.pumpAndSettle();
+              expect(
+                tester
+                    .widget<TextField>(find.byType(TextField))
+                    .controller!
+                    .text,
+                '  未完成的消息\n第二行',
+              );
+            }
+          },
+        );
       }
 
       testWidgets('retains the editor and dialog when saving fails', (
@@ -677,9 +756,9 @@ void main() {
         await tester.enterText(find.byType(TextField), '不能丢失');
         await tester.tap(find.byKey(const Key('status-composer-close')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('保留'));
+        await tester.tap(find.text('保存'));
         await tester.pumpAndSettle();
-        expect(find.text('无法保存草稿更改，请重试。'), findsOneWidget);
+        expect(find.text('无法保存草稿，请重试。'), findsOneWidget);
         expect(find.byType(StatusComposerPage), findsOneWidget);
         expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -696,7 +775,7 @@ void main() {
         await tester.enterText(find.byType(TextField), '系统返回草稿');
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(find.text('保留当前内容？'), findsOneWidget);
+        expect(find.text('保存为草稿？'), findsOneWidget);
       });
     });
 

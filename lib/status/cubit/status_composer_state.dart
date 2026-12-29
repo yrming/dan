@@ -32,9 +32,13 @@ final class StatusComposerState extends Equatable {
   /// Creates a status composer state.
   const new({
     this.content = '',
+    this.savedContent = '',
+    this.editingDraftId,
+    this.draftCount = 0,
     this.draftStatus = StatusDraftStatus.idle,
     this.submissionStatus = StatusComposerSubmissionStatus.initial,
     this.photo,
+    this.savedPhoto,
     this.photoSelectionStatus = StatusPhotoSelectionStatus.idle,
     this.videoSelectionStatus = StatusVideoSelectionStatus.idle,
     this.pendingVideoPath,
@@ -44,11 +48,26 @@ final class StatusComposerState extends Equatable {
   /// Current draft text.
   final String content;
 
+  /// Persisted baseline text for [editingDraftId] (empty for new composes).
+  final String savedContent;
+
+  /// Identifier of the draft currently open for editing, or `null` when
+  /// composing a brand-new status.
+  final String? editingDraftId;
+
+  /// Total saved drafts available for the active account.
+  final int draftCount;
+
   /// Current local draft operation.
   final StatusDraftStatus draftStatus;
 
   /// Whether there is text or an attachment to preserve.
   bool get hasContent => content.trim().isNotEmpty || photo != null;
+
+  /// Whether the editor differs from its persisted baseline.
+  bool get hasUnsavedChanges => editingDraftId == null
+      ? hasContent
+      : content != savedContent || photo != savedPhoto;
 
   /// Maximum number of user-perceived characters in a status.
   static const maximumCharacterCount = 140;
@@ -63,6 +82,9 @@ final class StatusComposerState extends Equatable {
   /// Optional attachment for a new status.
   final StatusComposerPhoto? photo;
 
+  /// Persisted baseline attachment for [editingDraftId].
+  final StatusComposerPhoto? savedPhoto;
+
   /// Whether photo selection is running or has failed.
   final StatusPhotoSelectionStatus photoSelectionStatus;
 
@@ -72,6 +94,7 @@ final class StatusComposerState extends Equatable {
   /// Local video path awaiting navigation into the GIF trimmer.
   final String? pendingVideoPath;
 
+  /// Localized or server-supplied failure message for the last publish attempt.
   final String? failureMessage;
 
   /// Blocks competing selection, removal, or submission operations.
@@ -91,10 +114,15 @@ final class StatusComposerState extends Equatable {
   /// Returns a copy with updated fields.
   StatusComposerState copyWith({
     String? content,
+    String? savedContent,
+    Object? editingDraftId = _unset,
+    int? draftCount,
     StatusDraftStatus? draftStatus,
     StatusComposerSubmissionStatus? submissionStatus,
     StatusComposerPhoto? photo,
     bool clearPhoto = false,
+    StatusComposerPhoto? savedPhoto,
+    bool clearSavedPhoto = false,
     StatusPhotoSelectionStatus? photoSelectionStatus,
     StatusVideoSelectionStatus? videoSelectionStatus,
     Object? pendingVideoPath = _unset,
@@ -102,9 +130,15 @@ final class StatusComposerState extends Equatable {
   }) {
     return StatusComposerState(
       content: content ?? this.content,
+      savedContent: savedContent ?? this.savedContent,
+      editingDraftId: editingDraftId == _unset
+          ? this.editingDraftId
+          : editingDraftId as String?,
+      draftCount: draftCount ?? this.draftCount,
       draftStatus: draftStatus ?? this.draftStatus,
       submissionStatus: submissionStatus ?? this.submissionStatus,
       photo: clearPhoto ? null : photo ?? this.photo,
+      savedPhoto: clearSavedPhoto ? null : savedPhoto ?? this.savedPhoto,
       photoSelectionStatus: photoSelectionStatus ?? this.photoSelectionStatus,
       videoSelectionStatus: videoSelectionStatus ?? this.videoSelectionStatus,
       pendingVideoPath: pendingVideoPath == _unset
@@ -119,9 +153,13 @@ final class StatusComposerState extends Equatable {
   @override
   List<Object?> get props => [
     content,
+    savedContent,
+    editingDraftId,
+    draftCount,
     draftStatus,
     submissionStatus,
     photo,
+    savedPhoto,
     photoSelectionStatus,
     videoSelectionStatus,
     pendingVideoPath,

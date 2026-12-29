@@ -9,6 +9,7 @@ import 'package:dan/authentication/authentication.dart';
 import 'package:dan/blacklist/blacklist.dart';
 import 'package:dan/browse/browse.dart';
 import 'package:dan/direct_messages/direct_messages.dart';
+import 'package:dan/drafts/drafts.dart';
 import 'package:dan/favorites/favorites.dart';
 import 'package:dan/home/home.dart';
 import 'package:dan/login/login.dart';
@@ -133,6 +134,18 @@ GoRouter createAppRouter(
               sourceText: state.uri.queryParameters['sourceText'],
               sourcePhotoUrl: state.uri.queryParameters['sourcePhotoUrl'],
             ),
+          ),
+        ),
+      ),
+      GoRoute(
+        name: AppRouteName.drafts,
+        path: AppRoutePath.drafts,
+        pageBuilder: (context, state) => CupertinoPage<String?>(
+          key: state.pageKey,
+          child: _buildLoggedPage(
+            routeName: AppRouteName.drafts,
+            state: state,
+            child: const DraftsPage(),
           ),
         ),
       ),

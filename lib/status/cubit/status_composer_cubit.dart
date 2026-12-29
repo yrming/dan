@@ -51,7 +51,6 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
   final String? _repostStatusId;
   final StatusDraftRepository? _draftRepository;
   final String? _accountId;
-  bool _draftLoadFailed = false;
 
   bool get _supportsDraft =>
       _draftRepository != null &&
@@ -59,53 +58,130 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
       _inReplyToStatusId == null &&
       _repostStatusId == null;
 
-  /// Restores an original status before the form becomes editable.
-  Future<void> restoreDraft() async {
+  /// Refreshes the count of saved drafts for the active account.
+  ///
+  /// Also detaches [StatusComposerState.editingDraftId] if the draft currently
+  /// open in the editor was deleted while visiting the drafts box.
+  Future<void> loadDraftCount() async {
+    if (!_supportsDraft) return;
+    try {
+      final drafts = await _draftRepository!.list(_accountId!);
+      if (isClosed) return;
+      final editingId = state.editingDraftId;
+      final stillExists =
+          editingId != null && drafts.any((draft) => draft.id == editingId);
+      if (editingId != null && !stillExists) {
+        emit(
+          state.copyWith(
+            draftCount: drafts.length,
+            editingDraftId: null,
+            savedContent: '',
+            clearSavedPhoto: true,
+          ),
+        );
+      } else {
+        emit(state.copyWith(draftCount: drafts.length));
+      }
+    } on Object catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(error, stackTrace);
+    }
+  }
+
+  /// Loads a specific draft from the drafts box into the composer.
+  Future<void> loadDraft(String draftId) async {
     if (!_supportsDraft || state.isBusy) return;
     emit(state.copyWith(draftStatus: StatusDraftStatus.loading));
     try {
-      final draft = await _draftRepository!.load(_accountId!);
-      _draftLoadFailed = false;
+      final draft = await _draftRepository!.load(_accountId!, draftId);
       if (isClosed) return;
+      if (draft == null) {
+        emit(state.copyWith(draftStatus: StatusDraftStatus.failure));
+        return;
+      }
+      final photo = draft.photoBytes == null
+          ? null
+          : StatusComposerPhoto(
+              path: draft.photoPath!,
+              bytes: draft.photoBytes!,
+            );
       emit(
         state.copyWith(
-          content: draft?.content,
-          photo: draft?.photoBytes == null
-              ? null
-              : StatusComposerPhoto(
-                  path: draft!.photoPath!,
-                  bytes: draft.photoBytes!,
-                ),
+          content: draft.content,
+          savedContent: draft.content,
+          photo: photo,
+          clearPhoto: photo == null,
+          savedPhoto: photo,
+          clearSavedPhoto: photo == null,
+          editingDraftId: draft.id,
           draftStatus: StatusDraftStatus.restored,
+          submissionStatus: StatusComposerSubmissionStatus.initial,
         ),
       );
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
-      _draftLoadFailed = true;
       emit(state.copyWith(draftStatus: StatusDraftStatus.failure));
     }
   }
 
-  /// Persists or discards the original draft before leaving the composer.
-  Future<void> finishDraft({required bool keep}) async {
-    if (!_supportsDraft || (_draftLoadFailed && !state.hasContent)) return;
+  /// Saves the current composer content as a new draft or updates the active
+  /// [StatusComposerState.editingDraftId] in place.
+  Future<void> saveDraft() async {
+    if (!_supportsDraft || !state.hasContent) return;
     if (state.isBusy) throw StateError('The composer is busy.');
     emit(state.copyWith(draftStatus: StatusDraftStatus.saving));
     try {
-      if (keep && state.hasContent) {
-        await _draftRepository!.save(
-          _accountId!,
-          StatusDraft(
-            content: state.content,
-            photoPath: state.photo?.path,
-            photoBytes: state.photo?.bytes,
+      final wasNew = state.editingDraftId == null;
+      final saved = await _draftRepository!.save(
+        _accountId!,
+        StatusDraft(
+          id: state.editingDraftId ?? '',
+          content: state.content,
+          photoPath: state.photo?.path,
+          photoBytes: state.photo?.bytes,
+        ),
+      );
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            editingDraftId: saved.id,
+            savedContent: state.content,
+            savedPhoto: state.photo,
+            clearSavedPhoto: state.photo == null,
+            draftCount: wasNew ? state.draftCount + 1 : state.draftCount,
+            draftStatus: StatusDraftStatus.idle,
           ),
         );
-      } else {
-        await _draftRepository!.clear(_accountId!);
       }
-      if (!isClosed) emit(state.copyWith(draftStatus: StatusDraftStatus.idle));
+    } on Object catch (error, stackTrace) {
+      if (!isClosed) {
+        addError(error, stackTrace);
+        emit(state.copyWith(draftStatus: StatusDraftStatus.idle));
+      }
+      rethrow;
+    }
+  }
+
+  /// Deletes the currently opened draft when the user cleared all its content.
+  Future<void> deleteEditingDraft() async {
+    final editingId = state.editingDraftId;
+    if (!_supportsDraft || editingId == null) return;
+    if (state.isBusy) throw StateError('The composer is busy.');
+    emit(state.copyWith(draftStatus: StatusDraftStatus.saving));
+    try {
+      await _draftRepository!.delete(_accountId!, editingId);
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            editingDraftId: null,
+            savedContent: '',
+            clearSavedPhoto: true,
+            draftCount: state.draftCount > 0 ? state.draftCount - 1 : 0,
+            draftStatus: StatusDraftStatus.idle,
+          ),
+        );
+      }
     } on Object catch (error, stackTrace) {
       if (!isClosed) {
         addError(error, stackTrace);
@@ -287,9 +363,10 @@ class StatusComposerCubit extends Cubit<StatusComposerState> {
           repostStatusId: _repostStatusId,
         );
       }
-      if (_supportsDraft) {
+      final editingId = state.editingDraftId;
+      if (_supportsDraft && editingId != null) {
         try {
-          await _draftRepository!.clear(_accountId!);
+          await _draftRepository!.delete(_accountId!, editingId);
         } on Object catch (error, stackTrace) {
           // The server accepted the post; never invite a duplicate submission.
           addError(error, stackTrace);

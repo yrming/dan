@@ -84,6 +84,9 @@ abstract final class AppRouteName {
   /// Status composer route.
   static const statusComposer = 'status-composer';
 
+  /// Saved drafts box route.
+  static const drafts = 'drafts';
+
   /// Video-to-GIF trimmer editor route.
   static const videoGifEditor = 'video-gif-editor';
 
@@ -179,6 +182,9 @@ abstract final class AppRoutePath {
 
   /// Status composer path.
   static const statusComposer = '/status/compose';
+
+  /// Saved drafts box path.
+  static const drafts = '/status/compose/drafts';
 
   /// Video-to-GIF trimmer editor path.
   static const videoGifEditor = '/status/compose/video-gif';

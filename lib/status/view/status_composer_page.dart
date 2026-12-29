@@ -88,7 +88,7 @@ class StatusComposerPage extends StatelessWidget {
               ? sourceStatusId
               : null,
         );
-        unawaited(cubit.restoreDraft());
+        unawaited(cubit.loadDraftCount());
         return cubit;
       },
       child: StatusComposerView(
@@ -324,6 +324,20 @@ class _StatusComposerViewState extends State<StatusComposerView> {
                   icon: const Icon(Icons.close),
                 ),
                 actions: [
+                  if (widget.mode == StatusComposerMode.compose &&
+                      state.draftCount > 0)
+                    IconButton(
+                      key: const Key('status-composer-drafts'),
+                      tooltip: context.l10n.statusComposerDraftsLabel,
+                      color: Theme.of(context).colorScheme.primary,
+                      onPressed: state.isBusy
+                          ? null
+                          : () => unawaited(_openDrafts()),
+                      icon: Icon(
+                        RemixIcons.file_list_3_line,
+                        size: sizing.scaled(22),
+                      ),
+                    ),
                   FilledButton(
                     key: const Key('status-composer-publish'),
                     style: FilledButton.styleFrom(
@@ -506,13 +520,14 @@ class _StatusComposerViewState extends State<StatusComposerView> {
   Future<void> _requestClose() async {
     final cubit = context.read<StatusComposerCubit>();
     if (cubit.state.isBusy || _showingClosePrompt) return;
-    if (widget.mode != StatusComposerMode.compose) {
+    if (widget.mode != StatusComposerMode.compose ||
+        !cubit.state.hasUnsavedChanges) {
       _leaveComposer();
       return;
     }
     if (!cubit.state.hasContent) {
       try {
-        await cubit.finishDraft(keep: false);
+        await cubit.deleteEditingDraft();
         _leaveComposer();
       } on Object {
         if (!mounted) return;
@@ -520,6 +535,21 @@ class _StatusComposerViewState extends State<StatusComposerView> {
       }
       return;
     }
+    await _promptSaveDraft(onComplete: _leaveComposer);
+  }
+
+  Future<void> _openDrafts() async {
+    final cubit = context.read<StatusComposerCubit>();
+    if (cubit.state.isBusy || _showingClosePrompt) return;
+    if (cubit.state.hasUnsavedChanges && cubit.state.hasContent) {
+      await _promptSaveDraft(onComplete: () => unawaited(_pushDraftsRoute()));
+      return;
+    }
+    await _pushDraftsRoute();
+  }
+
+  Future<void> _promptSaveDraft({required VoidCallback onComplete}) async {
+    final cubit = context.read<StatusComposerCubit>();
     _showingClosePrompt = true;
     _textFocusNode.unfocus();
     final l10n = context.l10n;
@@ -530,19 +560,37 @@ class _StatusComposerViewState extends State<StatusComposerView> {
       cancelAction: AppDialogAction(
         label: l10n.statusComposerDiscardDraftLabel,
         color: context.appColors.textBase,
-        onSubmit: () => cubit.finishDraft(keep: false),
-        failureLabel: l10n.statusComposerDraftSaveFailure,
-        onPressed: _leaveComposer,
+        onPressed: onComplete,
       ),
       confirmAction: AppDialogAction(
         label: l10n.statusComposerKeepDraftLabel,
         color: context.appColors.wechatLinkText!,
-        onSubmit: () => cubit.finishDraft(keep: true),
+        onSubmit: cubit.saveDraft,
         failureLabel: l10n.statusComposerDraftSaveFailure,
-        onPressed: _leaveComposer,
+        onPressed: onComplete,
       ),
     );
     _showingClosePrompt = false;
+  }
+
+  Future<void> _pushDraftsRoute() async {
+    _textFocusNode.unfocus();
+    final cubit = context.read<StatusComposerCubit>();
+    final selectedDraftId = await context.pushNamed<String>(
+      AppRouteName.drafts,
+    );
+    if (!mounted) return;
+    await cubit.loadDraftCount();
+    if (!mounted) return;
+    if (selectedDraftId != null) {
+      await cubit.loadDraft(selectedDraftId);
+    }
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _textFocusNode.requestFocus();
+      }
+    });
   }
 
   void _pickMention() {

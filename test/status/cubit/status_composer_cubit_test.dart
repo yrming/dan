@@ -47,14 +47,27 @@ void main() {
 
     group('local draft lifecycle', () {
       late status_repository.StatusDraftRepository drafts;
+      final savedAt = DateTime.utc(2026, 12, 29, 12);
       setUpAll(() {
         registerFallbackValue(status_repository.StatusDraft(content: ''));
       });
       setUp(() {
         drafts = _MockDraftRepository();
-        when(() => drafts.load('account')).thenAnswer((_) async => null);
-        when(() => drafts.save(any(), any())).thenAnswer((_) async {});
-        when(() => drafts.clear(any())).thenAnswer((_) async {});
+        when(() => drafts.list('account')).thenAnswer((_) async => const []);
+        when(() => drafts.load('account', any())).thenAnswer((_) async => null);
+        when(() => drafts.save(any(), any())).thenAnswer((invocation) async {
+          final input =
+              invocation.positionalArguments[1]
+                  as status_repository.StatusDraft;
+          return status_repository.StatusDraft(
+            id: input.id.isEmpty ? 'draft-new' : input.id,
+            content: input.content,
+            updatedAt: savedAt,
+            photoPath: input.photoPath,
+            photoBytes: input.photoBytes,
+          );
+        });
+        when(() => drafts.delete(any(), any())).thenAnswer((_) async {});
       });
       StatusComposerCubit buildDraftSubject() => StatusComposerCubit(
         statusRepository: statusRepository,
@@ -62,148 +75,347 @@ void main() {
         draftRepository: drafts,
         accountId: 'account',
       );
+
       blocTest<StatusComposerCubit, StatusComposerState>(
-        'restores text and photo for the captured account',
-        setUp: () => when(() => drafts.load('account')).thenAnswer(
+        'loads the available draft count for the active account',
+        setUp: () => when(() => drafts.list('account')).thenAnswer(
+          (_) async => [
+            status_repository.StatusDraft(
+              id: 'draft-1',
+              content: '一条',
+              updatedAt: savedAt,
+            ),
+            status_repository.StatusDraft(
+              id: 'draft-2',
+              content: '两条',
+              updatedAt: savedAt,
+            ),
+          ],
+        ),
+        build: buildDraftSubject,
+        act: (cubit) => cubit.loadDraftCount(),
+        expect: () => const [StatusComposerState(draftCount: 2)],
+        verify: (_) => verify(() => drafts.list('account')).called(1),
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'detaches editingDraftId if the open draft was deleted externally',
+        setUp: () =>
+            when(() => drafts.list('account'))
+                .thenAnswer((_) async => const []),
+        build: buildDraftSubject,
+        seed: () => const StatusComposerState(
+          content: '编辑中',
+          savedContent: '编辑中',
+          editingDraftId: 'draft-deleted',
+          draftCount: 1,
+        ),
+        act: (cubit) => cubit.loadDraftCount(),
+        expect: () => const [StatusComposerState(content: '编辑中')],
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'loads a selected draft with text and photo into the editor',
+        setUp: () => when(() => drafts.load('account', 'draft-1')).thenAnswer(
           (_) async => status_repository.StatusDraft(
+            id: 'draft-1',
             content: ' 草稿 ',
+            updatedAt: savedAt,
             photoPath: '/saved.png',
             photoBytes: Uint8List.fromList([1, 2]),
           ),
         ),
         build: buildDraftSubject,
-        act: (cubit) => cubit.restoreDraft(),
-        expect: () => [
-          const StatusComposerState(draftStatus: StatusDraftStatus.loading),
-          StatusComposerState(
-            content: ' 草稿 ',
-            draftStatus: StatusDraftStatus.restored,
-            photo: StatusComposerPhoto(
-              path: '/saved.png',
-              bytes: Uint8List.fromList([1, 2]),
+        act: (cubit) => cubit.loadDraft('draft-1'),
+        expect: () {
+          final photo = StatusComposerPhoto(
+            path: '/saved.png',
+            bytes: Uint8List.fromList([1, 2]),
+          );
+          return [
+            const StatusComposerState(draftStatus: StatusDraftStatus.loading),
+            StatusComposerState(
+              content: ' 草稿 ',
+              savedContent: ' 草稿 ',
+              editingDraftId: 'draft-1',
+              draftStatus: StatusDraftStatus.restored,
+              photo: photo,
+              savedPhoto: photo,
             ),
-          ),
-        ],
-        verify: (_) => verify(() => drafts.load('account')).called(1),
-      );
-      blocTest<StatusComposerCubit, StatusComposerState>(
-        'finishes loading when there is no saved draft',
-        build: buildDraftSubject,
-        act: (cubit) => cubit.restoreDraft(),
-        expect: () => const [
-          StatusComposerState(draftStatus: StatusDraftStatus.loading),
-          StatusComposerState(draftStatus: StatusDraftStatus.restored),
-        ],
-      );
-      blocTest<StatusComposerCubit, StatusComposerState>(
-        'preserves an unreadable saved draft when the empty editor closes',
-        setUp: () =>
-            when(() => drafts.load('account')).thenThrow(Exception('disk')),
-        build: buildDraftSubject,
-        act: (cubit) async {
-          await cubit.restoreDraft();
-          await cubit.finishDraft(keep: false);
+          ];
         },
+        verify: (_) =>
+            verify(() => drafts.load('account', 'draft-1')).called(1),
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'clears an existing photo when loading a text-only draft',
+        setUp: () => when(() => drafts.load('account', 'draft-text'))
+            .thenAnswer(
+              (_) async => status_repository.StatusDraft(
+                id: 'draft-text',
+                content: '纯文本草稿',
+                updatedAt: savedAt,
+              ),
+            ),
+        build: buildDraftSubject,
+        seed: () {
+          final existingPhoto = StatusComposerPhoto(
+            path: '/old.png',
+            bytes: Uint8List.fromList([9]),
+          );
+          return StatusComposerState(
+            content: '带图草稿',
+            savedContent: '带图草稿',
+            editingDraftId: 'draft-photo',
+            photo: existingPhoto,
+            savedPhoto: existingPhoto,
+          );
+        },
+        act: (cubit) => cubit.loadDraft('draft-text'),
+        expect: () {
+          final existingPhoto = StatusComposerPhoto(
+            path: '/old.png',
+            bytes: Uint8List.fromList([9]),
+          );
+          return [
+            StatusComposerState(
+              content: '带图草稿',
+              savedContent: '带图草稿',
+              editingDraftId: 'draft-photo',
+              photo: existingPhoto,
+              savedPhoto: existingPhoto,
+              draftStatus: StatusDraftStatus.loading,
+            ),
+            const StatusComposerState(
+              content: '纯文本草稿',
+              savedContent: '纯文本草稿',
+              editingDraftId: 'draft-text',
+              draftStatus: StatusDraftStatus.restored,
+            ),
+          ];
+        },
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'emits failure when loading a draft throws',
+        setUp: () =>
+            when(() => drafts.load('account', 'draft-1'))
+                .thenThrow(Exception('disk')),
+        build: buildDraftSubject,
+        act: (cubit) => cubit.loadDraft('draft-1'),
         expect: () => const [
           StatusComposerState(draftStatus: StatusDraftStatus.loading),
           StatusComposerState(draftStatus: StatusDraftStatus.failure),
         ],
         errors: () => [isA<Exception>()],
-        verify: (_) => verifyNever(() => drafts.clear(any())),
       );
-      for (final keep in [true, false]) {
-        blocTest<StatusComposerCubit, StatusComposerState>(
-          'finishes the current draft with keep=$keep',
-          build: buildDraftSubject,
-          seed: () => const StatusComposerState(content: '  草稿 '),
-          act: (cubit) => cubit.finishDraft(keep: keep),
-          expect: () => const [
-            StatusComposerState(
-              content: '  草稿 ',
-              draftStatus: StatusDraftStatus.saving,
-            ),
-            StatusComposerState(content: '  草稿 '),
-          ],
-          verify: (_) {
-            if (keep) {
-              verify(
-                () => drafts.save(
-                  'account',
-                  status_repository.StatusDraft(content: '  草稿 '),
-                ),
-              ).called(1);
-            } else {
-              verify(() => drafts.clear('account')).called(1);
-            }
-          },
-        );
-      }
+
       blocTest<StatusComposerCubit, StatusComposerState>(
-        'clears a successfully published draft',
+        'saves a new draft and increments draftCount',
+        build: buildDraftSubject,
+        seed: () => const StatusComposerState(content: '  新草稿 '),
+        act: (cubit) => cubit.saveDraft(),
+        expect: () => const [
+          StatusComposerState(
+            content: '  新草稿 ',
+            draftStatus: StatusDraftStatus.saving,
+          ),
+          StatusComposerState(
+            content: '  新草稿 ',
+            savedContent: '  新草稿 ',
+            editingDraftId: 'draft-new',
+            draftCount: 1,
+          ),
+        ],
+        verify: (_) {
+          verify(
+            () => drafts.save(
+              'account',
+              status_repository.StatusDraft(content: '  新草稿 '),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'updates an existing draft in place without increasing draftCount',
+        build: buildDraftSubject,
+        seed: () => const StatusComposerState(
+          content: '更新后的草稿',
+          savedContent: '旧草稿',
+          editingDraftId: 'draft-1',
+          draftCount: 2,
+        ),
+        act: (cubit) => cubit.saveDraft(),
+        expect: () => const [
+          StatusComposerState(
+            content: '更新后的草稿',
+            savedContent: '旧草稿',
+            editingDraftId: 'draft-1',
+            draftCount: 2,
+            draftStatus: StatusDraftStatus.saving,
+          ),
+          StatusComposerState(
+            content: '更新后的草稿',
+            savedContent: '更新后的草稿',
+            editingDraftId: 'draft-1',
+            draftCount: 2,
+          ),
+        ],
+        verify: (_) {
+          verify(
+            () => drafts.save(
+              'account',
+              status_repository.StatusDraft(id: 'draft-1', content: '更新后的草稿'),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'deletes the open draft when emptied',
+        build: buildDraftSubject,
+        seed: () => const StatusComposerState(
+          savedContent: '原草稿',
+          editingDraftId: 'draft-1',
+          draftCount: 2,
+        ),
+        act: (cubit) => cubit.deleteEditingDraft(),
+        expect: () => const [
+          StatusComposerState(
+            savedContent: '原草稿',
+            editingDraftId: 'draft-1',
+            draftCount: 2,
+            draftStatus: StatusDraftStatus.saving,
+          ),
+          StatusComposerState(draftCount: 1),
+        ],
+        verify: (_) =>
+            verify(() => drafts.delete('account', 'draft-1')).called(1),
+      );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'deletes only the published draft when publishing from the drafts box',
         setUp: () =>
             when(() => statusRepository.createStatus('草稿'))
                 .thenAnswer((_) async => _status),
         build: buildDraftSubject,
-        seed: () => const StatusComposerState(content: '草稿'),
+        seed: () => const StatusComposerState(
+          content: '草稿',
+          savedContent: '草稿',
+          editingDraftId: 'draft-1',
+          draftCount: 2,
+        ),
         act: (cubit) => cubit.publish(),
         expect: () => const [
           StatusComposerState(
             content: '草稿',
+            savedContent: '草稿',
+            editingDraftId: 'draft-1',
+            draftCount: 2,
             submissionStatus: StatusComposerSubmissionStatus.inProgress,
           ),
           StatusComposerState(
             content: '草稿',
+            savedContent: '草稿',
+            editingDraftId: 'draft-1',
+            draftCount: 2,
             submissionStatus: StatusComposerSubmissionStatus.success,
           ),
         ],
-        verify: (_) => verify(() => drafts.clear('account')).called(1),
+        verify: (_) =>
+            verify(() => drafts.delete('account', 'draft-1')).called(1),
       );
+
+      blocTest<StatusComposerCubit, StatusComposerState>(
+        'leaves saved drafts untouched when publishing a brand-new status',
+        setUp: () =>
+            when(() => statusRepository.createStatus('新消息'))
+                .thenAnswer((_) async => _status),
+        build: buildDraftSubject,
+        seed: () => const StatusComposerState(content: '新消息', draftCount: 2),
+        act: (cubit) => cubit.publish(),
+        expect: () => const [
+          StatusComposerState(
+            content: '新消息',
+            draftCount: 2,
+            submissionStatus: StatusComposerSubmissionStatus.inProgress,
+          ),
+          StatusComposerState(
+            content: '新消息',
+            draftCount: 2,
+            submissionStatus: StatusComposerSubmissionStatus.success,
+          ),
+        ],
+        verify: (_) => verifyNever(() => drafts.delete(any(), any())),
+      );
+
       blocTest<StatusComposerCubit, StatusComposerState>(
         'retains the saved draft after a failed publication',
         setUp: () =>
             when(() => statusRepository.createStatus('草稿'))
                 .thenThrow(Exception('network')),
         build: buildDraftSubject,
-        seed: () => const StatusComposerState(content: '草稿'),
+        seed: () => const StatusComposerState(
+          content: '草稿',
+          savedContent: '草稿',
+          editingDraftId: 'draft-1',
+        ),
         act: (cubit) => cubit.publish(),
         expect: () => const [
           StatusComposerState(
             content: '草稿',
+            savedContent: '草稿',
+            editingDraftId: 'draft-1',
             submissionStatus: StatusComposerSubmissionStatus.inProgress,
           ),
           StatusComposerState(
             content: '草稿',
+            savedContent: '草稿',
+            editingDraftId: 'draft-1',
             submissionStatus: StatusComposerSubmissionStatus.failure,
           ),
         ],
         errors: () => [isA<Exception>()],
-        verify: (_) => verifyNever(() => drafts.clear(any())),
+        verify: (_) => verifyNever(() => drafts.delete(any(), any())),
       );
+
       blocTest<StatusComposerCubit, StatusComposerState>(
         'keeps publication successful if local cleanup fails',
         setUp: () {
           when(() => statusRepository.createStatus('草稿'))
               .thenAnswer((_) async => _status);
-          when(() => drafts.clear('account')).thenThrow(Exception('disk'));
+          when(() => drafts.delete('account', 'draft-1'))
+              .thenThrow(Exception('disk'));
         },
         build: buildDraftSubject,
-        seed: () => const StatusComposerState(content: '草稿'),
+        seed: () => const StatusComposerState(
+          content: '草稿',
+          savedContent: '草稿',
+          editingDraftId: 'draft-1',
+        ),
         act: (cubit) => cubit.publish(),
         expect: () => const [
           StatusComposerState(
             content: '草稿',
+            savedContent: '草稿',
+            editingDraftId: 'draft-1',
             submissionStatus: StatusComposerSubmissionStatus.inProgress,
           ),
           StatusComposerState(
             content: '草稿',
+            savedContent: '草稿',
+            editingDraftId: 'draft-1',
             submissionStatus: StatusComposerSubmissionStatus.success,
           ),
         ],
         errors: () => [isA<Exception>()],
       );
+
       for (final reply in [true, false]) {
         blocTest<StatusComposerCubit, StatusComposerState>(
-          'never restores or changes original drafts for reply=$reply',
+          'never touches original drafts for reply=$reply',
           build: () => StatusComposerCubit(
             statusRepository: statusRepository,
             photoPicker: photoPicker,
@@ -213,8 +425,9 @@ void main() {
             repostStatusId: reply ? null : 'id',
           ),
           act: (cubit) async {
-            await cubit.restoreDraft();
-            await cubit.finishDraft(keep: true);
+            await cubit.loadDraftCount();
+            await cubit.loadDraft('draft-1');
+            await cubit.saveDraft();
           },
           expect: () => <StatusComposerState>[],
           verify: (_) => verifyZeroInteractions(drafts),
