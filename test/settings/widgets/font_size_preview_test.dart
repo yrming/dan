@@ -1,6 +1,7 @@
 import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/settings/widgets/font_size_preview.dart';
 import 'package:dan/status/status.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,11 @@ void main() {
         expect(find.text('2019年9月25日'), findsOneWidget);
         final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
         expect(avatar.imageUrl, isNull);
-        expect(avatar.assetPath, FontSizePreview.previewAvatarAsset);
+        expect(avatar.assetPath, 'assets/images/preview_avatar.jpg');
+        final bundledAsset = await rootBundle.load(
+          FontSizePreview.previewAvatarAsset,
+        );
+        expect(bundledAsset.lengthInBytes, greaterThan(0));
         expect(find.byType(StatusPhoto), findsNothing);
 
         await tester.tap(find.text(text));

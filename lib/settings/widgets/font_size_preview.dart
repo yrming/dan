@@ -11,7 +11,7 @@ class FontSizePreview extends StatelessWidget {
   const new({super.key});
 
   /// Bundled local avatar asset used by the offline preview card.
-  static const previewAvatarAsset = 'assets/images/dan.jpg';
+  static const previewAvatarAsset = 'assets/images/preview_avatar.jpg';
 
   @override
   Widget build(BuildContext context) {
