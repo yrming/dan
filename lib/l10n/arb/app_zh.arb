@@ -34,7 +34,7 @@
     "createStatusLabel": "发布新消息",
     "statusComposerPageTitle": "新消息",
     "statusComposerKeepDraftTitle": "保存为草稿？",
-    "statusComposerKeepDraftMessage": "保存后，可随时在草稿箱中继续编辑",
+    "statusComposerKeepDraftMessage": "保存草稿，以便稍后发布。",
     "statusComposerKeepDraftLabel": "保存",
     "statusComposerDiscardDraftLabel": "不保存",
     "statusComposerDraftSaveFailure": "无法保存草稿，请重试。",
