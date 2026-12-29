@@ -189,6 +189,25 @@ void main() {
         },
       );
 
+      blocTest<LoginBloc, LoginState>(
+        'clears stale errorMessage when retrying and cancelling OAuth',
+        setUp: () {
+          _stubOAuthStart(authenticationRepository);
+          when(() => oauthAuthorizationService.authorize(_authorizationUri))
+              .thenThrow(const OAuthAuthorizationCancelled());
+        },
+        build: buildSubject,
+        seed: () => const LoginState(
+          status: LoginSubmissionStatus.apiFailure,
+          errorMessage: '旧的服务端错误',
+        ),
+        act: (bloc) => bloc.add(const LoginOAuthRequested()),
+        expect: () => const <LoginState>[
+          LoginState(status: LoginSubmissionStatus.oauthInProgress),
+          LoginState(),
+        ],
+      );
+
       test(
         'does not launch browser or cancel a newer OAuth flow after close',
         () async {

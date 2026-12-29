@@ -187,9 +187,6 @@ class _MomentsDate extends StatelessWidget {
         children: [
           Text(
             '${date.month.toString().padLeft(2, '0')}月',
-            // style: context.appTypography.statusHandle.copyWith(
-            //   color: context.appColors.textBase,
-            // ),
             style: context.appTypography.statusBody,
           ),
           Text(

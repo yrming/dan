@@ -41,7 +41,12 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
     if (state.isInProgress) return;
 
     _hasActiveOAuthFlow = true;
-    emit(state.copyWith(status: LoginSubmissionStatus.oauthInProgress));
+    emit(
+      state.copyWith(
+        status: LoginSubmissionStatus.oauthInProgress,
+        errorMessage: null,
+      ),
+    );
     try {
       final authorizationUri = await _authenticationRepository
           .beginOAuthAuthorization(
@@ -57,10 +62,20 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       emit(const LoginState(status: LoginSubmissionStatus.success));
     } on OAuthAuthorizationCancelled {
       if (emit.isDone) return;
-      emit(state.copyWith(status: LoginSubmissionStatus.initial));
+      emit(
+        state.copyWith(
+          status: LoginSubmissionStatus.initial,
+          errorMessage: null,
+        ),
+      );
     } on OAuthAuthorizationLaunchFailure {
       if (emit.isDone) return;
-      emit(state.copyWith(status: LoginSubmissionStatus.oauthFailure));
+      emit(
+        state.copyWith(
+          status: LoginSubmissionStatus.oauthFailure,
+          errorMessage: null,
+        ),
+      );
     } on AuthenticationFailure catch (failure) {
       if (emit.isDone) return;
       emit(
@@ -73,7 +88,12 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       );
     } on Object {
       if (emit.isDone) return;
-      emit(state.copyWith(status: LoginSubmissionStatus.failure));
+      emit(
+        state.copyWith(
+          status: LoginSubmissionStatus.failure,
+          errorMessage: null,
+        ),
+      );
     } finally {
       if (_hasActiveOAuthFlow && !isClosed) {
         _hasActiveOAuthFlow = false;
