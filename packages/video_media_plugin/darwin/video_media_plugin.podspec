@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.source_files     = 'video_media_plugin/Sources/video_media_plugin/**/*.swift'
   s.swift_version    = '5.9'
 
-  s.ios.deployment_target = '16.0'
+  s.ios.deployment_target = '15.0'
   s.osx.deployment_target = '13.0'
   s.ios.dependency 'Flutter'
   s.osx.dependency 'FlutterMacOS'

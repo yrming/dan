@@ -312,7 +312,7 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
     for ts in timestampsMs {
       try Task.checkCancellation()
       let time = CMTime(value: Int64(max(0, ts)), timescale: 1000)
-      if let cgImage = try? await generator.image(at: time).image,
+      if let cgImage = try? await copyFrame(from: generator, at: time),
          let jpegData = encodeJpeg(cgImage: cgImage, quality: 0.85) {
         results.append([
           "timestampMs": ts,
@@ -408,9 +408,9 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
       let cmTime = CMTime(value: Int64(max(0, requestedMs)), timescale: 1000)
 
       let cgImage: CGImage
-      if let exact = try? await generator.image(at: cmTime).image {
+      if let exact = try? await copyFrame(from: generator, at: cmTime) {
         cgImage = exact
-      } else if let fallback = try? await fallbackGenerator.image(at: cmTime).image {
+      } else if let fallback = try? await copyFrame(from: fallbackGenerator, at: cmTime) {
         cgImage = fallback
       } else {
         continue
@@ -476,6 +476,16 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
       "timestampsMs": extractedTimestamps,
       "framesFilePath": outputURL.path,
     ]
+  }
+
+  private static func copyFrame(
+    from generator: AVAssetImageGenerator,
+    at time: CMTime
+  ) async throws -> CGImage {
+    if #available(iOS 16.0, macOS 13.0, *) {
+      return try await generator.image(at: time).image
+    }
+    return try generator.copyCGImage(at: time, actualTime: nil)
   }
 
   private static func displaySizeFor(
