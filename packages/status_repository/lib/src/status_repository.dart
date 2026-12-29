@@ -533,10 +533,7 @@ class StatusRepository {
     final largeUrl = photo.largeUrl?.trim().isEmpty ?? true
         ? null
         : photo.largeUrl;
-    final rawOriginUrl = photo.originUrl?.trim();
-    final originUrl = rawOriginUrl != null && rawOriginUrl.isNotEmpty
-        ? rawOriginUrl
-        : _deriveOriginUrl(largeUrl);
+    final originUrl = _deriveOriginUrl(largeUrl);
     if (thumbnailUrl == null &&
         imageUrl == null &&
         largeUrl == null &&

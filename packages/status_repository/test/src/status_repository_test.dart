@@ -111,22 +111,21 @@ void main() {
 
     group('photo URL mapping', () {
       test(
-        'maps explicit originUrl and derives originUrl from resized largeUrl',
+        'derives originUrl from resized largeUrl and skips non-resized URLs',
         () async {
-          final explicitOrigin = fanfou.Status(
-            id: 'explicit-origin',
-            text: 'explicit',
+          final resizedJpg = fanfou.Status(
+            id: 'resized-jpg',
+            text: 'jpg',
             createdAt: '2026-09-28T12:00:00Z',
             photo: fanfou.Photo(
               imageUrl: 'https://photo.fanfou.com/v1/m0/a.jpg',
               thumbUrl: 'https://photo.fanfou.com/v1/s0/a.jpg',
               largeUrl: 'https://photo.fanfou.com/v1/n0/a.jpg@596w_1l.jpg',
-              originUrl: 'https://photo.fanfou.com/v1/n0/a-origin.jpg',
             ),
           );
-          final derivedOrigin = fanfou.Status(
-            id: 'derived-origin',
-            text: 'derived',
+          final resizedGif = fanfou.Status(
+            id: 'resized-gif',
+            text: 'gif',
             createdAt: '2026-09-28T12:00:00Z',
             photo: fanfou.Photo(
               imageUrl: 'https://photo.fanfou.com/v1/m0/b.gif',
@@ -145,15 +144,13 @@ void main() {
             ),
           );
           when(() => statusesApi.homeTimeline(format: 'html', count: 20))
-              .thenAnswer(
-                (_) async => [explicitOrigin, derivedOrigin, nonResizedAt],
-              );
+              .thenAnswer((_) async => [resizedJpg, resizedGif, nonResizedAt]);
 
           final result = await subject.getHomeTimeline();
 
           expect(
             result.statuses[0].photo?.originUrl,
-            'https://photo.fanfou.com/v1/n0/a-origin.jpg',
+            'https://photo.fanfou.com/v1/n0/a.jpg',
           );
           expect(
             result.statuses[0].photo?.large,
@@ -161,7 +158,7 @@ void main() {
           );
           expect(
             result.statuses[0].photo?.origin,
-            'https://photo.fanfou.com/v1/n0/a-origin.jpg',
+            'https://photo.fanfou.com/v1/n0/a.jpg',
           );
 
           expect(
@@ -1052,7 +1049,6 @@ fanfou.Status _buildFanfouStatus(Status status) {
             imageUrl: photo.imageUrl ?? photo.origin,
             thumbUrl: photo.thumbnailUrl ?? photo.image,
             largeUrl: photo.largeUrl,
-            originUrl: photo.originUrl,
           ),
     user: fanfou.User(
       id: status.author.id,

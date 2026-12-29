@@ -41,7 +41,8 @@ final class StatusPhotoUrls extends Equatable {
   String get large =>
       _requireUrl(largeUrl ?? originUrl ?? imageUrl ?? thumbnailUrl);
 
-  /// Original full-resolution URL (`originurl`), falling back to smaller sizes.
+  /// Original full-resolution URL derived from `largeurl`, falling back to
+  /// smaller sizes.
   String get origin =>
       _requireUrl(originUrl ?? largeUrl ?? imageUrl ?? thumbnailUrl);
 
