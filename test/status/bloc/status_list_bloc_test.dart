@@ -635,6 +635,44 @@ void main() {
       );
 
       blocTest<StatusListBloc, StatusListState>(
+        'replaces the list and resets pagination when a full non-overlapping '
+        'sinceId refresh page indicates a timeline gap',
+        setUp: () {
+          final freshPage = List<status_repository.Status>.generate(
+            20,
+            (index) => status_repository.Status(
+              id: 'fresh-$index',
+              text: '新消息 $index',
+              createdAt: 'Tue Jul 28 01:00:00 +0000 2026',
+              author: _statusA.author,
+            ),
+          );
+          when(() => statusRepository.getHomeTimeline(sinceId: _statusA.id))
+              .thenAnswer(
+                (_) async => status_repository.StatusPage(
+                  statuses: freshPage,
+                  hasMore: true,
+                  nextCursor: 'fresh-19',
+                ),
+              );
+        },
+        build: buildSubject,
+        seed: () => StatusListState(
+          status: StatusListStatus.success,
+          statuses: const [_statusA],
+          nextCursor: 'old-cursor',
+        ),
+        act: (bloc) => bloc.add(const StatusListRefreshRequested()),
+        verify: (bloc) {
+          expect(bloc.state.statuses, hasLength(20));
+          expect(bloc.state.statuses.first.id, 'fresh-0');
+          expect(bloc.state.statuses.last.id, 'fresh-19');
+          expect(bloc.state.nextCursor, 'fresh-19');
+          expect(bloc.state.hasMore, isTrue);
+        },
+      );
+
+      blocTest<StatusListBloc, StatusListState>(
         'uses the refreshed page cursor when the previous feed was empty',
         setUp: () {
           when(() => statusRepository.getHomeTimeline()).thenAnswer(

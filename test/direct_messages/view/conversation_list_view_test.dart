@@ -148,12 +148,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(find.byType(AppRetryView), findsOneWidget);
-        // The failure view keeps its generic label and no toast duplicates
-        // the server message on top of it.
-        expect(find.text('服务开小差了'), findsNothing);
+        // The failure view displays the server message once in place without
+        // duplicating it in a toast overlay.
+        expect(find.text('服务开小差了'), findsOneWidget);
         expect(
           find.text('Have you tried turning it off and on again?'),
-          findsOneWidget,
+          findsNothing,
         );
       });
     });

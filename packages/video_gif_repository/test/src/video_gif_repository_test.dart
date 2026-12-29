@@ -259,6 +259,46 @@ void main() {
         ).called(1);
       });
 
+      test('falls back to 15 fps when video frameRate is non-finite', () async {
+        const clipInfo = VideoClipInfo(
+          path: '/clip-inf.mp4',
+          duration: Duration(seconds: 4),
+          width: 640,
+          height: 360,
+          frameRate: double.infinity,
+        );
+        final rawFile = File('${tempDir.path}/clip_inf.rgb');
+        const width = 32;
+        const height = 24;
+        await rawFile.writeAsBytes(Uint8List(2 * width * height * 3));
+
+        when(
+          () => mediaClient.extractRgbFrames(
+            videoPath: '/clip-inf.mp4',
+            startMs: 0,
+            endMs: 2000,
+            fps: 15,
+            maxDimension: 640,
+          ),
+        ).thenAnswer(
+          (_) async => ExtractedVideoFrames(
+            width: width,
+            height: height,
+            timestampsMs: const [0, 1000],
+            framesFilePath: rawFile.path,
+          ),
+        );
+
+        final result = await subject.generateGif(
+          videoInfo: clipInfo,
+          start: Duration.zero,
+          end: const Duration(seconds: 2),
+        );
+
+        expect(result.width, equals(width));
+        expect(result.height, equals(height));
+      });
+
       test(
         'prunes stale generated GIF files and preserves portrait ratio',
         () async {

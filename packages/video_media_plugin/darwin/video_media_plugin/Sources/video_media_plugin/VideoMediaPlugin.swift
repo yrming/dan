@@ -267,7 +267,7 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
       "width": Int(displaySize.width.rounded()),
       "height": Int(displaySize.height.rounded()),
     ]
-    if nominalFrameRate > 0 {
+    if nominalFrameRate.isFinite && nominalFrameRate > 0 {
       payload["frameRate"] = Double(nominalFrameRate)
     }
     return payload
@@ -431,8 +431,10 @@ public final class VideoMediaPlugin: NSObject, FlutterPlugin {
           else {
             return false
           }
+          let rect = CGRect(x: 0, y: 0, width: targetW, height: targetH)
+          context.clear(rect)
           context.interpolationQuality = .high
-          context.draw(cgImage, in: CGRect(x: 0, y: 0, width: targetW, height: targetH))
+          context.draw(cgImage, in: rect)
           return true
         }
         guard drawn else {

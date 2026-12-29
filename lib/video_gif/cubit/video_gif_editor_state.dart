@@ -96,6 +96,7 @@ final class VideoGifEditorState extends Equatable {
   bool get canExport =>
       status == VideoGifEditorStatus.ready &&
       !isExporting &&
+      exportStatus != VideoGifExportStatus.success &&
       videoInfo != null &&
       selectedDuration >= minSelectionDuration;
 

@@ -72,6 +72,9 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
 
   int _requestVersion = 0;
 
+  static const _refreshGapPageSize = 20;
+  static const _maxRetainedOnRefresh = 200;
+
   Future<void> _onInitialLoadRequested(
     StatusListInitialLoadRequested event,
     Emitter<StatusListState> emit,
@@ -146,14 +149,33 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
         sinceId: state.statuses.isEmpty ? null : state.statuses.first.id,
       );
       if (emit.isDone || requestVersion != _requestVersion) return;
-      final statuses = _feed == StatusFeed.favorites
+      final hadStatuses = state.statuses.isNotEmpty;
+      final existingIds = state.statuses.map((status) => status.id).toSet();
+      final hasRefreshGap =
+          _feed != StatusFeed.favorites &&
+          hadStatuses &&
+          page.hasMore &&
+          page.statuses.length >= _refreshGapPageSize &&
+          !page.statuses.any((status) => existingIds.contains(status.id));
+      final mergedStatuses = _feed == StatusFeed.favorites || hasRefreshGap
           ? List<Status>.unmodifiable(page.statuses)
           : page.statuses.isEmpty
           ? state.statuses
           : _mergeStatuses(page.statuses, state.statuses);
-      final hadStatuses = state.statuses.isNotEmpty;
+      final trimmedOnRefresh =
+          _feed != StatusFeed.favorites &&
+          !hasRefreshGap &&
+          mergedStatuses.length > _maxRetainedOnRefresh;
+      final statuses = trimmedOnRefresh
+          ? List<Status>.unmodifiable(
+              mergedStatuses.sublist(0, _maxRetainedOnRefresh),
+            )
+          : mergedStatuses;
       final preservePaginationFrontier =
-          hadStatuses && _feed != StatusFeed.favorites;
+          hadStatuses &&
+          _feed != StatusFeed.favorites &&
+          !hasRefreshGap &&
+          !trimmedOnRefresh;
       emit(
         state.copyWith(
           status: statuses.isEmpty
@@ -163,8 +185,12 @@ class StatusListBloc extends Bloc<StatusListEvent, StatusListState> {
               statuses.isEmpty && state.hasProfileCountMismatch,
           refreshStatus: StatusRefreshStatus.idle,
           statuses: statuses,
-          hasMore: preservePaginationFrontier ? state.hasMore : page.hasMore,
-          nextCursor: preservePaginationFrontier
+          hasMore:
+              trimmedOnRefresh ||
+              (preservePaginationFrontier ? state.hasMore : page.hasMore),
+          nextCursor: trimmedOnRefresh
+              ? statuses.last.id
+              : preservePaginationFrontier
               ? state.nextCursor
               : page.nextCursor,
         ),

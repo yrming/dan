@@ -3,6 +3,7 @@ package dev.yrm.dan.video_media_plugin
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.media.MediaExtractor
@@ -184,7 +185,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         "width" to width,
         "height" to height,
       )
-      if (frameRate != null && frameRate > 0) {
+      if (frameRate != null && frameRate.isFinite() && frameRate > 0) {
         payload["frameRate"] = frameRate
       }
       return payload
@@ -201,7 +202,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     val captureFps = retriever
       .extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
       ?.toDoubleOrNull()
-    if (captureFps != null && captureFps > 0) return captureFps
+    if (captureFps != null && captureFps.isFinite() && captureFps > 0) return captureFps
 
     val extractor = MediaExtractor()
     try {
@@ -215,7 +216,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             .getOrElse {
               runCatching { format.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() }.getOrNull()
             }
-          if (trackFps != null && trackFps > 0) return trackFps
+          if (trackFps != null && trackFps.isFinite() && trackFps > 0) return trackFps
         }
         break
       }
@@ -360,6 +361,7 @@ class VideoMediaPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             ) ?: continue
 
             try {
+              canvasBitmap.eraseColor(Color.BLACK)
               canvas.drawBitmap(decoded, null, dstRect, paint)
             } finally {
               decoded.recycle()

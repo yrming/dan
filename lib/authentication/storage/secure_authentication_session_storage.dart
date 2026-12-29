@@ -109,10 +109,11 @@ final class SecureAuthenticationSessionStorage
 
     await _ensureInitialized();
     final state = await _readMetadataState();
-    final sessions = Map<String, AuthenticationSession>.of(
+    final previousSessions = Map<String, AuthenticationSession>.of(
       await _readSessions(),
     );
-    sessions[account.id] = session;
+    final sessions = Map<String, AuthenticationSession>.of(previousSessions)
+      ..[account.id] = session;
 
     // Persist secrets before metadata so a secure-storage failure never leaves
     // an account entry without credentials.
@@ -128,12 +129,21 @@ final class SecureAuthenticationSessionStorage
       accounts[index] = account;
     }
 
-    await _writeMetadataState(
-      _StoredMetadataState(
-        activeAccountId: state.activeAccountId,
-        accounts: accounts,
-      ),
-    );
+    try {
+      await _writeMetadataState(
+        _StoredMetadataState(
+          activeAccountId: state.activeAccountId,
+          accounts: accounts,
+        ),
+      );
+    } on Object {
+      try {
+        await _writeSessions(previousSessions);
+      } on Object {
+        // Preserve the original metadata write failure.
+      }
+      rethrow;
+    }
   });
 
   @override

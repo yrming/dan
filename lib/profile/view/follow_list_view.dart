@@ -54,6 +54,7 @@ class FollowListView extends StatelessWidget {
           }
           if (state.error) {
             return AppRetryView(
+              message: state.requestFailureMessage,
               onRetry: () => unawaited(context.read<FollowListCubit>().load()),
             );
           }

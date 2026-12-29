@@ -5,6 +5,7 @@ import 'package:authentication_repository/authentication_repository.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dan/app/navigation/routes.dart';
 import 'package:dan/app/view/app_shell.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/blacklist/blacklist.dart';
 import 'package:dan/browse/browse.dart';
@@ -25,7 +26,7 @@ import 'package:direct_message_repository/direct_message_repository.dart'
     as conversation_repository;
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' show Durations, Easing;
+import 'package:material_ui/material_ui.dart' show Durations, Easing, Scaffold;
 import 'package:status_repository/status_repository.dart' as status_repository;
 import 'package:user_repository/user_repository.dart';
 
@@ -37,6 +38,9 @@ GoRouter createAppRouter(
   return GoRouter(
     initialLocation: AppRoutePath.home,
     refreshListenable: refreshListenable,
+    errorBuilder: (context, state) => Scaffold(
+      body: AppRetryView(onRetry: () => context.go(AppRoutePath.home)),
+    ),
     redirect: (context, state) {
       final authenticationState = authenticationBloc.state;
       final path = state.uri.path;

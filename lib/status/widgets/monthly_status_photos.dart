@@ -8,21 +8,44 @@ import 'package:dan/status/models/status_image_gallery.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
 import 'package:dan/status/widgets/status_list_item_tap_target.dart';
 import 'package:dan/status/widgets/status_photo.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
 
 /// Lazily builds a personal photo album grouped by calendar month.
-class MonthlyStatusPhotos extends StatelessWidget {
+class MonthlyStatusPhotos extends StatefulWidget {
   const new({required this.statuses, super.key});
 
   final List<status_repository.Status> statuses;
 
   @override
-  Widget build(BuildContext context) {
+  State<MonthlyStatusPhotos> createState() => _MonthlyStatusPhotosState();
+}
+
+class _MonthlyStatusPhotosState extends State<MonthlyStatusPhotos> {
+  late List<_MonthlyPhotoRowData> _rows;
+  late StatusImageGallery _gallery;
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildGroups();
+  }
+
+  @override
+  void didUpdateWidget(covariant MonthlyStatusPhotos oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.statuses, widget.statuses) &&
+        !listEquals(oldWidget.statuses, widget.statuses)) {
+      _rebuildGroups();
+    }
+  }
+
+  void _rebuildGroups() {
     // Group all loaded photos so page boundaries never split a month.
     final groups = <(int?, int?), List<status_repository.Status>>{};
-    for (final status in statuses) {
+    for (final status in widget.statuses) {
       if (status.photo == null) continue;
       final date = tryParseFanfouCreatedAt(status.createdAt);
       groups.putIfAbsent((date?.year, date?.month), () => []).add(status);
@@ -60,10 +83,16 @@ class MonthlyStatusPhotos extends StatelessWidget {
       }
       previousYear = year;
     }
+    _rows = rows;
+    _gallery = gallery;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return SliverList.builder(
-      itemCount: rows.length,
+      itemCount: _rows.length,
       itemBuilder: (context, index) {
-        final row = rows[index];
+        final row = _rows[index];
         return MonthlyPhotoRow(
           key: ValueKey(row.firstStatusId),
           monthLabel: row.monthLabel,
@@ -72,7 +101,7 @@ class MonthlyStatusPhotos extends StatelessWidget {
           endsMonth: row.endsMonth,
           children: [
             for (final status in row.statuses)
-              _Photo(status: status, gallery: gallery),
+              _Photo(status: status, gallery: _gallery),
           ],
         );
       },

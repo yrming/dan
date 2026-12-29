@@ -303,6 +303,29 @@ void main() {
         },
       );
 
+      test('rolls back secure storage when writing metadata fails during '
+          'upsertAccount', () async {
+        await subject.upsertAccount(account: _account1, session: _session1);
+        final metadataBefore = storedMetadata;
+        final secretsBefore = storedSecrets;
+        final failure = StateError('prefs_write_failed');
+        when(() => preferences.setString(_stateKey, any())).thenThrow(failure);
+
+        await expectLater(
+          subject.upsertAccount(account: _account2, session: _session2),
+          throwsA(same(failure)),
+        );
+
+        expect(storedMetadata, metadataBefore);
+        expect(storedSecrets, secretsBefore);
+        expect(await subject.readAccounts(), [_account1]);
+        expect(await subject.readSession(_account2.id), isNull);
+        expect(
+          (await subject.readSession(_account1.id))?.token,
+          _session1.token,
+        );
+      });
+
       test('clear removes both metadata and encrypted sessions', () async {
         await subject.upsertAccount(account: _account1, session: _session1);
         operations.clear();

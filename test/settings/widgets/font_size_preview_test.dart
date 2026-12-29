@@ -15,17 +15,12 @@ void main() {
         await tester.pumpApp(const Scaffold(body: FontSizePreview()));
 
         const text = '早上和旦哥领证了，刚才我挣扎了半天对着她叫了声太太，她立马掐住我的脖子说太你妈。';
-        const avatarUrl =
-            'https://s3.meituan.net/v1/'
-            'mss_3d027b52ec5a4d589e68050845611e68/'
-            'avatar/l0/01/d9/ta.jpg?1381056277';
         expect(find.byType(WeChatStatusListItem), findsOneWidget);
         expect(find.text(text), findsOneWidget);
         expect(find.text('2019年9月25日'), findsOneWidget);
-        expect(
-          tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
-          avatarUrl,
-        );
+        final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
+        expect(avatar.imageUrl, isNull);
+        expect(avatar.assetPath, FontSizePreview.previewAvatarAsset);
         expect(find.byType(StatusPhoto), findsNothing);
 
         await tester.tap(find.text(text));

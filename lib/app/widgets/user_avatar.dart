@@ -8,6 +8,7 @@ class UserAvatar extends StatelessWidget {
   const new({
     required this.imageUrl,
     required this.size,
+    this.assetPath,
     this.semanticLabel,
     this.borderRadius,
     this.borderColor,
@@ -16,8 +17,11 @@ class UserAvatar extends StatelessWidget {
   }) : assert(size > 0, 'Avatar size must be greater than zero.'),
        assert(borderWidth >= 0, 'Avatar border width cannot be negative.');
 
-  /// URL of the avatar image, or `null` when no image is available.
+  /// URL of the avatar image, or `null` when no network image is available.
   final String? imageUrl;
+
+  /// Optional bundled asset path used instead of a network [imageUrl].
+  final String? assetPath;
 
   /// Logical width and height of the avatar.
   final double size;
@@ -38,6 +42,9 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final normalizedAssetPath = assetPath?.trim();
+    final hasAsset =
+        normalizedAssetPath != null && normalizedAssetPath.isNotEmpty;
     final normalizedImageUrl = imageUrl?.trim();
     final hasImage =
         normalizedImageUrl != null && normalizedImageUrl.isNotEmpty;
@@ -47,7 +54,17 @@ class UserAvatar extends StatelessWidget {
     final normalizedSemanticLabel = semanticLabel?.trim();
 
     const fallback = SizedBox.expand();
-    final image = hasImage
+    final image = hasAsset
+        ? Image.asset(
+            normalizedAssetPath,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            cacheWidth: cacheDimension,
+            cacheHeight: cacheDimension,
+            errorBuilder: (_, _, _) => fallback,
+          )
+        : hasImage
         ? CachedNetworkImage(
             imageUrl: normalizedImageUrl,
             width: size,

@@ -29,12 +29,13 @@ class StatusImageRenderer {
   /// PNG resolution independent of the screen's pixel density.
   static const double pixelRatio = 3;
 
-  /// Captures theme and text settings before loading assets and painting a PNG.
-  Future<Uint8List> render(
+  /// Captures theme and text settings synchronously from [context] and returns
+  /// a render callback that no longer depends on [context] staying mounted.
+  Future<Uint8List> Function() prepare(
     BuildContext context, {
     required status_repository.Status status,
     bool showSource = false,
-  }) async {
+  }) {
     final theme = Theme.of(context);
     final defaultTextStyle = DefaultTextStyle.of(context).style;
     final backgroundColor = context.appColors.bgBase;
@@ -49,47 +50,56 @@ class StatusImageRenderer {
         ? context.l10n.statusUnknownAuthor
         : status.author.name;
     final photoStyle = context.appStatusPhotoStyle;
-    ui.Image? avatar;
-    ui.Image? photo;
-    try {
-      final avatarUrl = status.author.avatarUrl?.trim();
-      if (avatarUrl != null && avatarUrl.isNotEmpty) {
-        avatar = await loadImage(avatarUrl);
-      }
-      if (status.photo case final statusPhoto?) {
-        photo = await _loadPhotoWithFallback(statusPhoto.fallbackChain);
-      }
-      return await _renderPng(
-        view,
-        Theme(
-          data: theme,
-          child: DefaultTextStyle(
-            style: defaultTextStyle,
-            child: MediaQuery(
-              data: mediaQuery,
-              child: Directionality(
-                textDirection: direction,
-                child: Material(
-                  color: backgroundColor,
-                  child: StatusImageCard(
-                    status: status,
-                    authorName: name,
-                    photoStyle: photoStyle,
-                    avatar: avatar,
-                    photo: photo,
-                    showSource: showSource,
+    return () async {
+      ui.Image? avatar;
+      ui.Image? photo;
+      try {
+        final avatarUrl = status.author.avatarUrl?.trim();
+        if (avatarUrl != null && avatarUrl.isNotEmpty) {
+          avatar = await loadImage(avatarUrl);
+        }
+        if (status.photo case final statusPhoto?) {
+          photo = await _loadPhotoWithFallback(statusPhoto.fallbackChain);
+        }
+        return await _renderPng(
+          view,
+          Theme(
+            data: theme,
+            child: DefaultTextStyle(
+              style: defaultTextStyle,
+              child: MediaQuery(
+                data: mediaQuery,
+                child: Directionality(
+                  textDirection: direction,
+                  child: Material(
+                    color: backgroundColor,
+                    child: StatusImageCard(
+                      status: status,
+                      authorName: name,
+                      photoStyle: photoStyle,
+                      avatar: avatar,
+                      photo: photo,
+                      showSource: showSource,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-    } finally {
-      avatar?.dispose();
-      photo?.dispose();
-    }
+        );
+      } finally {
+        avatar?.dispose();
+        photo?.dispose();
+      }
+    };
   }
+
+  /// Captures theme and text settings before loading assets and painting a PNG.
+  Future<Uint8List> render(
+    BuildContext context, {
+    required status_repository.Status status,
+    bool showSource = false,
+  }) => prepare(context, status: status, showSource: showSource)();
 
   Future<ui.Image> _loadPhotoWithFallback(List<String> urls) async {
     Object? lastError;

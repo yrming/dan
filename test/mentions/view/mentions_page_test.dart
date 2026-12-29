@@ -1,7 +1,6 @@
 import 'package:authentication_repository/authentication_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
-import 'package:dan/app/navigation/app_shell_tab.dart';
-import 'package:dan/app/navigation/app_shell_tab_scope.dart';
+import 'package:dan/app/navigation/navigation.dart';
 import 'package:dan/authentication/authentication.dart';
 import 'package:dan/mentions/mentions.dart';
 import 'package:dan/notifications/notifications.dart';
@@ -10,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
 
-import '../helpers/helpers.dart';
+import '../../helpers/helpers.dart';
 
 class _MockAuthenticationBloc
     extends MockBloc<AuthenticationEvent, AuthenticationState>

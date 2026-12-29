@@ -26,9 +26,13 @@ Future<void> showStatusImageExport(
     width: 1,
     height: 1,
   );
-  // Render with the originating card's appearance rather than the dialog's.
-  Future<Uint8List> render() =>
-      renderer.render(context, status: status, showSource: showSource);
+  // Capture the originating card's appearance synchronously before opening the
+  // dialog so the post-frame export never reads a deactivated BuildContext.
+  final render = renderer.prepare(
+    context,
+    status: status,
+    showSource: showSource,
+  );
   final result = await showDialog<StatusImageExportState>(
     context: context,
     barrierDismissible: false,

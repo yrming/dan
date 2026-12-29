@@ -90,6 +90,7 @@ class _BlacklistViewState extends State<BlacklistView> {
           }
           if (state.status == BlacklistStatus.failure) {
             return AppRetryView(
+              message: state.requestFailureMessage,
               onRetry: () => unawaited(context.read<BlacklistCubit>().load()),
             );
           }

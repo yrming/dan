@@ -170,7 +170,10 @@ class VideoGifRepository {
       sourceMaxEdge,
       durationSec <= 2.5 ? 720 : 640,
     );
-    final ceilingFps = videoInfo.frameRate != null && videoInfo.frameRate! > 0
+    final ceilingFps =
+        videoInfo.frameRate != null &&
+            videoInfo.frameRate!.isFinite &&
+            videoInfo.frameRate! > 0
         ? videoInfo.frameRate!.round().clamp(6, 15)
         : 15;
 

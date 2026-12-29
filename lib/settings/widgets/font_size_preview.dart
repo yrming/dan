@@ -1,3 +1,5 @@
+import 'package:dan/app/theme/theme.dart';
+import 'package:dan/app/widgets/widgets.dart';
 import 'package:dan/l10n/l10n.dart';
 import 'package:dan/status/status.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,9 @@ import 'package:status_repository/status_repository.dart' as status_repository;
 class FontSizePreview extends StatelessWidget {
   /// Creates a sample message with no navigation or status actions.
   const new({super.key});
+
+  /// Bundled local avatar asset used by the offline preview card.
+  static const previewAvatarAsset = 'assets/images/dan.jpg';
 
   @override
   Widget build(BuildContext context) {
@@ -19,10 +24,6 @@ class FontSizePreview extends StatelessWidget {
         id: '',
         name: authorName,
         screenName: '',
-        avatarUrl:
-            'https://s3.meituan.net/v1/'
-            'mss_3d027b52ec5a4d589e68050845611e68/'
-            'avatar/l0/01/d9/ta.jpg?1381056277',
       ),
     );
     return Card(
@@ -33,6 +34,14 @@ class FontSizePreview extends StatelessWidget {
       child: WeChatStatusListItem(
         status: status,
         authorName: authorName,
+        avatar: UserAvatar(
+          imageUrl: null,
+          assetPath: previewAvatarAsset,
+          semanticLabel: authorName,
+          size: context.appSizing.statusAvatarSize,
+          borderColor: context.appColors.divider,
+          borderWidth: 0.5,
+        ),
         onAuthorTap: null,
         onStatusTap: null,
       ),

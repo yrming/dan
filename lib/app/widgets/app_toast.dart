@@ -60,7 +60,11 @@ class _AppToastHandle {
     }
     final pendingEntry = entry;
     entry = null;
-    pendingEntry?.remove();
+    if (pendingEntry != null) {
+      pendingEntry
+        ..remove()
+        ..dispose();
+    }
   }
 }
 
@@ -118,7 +122,9 @@ class _AppToastState extends State<_AppToast>
           ..entry = null
           ..onDismissRequested = null;
         if (entry?.mounted ?? false) {
-          entry!.remove();
+          entry!
+            ..remove()
+            ..dispose();
         }
       case AnimationStatus.forward || AnimationStatus.reverse:
         break;

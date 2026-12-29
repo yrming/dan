@@ -249,6 +249,7 @@ class _AppViewState extends State<AppView> {
           final settings = state.settings;
           return MaterialApp.router(
             debugShowCheckedModeBanner: false,
+            onGenerateTitle: (context) => context.l10n.loginBrandLogoLabel,
             theme: AppTheme.light(appearance: settings),
             darkTheme: AppTheme.dark(appearance: settings),
             themeMode: _themeMode(settings.themeMode),

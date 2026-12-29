@@ -163,6 +163,7 @@ class _ConversationListViewState extends State<ConversationListView> {
                   scrollController: _scrollController,
                   onRefresh: _refresh,
                   child: _ConversationListFailure(
+                    message: state.failureMessage,
                     onRetry: () => context.read<ConversationListBloc>().add(
                       const ConversationListInitialLoadRequested(),
                     ),
@@ -306,12 +307,14 @@ class _PlatformRefreshableScrollView extends StatelessWidget {
 }
 
 class _ConversationListFailure extends StatelessWidget {
-  const new({required this.onRetry});
+  const new({required this.onRetry, this.message});
 
   final VoidCallback onRetry;
+  final String? message;
 
   @override
-  Widget build(BuildContext context) => AppRetryView(onRetry: onRetry);
+  Widget build(BuildContext context) =>
+      AppRetryView(onRetry: onRetry, message: message);
 }
 
 class _ConversationListFooter extends StatelessWidget {
