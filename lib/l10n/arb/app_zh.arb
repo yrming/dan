@@ -32,7 +32,7 @@
         }
     },
     "createStatusLabel": "发布新消息",
-    "statusComposerPageTitle": "发布消息",
+    "statusComposerPageTitle": "新消息",
     "statusComposerKeepDraftTitle": "保存为草稿？",
     "statusComposerKeepDraftMessage": "保存后，可随时在草稿箱中继续编辑",
     "statusComposerKeepDraftLabel": "保存",
