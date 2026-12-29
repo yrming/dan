@@ -24,8 +24,12 @@ String formatFanfouTimestamp(
   if (difference.inDays < 1) {
     return '${difference.inHours}小时前';
   }
-  final startOfToday = DateTime(reference.year, reference.month, reference.day);
-  final startOfThatDay = DateTime(
+  final startOfToday = DateTime.utc(
+    reference.year,
+    reference.month,
+    reference.day,
+  );
+  final startOfThatDay = DateTime.utc(
     createdAt.year,
     createdAt.month,
     createdAt.day,
@@ -56,8 +60,12 @@ String formatConversationTimestamp(String source, {DateTime? now}) {
   final clockTime =
       '${twoDigits(createdAt.hour)}:${twoDigits(createdAt.minute)}';
   final reference = now ?? DateTime.now();
-  final startOfToday = DateTime(reference.year, reference.month, reference.day);
-  final startOfThatDay = DateTime(
+  final startOfToday = DateTime.utc(
+    reference.year,
+    reference.month,
+    reference.day,
+  );
+  final startOfThatDay = DateTime.utc(
     createdAt.year,
     createdAt.month,
     createdAt.day,
