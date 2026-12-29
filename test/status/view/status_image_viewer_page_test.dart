@@ -1235,6 +1235,8 @@ void main() {
           expect(flyingWidget.imageUrl, feedUrl);
           expect(flyingWidget.memCacheWidth, cacheWidth);
           expect(flyingWidget.memCacheHeight, cacheHeight);
+          expect(flyingWidget.fit, BoxFit.contain);
+          expect(flyingWidget.alignment, Alignment.center);
           expect(
             tester.getRect(flyingImage).width,
             greaterThan(thumbnailRect.width),
@@ -1242,6 +1244,69 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'uses width-fit and top alignment on loading preview for tall images '
+      'before the full image decodes',
+      (tester) async {
+        tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+
+        final tallThumb = await tester.runAsync(
+          () => _createTestImage(width: 400, height: 1400),
+        );
+        addTearDown(tallThumb!.dispose);
+        addTearDown(() {
+          PaintingBinding.instance.imageCache.clear();
+          PaintingBinding.instance.imageCache.clearLiveImages();
+        });
+
+        const feedUrl = 'https://example.com/tall-collage@596w_1l.jpg';
+        const originUrl = 'https://example.com/tall-collage.jpg';
+        const heroTag = 'status-photo-home-tall-collage';
+        final cacheWidth = tester.view.physicalSize.width.ceil();
+
+        final thumbKey = await ResizeImage.resizeIfNeeded(
+          cacheWidth,
+          null,
+          const CachedNetworkImageProvider(feedUrl),
+        ).obtainKey(ImageConfiguration.empty);
+        PaintingBinding.instance.imageCache.putIfAbsent(
+          thumbKey,
+          () => OneFrameImageStreamCompleter(
+            SynchronousFuture(ImageInfo(image: tallThumb.clone())),
+          ),
+        );
+
+        final pendingFull = Completer<ImageInfo>();
+        final fullKey = await const CachedNetworkImageProvider(originUrl)
+            .obtainKey(ImageConfiguration.empty);
+        PaintingBinding.instance.imageCache.putIfAbsent(
+          fullKey,
+          () => OneFrameImageStreamCompleter(pendingFull.future),
+        );
+
+        await tester.pumpApp(
+          RepositoryProvider<StatusImageActionsService>.value(
+            value: imageActionsService,
+            child: const StatusImageViewerPage(
+              imageUrl: originUrl,
+              previewImageUrl: feedUrl,
+              heroTag: heroTag,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final previewWidget = tester.widget<CachedNetworkImage>(
+          find.byType(CachedNetworkImage),
+        );
+        expect(previewWidget.imageUrl, feedUrl);
+        expect(previewWidget.fit, BoxFit.fitWidth);
+        expect(previewWidget.alignment, Alignment.topCenter);
+      },
+    );
 
     testWidgets(
       'falls back to largeUrl when originUrl fails and saves the loaded URL',

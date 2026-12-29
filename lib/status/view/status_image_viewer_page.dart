@@ -288,6 +288,12 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   ImageStream? _imageStream;
   ImageStreamListener? _imageStreamListener;
   Size? _imageSize;
+  ImageStream? _previewImageStream;
+  ImageStreamListener? _previewImageStreamListener;
+  String? _resolvedPreviewUrl;
+  int? _resolvedPreviewCacheWidth;
+  int? _resolvedPreviewCacheHeight;
+  Size? _previewImageSize;
   bool _hasImageError = false;
   Size? _viewportSize;
   String? _resolvedImageUrl;
@@ -331,6 +337,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
         widget.imageProvider != oldWidget.imageProvider) {
       _activeUrlIndex = 0;
       _resolveImageSizeIfNeeded();
+      _resolvePreviewImageSizeIfNeeded();
       _initialScale = null;
       _reloadCount = 0;
       _resetPhotoView();
@@ -371,6 +378,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _resolveImageSizeIfNeeded();
+    _resolvePreviewImageSizeIfNeeded();
     final route = ModalRoute.of(context);
     final animation = route?.animation;
     // Hero measures the destination offstage with a completed proxy animation
@@ -399,6 +407,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
   void dispose() {
     _openingPreviewAnimation?.removeStatusListener(_handleOpeningPreviewStatus);
     _removeImageStreamListener();
+    _removePreviewImageStreamListener();
     _dismissProgress.dispose();
     _photoController.dispose();
     _zoomAnimationController.removeListener(_handleZoomAnimationTick);
@@ -501,7 +510,10 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                     // Replacing the loading Hero when decoding finishes
                     // would reveal a second image underneath it.
                     final photoContent = _keepOpeningPreview
-                        ? _buildLoadingPreview(heroTag)
+                        ? _buildLoadingPreview(
+                            heroTag,
+                            viewportSize: viewportSize,
+                          )
                         : InteractivePhotoCanvas(
                             key: ValueKey(
                               'status-image-viewer-photo-$_reloadCount',
@@ -524,8 +536,10 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                             maxScale: maxScale,
                             basePosition: basePosition,
                             disableGestures: isDismissing,
-                            loadingBuilder: (_) =>
-                                _buildLoadingPreview(heroTag),
+                            loadingBuilder: (_) => _buildLoadingPreview(
+                              heroTag,
+                              viewportSize: viewportSize,
+                            ),
                             errorBuilder: (_) =>
                                 _ImageViewerFailureIcon(onTap: _reloadImage),
                             onTap: _close,
@@ -689,11 +703,19 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     );
   }
 
-  Widget _buildLoadingPreview(String heroTag) {
+  Widget _buildLoadingPreview(String heroTag, {required Size viewportSize}) {
     final previewSpec = _resolvePreviewCacheSpec();
     if (previewSpec == null || heroTag.isEmpty) {
       return const SizedBox.expand();
     }
+
+    final previewSize = _previewImageSize ?? _imageSize;
+    final usesWidthFit =
+        previewSize != null &&
+        statusImageViewerUsesWidthFitFor(
+          imageSize: previewSize,
+          viewportSize: viewportSize,
+        );
 
     // InteractivePhotoCanvas only creates its Hero once the full image is
     // decoded. Keep a matching Hero available on the first frame using the
@@ -709,7 +731,8 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
           imageUrl: previewSpec.url,
           memCacheWidth: previewSpec.memCacheWidth,
           memCacheHeight: previewSpec.memCacheHeight,
-          fit: BoxFit.contain,
+          fit: usesWidthFit ? BoxFit.fitWidth : BoxFit.contain,
+          alignment: usesWidthFit ? Alignment.topCenter : Alignment.center,
           fadeInDuration: Duration.zero,
           fadeOutDuration: Duration.zero,
           placeholder: (_, _) => const SizedBox.expand(),
@@ -748,7 +771,7 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
       );
       if (cacheKey == null) return false;
       final status = imageCache.statusForKey(cacheKey!);
-      return status.keepAlive || status.live;
+      return status.keepAlive;
     }
 
     for (final url in candidateUrls) {
@@ -1132,6 +1155,72 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
     }
     _imageStream = null;
     _imageStreamListener = null;
+  }
+
+  void _resolvePreviewImageSizeIfNeeded() {
+    if (widget.imageProvider != null || _imageSize != null) {
+      _removePreviewImageStreamListener();
+      return;
+    }
+    final previewSpec = _resolvePreviewCacheSpec();
+    if (previewSpec == null) {
+      _removePreviewImageStreamListener();
+      _resolvedPreviewUrl = null;
+      _resolvedPreviewCacheWidth = null;
+      _resolvedPreviewCacheHeight = null;
+      _previewImageSize = null;
+      return;
+    }
+    if (_resolvedPreviewUrl == previewSpec.url &&
+        _resolvedPreviewCacheWidth == previewSpec.memCacheWidth &&
+        _resolvedPreviewCacheHeight == previewSpec.memCacheHeight) {
+      return;
+    }
+
+    _removePreviewImageStreamListener();
+    _resolvedPreviewUrl = previewSpec.url;
+    _resolvedPreviewCacheWidth = previewSpec.memCacheWidth;
+    _resolvedPreviewCacheHeight = previewSpec.memCacheHeight;
+    _previewImageSize = null;
+
+    final previewProvider = ResizeImage.resizeIfNeeded(
+      previewSpec.memCacheWidth,
+      previewSpec.memCacheHeight,
+      CachedNetworkImageProvider(previewSpec.url),
+    );
+    var isSync = true;
+    final stream = previewProvider.resolve(
+      createLocalImageConfiguration(context),
+    );
+    final listener = ImageStreamListener((imageInfo, _) {
+      final size = Size(
+        imageInfo.image.width.toDouble(),
+        imageInfo.image.height.toDouble(),
+      );
+      imageInfo.dispose();
+      _removePreviewImageStreamListener();
+      if (!mounted) return;
+      if (isSync) {
+        _previewImageSize = size;
+      } else {
+        setState(() => _previewImageSize = size);
+      }
+    }, onError: (_, _) => _removePreviewImageStreamListener());
+
+    _previewImageStream = stream;
+    _previewImageStreamListener = listener;
+    stream.addListener(listener);
+    isSync = false;
+  }
+
+  void _removePreviewImageStreamListener() {
+    final stream = _previewImageStream;
+    final listener = _previewImageStreamListener;
+    if (stream != null && listener != null) {
+      stream.removeListener(listener);
+    }
+    _previewImageStream = null;
+    _previewImageStreamListener = null;
   }
 
   ImageProvider<Object> _imageProviderFor(String imageUrl) {
