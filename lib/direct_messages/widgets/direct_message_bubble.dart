@@ -44,7 +44,7 @@ class DirectMessageBubble extends StatelessWidget {
   /// Opens a URL when the message consists of an HTTP or HTTPS link.
   final DirectMessageExternalLinkLauncher externalLinkLauncher;
 
-  static const double _borderRadius = 10;
+  static const double _borderRadius = 20;
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +106,7 @@ class _MessageBubble extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(maxWidth: maxWidth),
         padding: EdgeInsets.symmetric(
-          horizontal: sizing.scaled(AppSpacing.sm),
+          horizontal: sizing.scaled(AppSpacing.md),
           vertical: sizing.scaled(AppSpacing.xs),
         ),
         decoration: BoxDecoration(

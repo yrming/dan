@@ -245,7 +245,7 @@ void main() {
       );
 
       final borderRadius = (bubble.decoration! as BoxDecoration).borderRadius!;
-      expect(borderRadius, BorderRadius.circular(10));
+      expect(borderRadius, BorderRadius.circular(20));
     });
 
     testWidgets('sends a message from the composer', (tester) async {

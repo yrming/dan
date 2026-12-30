@@ -157,7 +157,7 @@ class _SearchViewState extends State<SearchView> {
     final l10n = context.l10n;
     final controlHeight = context.appSizing.scaled(40);
     const inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(16)),
+      borderRadius: BorderRadius.all(Radius.circular(999)),
       borderSide: BorderSide.none,
     );
     return ScrollToTopScope(

@@ -177,7 +177,7 @@ void main() {
       );
       final initialDecoration = tester.widget<InputDecorator>(input).decoration;
       final border = initialDecoration.focusedBorder! as OutlineInputBorder;
-      expect(border.borderRadius, BorderRadius.circular(16));
+      expect(border.borderRadius, BorderRadius.circular(999));
       expect(initialDecoration.enabledBorder, border);
 
       await tester.enterText(find.byType(TextField), '搜索内容');
