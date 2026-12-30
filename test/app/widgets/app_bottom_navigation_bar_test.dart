@@ -158,7 +158,7 @@ void main() {
       );
       expect(
         createStatusDecoration.borderRadius,
-        const BorderRadius.all(Radius.circular(10)),
+        const BorderRadius.all(Radius.circular(13)),
       );
       expect(find.text(context.l10n.createStatusLabel), findsNothing);
       expect(find.text(context.l10n.userProfilePageTitle), findsNothing);

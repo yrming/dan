@@ -63,10 +63,10 @@ class FollowListSkeleton extends StatelessWidget {
                 actionIndex++
               ) ...[
                 if (actionIndex > 0) const SizedBox(width: AppSpacing.space10),
-                _Placeholder(
+                _Placeholder.pill(
+                  key: Key('follow-list-skeleton-action-$index-$actionIndex'),
                   width: actionWidth,
                   height: 34,
-                  radius: AppLayout.buttonRadius,
                 ),
               ],
             ],
@@ -78,21 +78,30 @@ class FollowListSkeleton extends StatelessWidget {
 }
 
 class _Placeholder extends StatelessWidget {
-  const new({required this.height, this.width, this.radius = 4});
+  const new({required this.height, this.width, this.radius = 4})
+    : _shape = null;
+
+  const new pill({required this.height, required this.width, super.key})
+    : radius = 0,
+      _shape = const StadiumBorder();
 
   final double height;
   final double? width;
   final double radius;
+  final ShapeBorder? _shape;
 
   @override
   Widget build(BuildContext context) {
+    final color = context.appColors.skeletonBase;
     return Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(
-        color: context.appColors.skeletonBase,
-        borderRadius: BorderRadius.circular(radius),
-      ),
+      decoration: _shape == null
+          ? BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(radius),
+            )
+          : ShapeDecoration(color: color, shape: _shape),
     );
   }
 }

@@ -658,7 +658,6 @@ class _StatusImageViewerViewState extends State<StatusImageViewerView>
                           padding: const EdgeInsetsDirectional.symmetric(
                             horizontal: AppSpacing.sm,
                           ),
-                          shape: const StadiumBorder(),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

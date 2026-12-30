@@ -48,7 +48,7 @@ class FollowRequestsView extends StatelessWidget {
             return FollowListSkeleton(
               semanticLabel: l10n.followListLoadingLabel,
               actionCount: 2,
-              actionWidth: _followRequestButtonWidth,
+              actionWidth: _followRequestButtonSize,
             );
           }
           if (state.error) {
@@ -180,7 +180,7 @@ class FollowRequestsView extends StatelessWidget {
                             itemCount: 1,
                             shrinkWrap: true,
                             actionCount: 2,
-                            actionWidth: _followRequestButtonWidth,
+                            actionWidth: _followRequestButtonSize,
                           )
                         : Padding(
                             padding: const EdgeInsets.all(AppSpacing.md),
@@ -209,16 +209,12 @@ Widget _followRequestLoadingIndicator(String semanticsLabel) {
 }
 
 ButtonStyle _followRequestButtonStyle(BuildContext context) {
+  final size = Size.square(context.appSizing.scaled(_followRequestButtonSize));
   return FilledButton.styleFrom(
-    minimumSize: Size(
-      context.appSizing.scaled(_followRequestButtonWidth),
-      context.appSizing.scaled(_followListButtonHeight),
-    ),
-    maximumSize: Size(
-      context.appSizing.scaled(_followRequestButtonWidth),
-      context.appSizing.scaled(_followListButtonHeight),
-    ),
+    minimumSize: size,
+    maximumSize: size,
     padding: EdgeInsets.zero,
+    shape: const CircleBorder(),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
 }
@@ -233,5 +229,4 @@ ButtonStyle _followRequestIgnoreButtonStyle(BuildContext context) {
   );
 }
 
-const _followRequestButtonWidth = 40.0;
-const _followListButtonHeight = 34.0;
+const _followRequestButtonSize = 34.0;

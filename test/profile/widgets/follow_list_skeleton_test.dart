@@ -53,6 +53,16 @@ void main() {
       );
       expect(find.byType(ListTile), findsOneWidget);
       expect(find.byType(ShaderMask), findsOneWidget);
+      final actionPlaceholder = tester.widget<Container>(
+        find.descendant(
+          of: find.byKey(const Key('follow-list-skeleton-action-0-0')),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        (actionPlaceholder.decoration! as ShapeDecoration).shape,
+        const StadiumBorder(),
+      );
       expect(tester.takeException(), isNull);
     });
   });

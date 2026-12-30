@@ -6,9 +6,6 @@ abstract final class AppLayout {
   /// Photo corner radius shared by personal albums and their placeholders.
   static const albumPhotoRadius = 1.0;
 
-  /// Corner radius shared by all application buttons.
-  static const buttonRadius = 10.0;
-
   /// Status detail conversation background corner radius.
   static const statusContextRadius = 4.0;
 

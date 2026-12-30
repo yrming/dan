@@ -27,6 +27,28 @@ void main() {
       }
     });
 
+    test('uses full pill shapes for all button themes', () {
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        expect(
+          theme.filledButtonTheme.style?.shape?.resolve({}),
+          const StadiumBorder(),
+        );
+        expect(
+          theme.textButtonTheme.style?.shape?.resolve({}),
+          const StadiumBorder(),
+        );
+        expect(
+          theme.elevatedButtonTheme.style?.shape?.resolve({}),
+          const StadiumBorder(),
+        );
+        expect(
+          theme.outlinedButtonTheme.style?.shape?.resolve({}),
+          const StadiumBorder(),
+        );
+        expect(theme.floatingActionButtonTheme.shape, const StadiumBorder());
+      }
+    });
+
     test('maps application color tokens into light and dark themes', () {
       final lightTheme = AppTheme.light();
       final darkTheme = AppTheme.dark();

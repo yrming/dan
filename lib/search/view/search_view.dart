@@ -327,7 +327,7 @@ class _SearchAction extends StatelessWidget {
     enabled: enabled,
     child: InkWell(
       onTap: enabled ? onSubmit : null,
-      borderRadius: BorderRadius.circular(AppLayout.buttonRadius),
+      customBorder: const StadiumBorder(),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(
           start: AppSpacing.sm,

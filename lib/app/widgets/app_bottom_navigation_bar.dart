@@ -129,7 +129,9 @@ class _BottomNavigationAction extends StatelessWidget {
       key: const Key('app-bottom-navigation-create-status-visual'),
       decoration: BoxDecoration(
         border: Border.all(color: foregroundColor, width: strokeWidth),
-        borderRadius: BorderRadius.circular(AppLayout.buttonRadius),
+        borderRadius: BorderRadius.circular(
+          sizing.createStatusButtonHeight / 2,
+        ),
       ),
       child: SizedBox(
         width: sizing.createStatusButtonWidth,

@@ -280,6 +280,13 @@ void main() {
       expect(find.text('用户主页'), findsNothing);
       final skeleton = find.byKey(const Key('user-profile-follow-skeleton'));
       expect(skeleton, findsOneWidget);
+      final skeletonContainer = tester.widget<Container>(
+        find.descendant(of: skeleton, matching: find.byType(Container)),
+      );
+      expect(
+        (skeletonContainer.decoration! as ShapeDecoration).shape,
+        const StadiumBorder(),
+      );
       expect(find.byKey(const Key('user-profile-follow-action')), findsNothing);
       final skeletonRect = tester.getRect(skeleton);
       profileRequest.complete(_otherProfile);

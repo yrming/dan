@@ -1,6 +1,5 @@
 import 'package:appearance_repository/appearance_repository.dart';
 import 'package:dan/app/theme/app_colors.dart';
-import 'package:dan/app/theme/app_layout.dart';
 import 'package:dan/app/theme/app_sizing.dart';
 import 'package:dan/app/theme/app_spacing.dart';
 import 'package:dan/app/theme/app_style.dart';
@@ -80,9 +79,7 @@ abstract final class AppTheme {
           onSurfaceVariant: colors.textSecondary,
           outlineVariant: colors.divider,
         );
-    const buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(AppLayout.buttonRadius)),
-    );
+    const buttonShape = StadiumBorder();
     final sizing = AppSizing(scale: appearance.scale);
     final typography = AppTypography.fromTheme(
       sizing: sizing,

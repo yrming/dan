@@ -310,11 +310,7 @@ class ProfileHeader extends StatelessWidget {
                         height: sizing.scaled(_followActionHeight),
                         decoration: ShapeDecoration(
                           color: context.appColors.skeletonBase,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppLayout.buttonRadius,
-                            ),
-                          ),
+                          shape: const StadiumBorder(),
                         ),
                       ),
                     ),

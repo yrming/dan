@@ -296,12 +296,7 @@ void main() {
             Theme.of(context).filledButtonTheme.style!.shape!.resolve({});
 
         expect(tester.getSize(finder), const Size(80, 34));
-        expect(
-          shape,
-          const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(10)),
-          ),
-        );
+        expect(shape, const StadiumBorder());
       });
       testWidgets('shows server feedback without changing the follow action', (
         tester,

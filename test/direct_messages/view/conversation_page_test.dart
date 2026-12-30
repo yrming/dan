@@ -362,12 +362,7 @@ void main() {
       final shape =
           button.style?.shape?.resolve({}) ??
           Theme.of(context).textButtonTheme.style!.shape!.resolve({});
-      expect(
-        shape,
-        const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(10)),
-        ),
-      );
+      expect(shape, const StadiumBorder());
       expect(find.text(context.l10n.sendButtonLabel), findsNothing);
       expect(
         tester.getSize(

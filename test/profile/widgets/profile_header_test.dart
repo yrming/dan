@@ -111,12 +111,7 @@ void main() {
       expect(style.backgroundColor!.resolve({}), context.appColors.bgBase);
       expect(style.foregroundColor!.resolve({}), context.appColors.textBase);
       expect(side, BorderSide(color: context.appColors.divider, width: 0.5));
-      expect(
-        shape,
-        const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(10)),
-        ),
-      );
+      expect(shape, const StadiumBorder());
       expect(
         tester.getSize(find.byKey(const Key('user-profile-follow-action'))),
         tester.getSize(find.byKey(const Key('user-profile-message-action'))),

@@ -227,9 +227,7 @@ class _ReadyEditorBody extends StatelessWidget {
                       key: const Key('video-gif-editor-exporting-banner'),
                       decoration: BoxDecoration(
                         color: colors.toastBackground,
-                        borderRadius: BorderRadius.circular(
-                          AppLayout.buttonRadius,
-                        ),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Padding(
                         padding: EdgeInsetsDirectional.symmetric(

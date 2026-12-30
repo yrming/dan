@@ -146,6 +146,54 @@ void main() {
           AppColors.transparent,
         );
       });
+
+      testWidgets('renders circular accept and ignore action buttons', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(
+          FollowRequestsState(
+            users: const [
+              UserProfile(id: 'user', name: 'Name', screenName: 'screen'),
+            ],
+            loading: false,
+            hasMore: false,
+          ),
+        );
+        await tester.pumpApp(
+          BlocProvider.value(
+            value: cubit,
+            child: const Scaffold(body: FollowRequestsView()),
+          ),
+        );
+
+        final buttons = find.byType(FilledButton);
+        expect(buttons, findsNWidgets(2));
+        for (var i = 0; i < 2; i++) {
+          final finder = buttons.at(i);
+          final button = tester.widget<FilledButton>(finder);
+          expect(tester.getSize(finder), const Size.square(34));
+          expect(button.style?.shape?.resolve({}), const CircleBorder());
+        }
+      });
+
+      testWidgets('renders circular action placeholders while loading', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(FollowRequestsState());
+        await tester.pumpApp(
+          BlocProvider.value(
+            value: cubit,
+            child: const Scaffold(body: FollowRequestsView()),
+          ),
+        );
+
+        for (var i = 0; i < 2; i++) {
+          final placeholder = find.byKey(
+            Key('follow-list-skeleton-action-0-$i'),
+          );
+          expect(tester.getSize(placeholder), const Size.square(34));
+        }
+      });
     });
   });
 }
