@@ -1,5 +1,6 @@
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,16 +81,23 @@ void main() {
           expect(tapped, isTrue);
 
           // Late in the aperture reveal phase, the logo and circular portal
-          // expand dramatically past 1.0x.
-          await tester.pump(const Duration(milliseconds: 300));
+          // expand past the viewport edges and hand off the status bar style.
+          await tester.pump(const Duration(milliseconds: 330));
           final zoomTransform = tester.widget<Transform>(
             find.byKey(AppLaunchSplash.logoKey),
           );
           expect(zoomTransform.transform.storage[0], greaterThan(5));
+          final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+            find.descendant(
+              of: find.byType(AppLaunchSplash),
+              matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+            ),
+          );
+          expect(region.value, isNot(SystemUiOverlayStyle.light));
 
           // Finishing the animation unmounts the overlay without remounting
           // the underlying child.
-          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pump(const Duration(milliseconds: 120));
           await tester.pump();
           expect(find.byKey(AppLaunchSplash.overlayKey), findsNothing);
           expect(find.byKey(AppLaunchSplash.logoKey), findsNothing);

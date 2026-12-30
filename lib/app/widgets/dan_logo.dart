@@ -15,11 +15,11 @@ class DanLogo extends StatelessWidget {
   static const defaultStrokeWidthFactor = 0.024;
 
   /// Bold stroke width ratio matching the bundled app icon and native launch
-  /// screen mark (`40 / 1024`).
-  static const double iconStrokeWidthFactor = 40 / 1024;
+  /// screen mark (`50 / 1024`).
+  static const double iconStrokeWidthFactor = 50 / 1024;
 
-  /// Circle radius expressed as a fraction of [size] (`330 / 1024`).
-  static const double radiusFactor = 330 / 1024;
+  /// Circle radius expressed as a fraction of [size] (`315 / 1024`).
+  static const double radiusFactor = 315 / 1024;
 
   /// Foreground color of the mark.
   final Color color;
@@ -52,7 +52,7 @@ class DanLogo extends StatelessWidget {
 class _DanLogoPainter extends CustomPainter {
   const new({required this.color, required this.strokeWidthFactor});
 
-  static const double _horizonYFactor = 634.791 / 1024;
+  static const double _horizonYFactor = 629.210 / 1024;
 
   final Color color;
   final double strokeWidthFactor;

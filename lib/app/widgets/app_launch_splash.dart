@@ -18,7 +18,7 @@ class AppLaunchSplash extends StatefulWidget {
   ///
   /// Kept fixed (unscaled by in-app font preferences) so the first Flutter
   /// frame aligns pixel-for-pixel with the native iOS and Android launch marks.
-  static const double logoSize = 112;
+  static const double logoSize = 168;
 
   /// Total duration of the shrink-then-aperture-reveal exit animation.
   static const Duration exitDuration = Durations.long3;
@@ -41,17 +41,17 @@ class AppLaunchSplash extends StatefulWidget {
 
 class _AppLaunchSplashState extends State<AppLaunchSplash>
     with SingleTickerProviderStateMixin {
-  static const double _anticipationScale = 0.8;
+  static const double _anticipationScale = 0.84;
   static const double _anticipationEnd = 0.28;
-  static const double _minExpandScale = 18;
+  static const double _minExpandScale = 11;
   static const double _viewportClearScaleMargin = 1.15;
   static const double _innerFillFadeStart = 0.28;
   static const double _innerFillFadeEnd = 0.46;
-  static const double _logoFadeStart = 0.58;
-  static const double _logoFadeEnd = 0.92;
-  static const double _backdropFadeStart = 0.86;
+  static const double _logoFadeStart = 0.55;
+  static const double _logoFadeEnd = 0.88;
+  static const double _backdropFadeStart = 0.9;
   static const double _backdropFadeEnd = 1;
-  static const double _statusBarSwitchProgress = 0.65;
+  static const double _statusBarSwitchHeightFraction = 0.46;
   static const double _baseCircleRadius =
       AppLaunchSplash.logoSize * DanLogo.radiusFactor;
 
@@ -199,8 +199,11 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
                             viewportSize,
                             progress,
                           );
+                          final holeRadius = _baseCircleRadius * scale;
                           final overlayStyle =
-                              progress < _statusBarSwitchProgress
+                              holeRadius <
+                                  viewportSize.height *
+                                      _statusBarSwitchHeightFraction
                               ? SystemUiOverlayStyle.light
                               : Theme.of(context)
                                         .appBarTheme
@@ -216,7 +219,7 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
                                   child: CustomPaint(
                                     key: AppLaunchSplash.overlayKey,
                                     painter: _LaunchApertureMaskPainter(
-                                      holeRadius: _baseCircleRadius * scale,
+                                      holeRadius: holeRadius,
                                       color: AppColors.launchSplashBackground,
                                       outerOpacity: _backdropOpacity.value,
                                       innerFillOpacity: _innerFillOpacity.value,
