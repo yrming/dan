@@ -451,12 +451,47 @@ void main() {
 
       expect(find.byType(HomePage), findsOneWidget);
       expect(find.byType(MentionsPage, skipOffstage: false), findsNothing);
+      expect(find.byKey(AppLaunchSplash.overlayKey), findsNothing);
       verify(() => statusRepository.getHomeTimeline()).called(1);
       expect(
         GoRouter.of(tester.element(find.byType(AppShell))).state.uri.path,
         AppRoutePath.home,
       );
     });
+
+    testWidgets(
+      'holds the launch splash while restoring auth and dismisses it once '
+      'authenticated',
+      (tester) async {
+        final authenticationStates = StreamController<AuthenticationState>();
+        addTearDown(authenticationStates.close);
+        var currentAuthenticationState =
+            const AuthenticationLoadInProgress() as AuthenticationState;
+        whenListen(
+          authenticationBloc,
+          authenticationStates.stream,
+          initialState: currentAuthenticationState,
+        );
+        when(() => authenticationBloc.state)
+            .thenAnswer((_) => currentAuthenticationState);
+
+        await tester.pumpWidget(buildAppView());
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(AppLaunchSplash.overlayKey), findsOneWidget);
+
+        currentAuthenticationState = _authenticatedState;
+        authenticationStates.add(currentAuthenticationState);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(AppLaunchSplash.exitDuration);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.byType(HomePage), findsOneWidget);
+        expect(find.byKey(AppLaunchSplash.overlayKey), findsNothing);
+      },
+    );
 
     testWidgets('refreshes notification counts when the app resumes', (
       tester,

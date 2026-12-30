@@ -255,7 +255,14 @@ class _AppViewState extends State<AppView> {
             themeMode: _themeMode(settings.themeMode),
             builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
               value: Theme.of(context).appBarTheme.systemOverlayStyle!,
-              child: child ?? const SizedBox.shrink(),
+              child:
+                  BlocSelector<AuthenticationBloc, AuthenticationState, bool>(
+                    selector: _isLaunchReady,
+                    builder: (context, isLaunchReady) => AppLaunchSplash(
+                      isReady: isLaunchReady,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
             ),
             localizationsDelegates: const [
               AppLocalizations.delegate,
@@ -298,5 +305,14 @@ ThemeMode _themeMode(AppThemeMode mode) {
     AppThemeMode.system => ThemeMode.system,
     AppThemeMode.light => ThemeMode.light,
     AppThemeMode.dark => ThemeMode.dark,
+  };
+}
+
+bool _isLaunchReady(AuthenticationState state) {
+  return switch (state) {
+    AuthenticationInitial() || AuthenticationLoadInProgress() => false,
+    AuthenticationAuthenticated() ||
+    AuthenticationUnauthenticated() ||
+    AuthenticationRestoreFailure() => true,
   };
 }

@@ -105,6 +105,12 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// Full-screen image viewer foreground content.
   static const imageViewerForeground = Color(0xFFFFFFFF);
 
+  /// Full-screen launch splash background matching the native launch screen.
+  static const launchSplashBackground = Color(0xFF000000);
+
+  /// Full-screen launch splash logo foreground matching the native launch mark.
+  static const launchSplashForeground = Color(0xFFFFFFFF);
+
   /// Base page background.
   final Color bgBase;
 
