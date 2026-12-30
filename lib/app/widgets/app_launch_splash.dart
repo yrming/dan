@@ -245,7 +245,6 @@ class _AppLaunchSplashState extends State<AppLaunchSplash>
                           color: AppColors.launchSplashForeground,
                           semanticLabel: context.l10n.loginBrandLogoLabel,
                           size: AppLaunchSplash.logoSize,
-                          strokeWidthFactor: DanLogo.iconStrokeWidthFactor,
                         ),
                       );
                     },

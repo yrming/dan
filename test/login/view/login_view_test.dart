@@ -89,6 +89,7 @@ void main() {
 
         expect(Theme.of(context).brightness, expectedTheme.brightness);
         expect(logo.color, expectedTheme.colorScheme.onSurface);
+        expect(logo.strokeWidthFactor, DanLogo.iconStrokeWidthFactor);
         await tester.pumpWidget(const SizedBox.shrink());
       }
     });

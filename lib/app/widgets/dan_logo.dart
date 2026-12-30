@@ -7,14 +7,11 @@ class DanLogo extends StatelessWidget {
     required this.color,
     required this.semanticLabel,
     this.size = 96,
-    this.strokeWidthFactor = defaultStrokeWidthFactor,
+    this.strokeWidthFactor = iconStrokeWidthFactor,
     super.key,
   });
 
-  /// Default stroke width ratio used by in-app brand lockups.
-  static const defaultStrokeWidthFactor = 0.024;
-
-  /// Bold stroke width ratio matching the bundled app icon and native launch
+  /// Stroke width ratio matching the bundled app icon and native launch
   /// screen mark (`50 / 1024`).
   static const double iconStrokeWidthFactor = 50 / 1024;
 
