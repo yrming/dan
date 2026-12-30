@@ -362,7 +362,7 @@ void main() {
       final shape =
           button.style?.shape?.resolve({}) ??
           Theme.of(context).textButtonTheme.style!.shape!.resolve({});
-      expect(shape, const StadiumBorder());
+      expect(shape, const CircleBorder());
       expect(find.text(context.l10n.sendButtonLabel), findsNothing);
       expect(
         tester.getSize(
@@ -373,7 +373,7 @@ void main() {
               )
               .first,
         ),
-        Size(context.appSizing.scaled(50), context.appSizing.scaled(34)),
+        Size.square(context.appSizing.scaled(44)),
       );
     });
 
@@ -419,6 +419,8 @@ void main() {
             .first,
       );
       expect(inputDecoratorRect.height, context.appSizing.scaled(44));
+      expect(sendButtonRect.height, inputDecoratorRect.height);
+      expect(sendButtonRect.width, sendButtonRect.height);
       expect(
         inputDecoratorRect.center.dy,
         closeTo(sendButtonRect.center.dy, 0.5),
@@ -468,7 +470,7 @@ void main() {
       );
       expect(
         (textField.decoration!.border! as OutlineInputBorder).borderRadius,
-        BorderRadius.circular(context.appSizing.scaled(10)),
+        BorderRadius.circular(context.appSizing.scaled(22)),
       );
     });
 
@@ -499,7 +501,7 @@ void main() {
       expect(textField.decoration!.fillColor, const Color(0xFF1E1E1E));
       expect(
         (textField.decoration!.border! as OutlineInputBorder).borderRadius,
-        BorderRadius.circular(context.appSizing.scaled(10)),
+        BorderRadius.circular(context.appSizing.scaled(22)),
       );
     });
 

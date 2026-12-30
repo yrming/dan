@@ -206,6 +206,7 @@ class _MessageComposerState extends State<_MessageComposer> {
                             minHeight: composerMinHeight,
                           ),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Expanded(
                                 child: TextField(
@@ -231,14 +232,14 @@ class _MessageComposerState extends State<_MessageComposer> {
                                         context.l10n.directMessageComposerHint,
                                     border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(
-                                        sizing.scaled(10),
+                                        sizing.scaled(22),
                                       ),
                                       borderSide: BorderSide.none,
                                     ),
                                     contentPadding:
                                         EdgeInsetsDirectional.symmetric(
                                           horizontal: sizing.scaled(
-                                            AppSpacing.sm,
+                                            AppSpacing.md,
                                           ),
                                           vertical: sizing.scaled(10),
                                         ),
@@ -254,11 +255,9 @@ class _MessageComposerState extends State<_MessageComposer> {
                                       foregroundColor:
                                           AppColors.wechatGreenForeground,
                                       minimumSize: Size.zero,
-                                      fixedSize: Size(
-                                        sizing.scaled(50),
-                                        sizing.scaled(34),
-                                      ),
+                                      fixedSize: Size.square(composerMinHeight),
                                       padding: EdgeInsets.zero,
+                                      shape: const CircleBorder(),
                                       tapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
                                     ),
