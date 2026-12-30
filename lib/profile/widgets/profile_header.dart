@@ -283,10 +283,14 @@ class ProfileHeader extends StatelessWidget {
                     ),
                     InkWell(
                       onTap: onFollowRequestsTap,
-                      child: Text(
-                        context.l10n.userProfileFollowRequestsCount(count),
-                        style: context.appTypography.accountDescription
-                            .copyWith(color: context.appColors.textSecondary),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: _HighlightedCountText(
+                          text: context.l10n.userProfileFollowRequestsCount(
+                            count,
+                          ),
+                          count: count,
+                        ),
                       ),
                     ),
                   ],
@@ -471,19 +475,47 @@ class _FollowCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      '$value $label',
-      style: context.appTypography.accountDescription.copyWith(
-        color: context.appColors.textSecondary,
-      ),
-    );
     return InkWell(
       key: ValueKey('user-profile-$label'),
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: text,
+        child: _HighlightedCountText(text: '$value $label', count: value),
       ),
+    );
+  }
+}
+
+class _HighlightedCountText extends StatelessWidget {
+  const new({required this.text, required this.count});
+
+  final String text;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseStyle = context.appTypography.accountDescription;
+    final secondaryStyle = baseStyle.copyWith(
+      color: context.appColors.textSecondary,
+    );
+    final countText = '$count';
+    final index = text.indexOf(countText);
+    if (index < 0) {
+      return Text(text, style: secondaryStyle);
+    }
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (index > 0) TextSpan(text: text.substring(0, index)),
+          TextSpan(
+            text: countText,
+            style: baseStyle.copyWith(color: context.appColors.textBase),
+          ),
+          if (index + countText.length < text.length)
+            TextSpan(text: text.substring(index + countText.length)),
+        ],
+      ),
+      style: secondaryStyle,
     );
   }
 }

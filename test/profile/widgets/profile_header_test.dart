@@ -536,5 +536,39 @@ void main() {
       expect(find.text('0 关注'), findsOneWidget);
       expect(find.text('0 粉丝'), findsOneWidget);
     });
+
+    testWidgets('renders follow summary numbers with textBase and labels with '
+        'textSecondary', (tester) async {
+      for (final themeMode in [ThemeMode.light, ThemeMode.dark]) {
+        await tester.pumpApp(
+          const ProfileHeader(
+            id: 'user-a',
+            name: 'User A',
+            screenName: 'user_a',
+            friendsCount: 182,
+            followersCount: 223,
+            friendRequestCount: 26,
+          ),
+          themeMode: themeMode,
+        );
+
+        final context = tester.element(find.byType(ProfileHeader));
+        for (final entry in [
+          (fullText: '182 关注', number: '182', label: ' 关注'),
+          (fullText: '223 粉丝', number: '223', label: ' 粉丝'),
+          (fullText: '26 申请关注', number: '26', label: ' 申请关注'),
+        ]) {
+          final richText = tester.widget<Text>(find.text(entry.fullText));
+          expect(richText.style?.color, context.appColors.textSecondary);
+          final rootSpan = richText.textSpan! as TextSpan;
+          final spans = rootSpan.children!.cast<TextSpan>();
+          expect(spans[0].text, entry.number);
+          expect(spans[0].style?.color, context.appColors.textBase);
+          expect(spans[1].text, entry.label);
+        }
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
   });
 }
