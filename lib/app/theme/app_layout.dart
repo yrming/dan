@@ -3,8 +3,9 @@ abstract final class AppLayout {
   /// Date column width in the personal status album.
   static const momentsDateColumnWidth = 70.0;
 
-  /// Photo corner radius shared by personal albums and their placeholders.
-  static const albumPhotoRadius = 1.0;
+  /// Photo corner radius shared by personal albums, moments previews, and their
+  /// placeholders.
+  static const albumPhotoRadius = 4.0;
 
   /// Status detail conversation background corner radius.
   static const statusContextRadius = 4.0;

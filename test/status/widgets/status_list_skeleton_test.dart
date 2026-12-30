@@ -1,10 +1,8 @@
 import 'package:appearance_repository/appearance_repository.dart';
 import 'package:dan/app/theme/theme.dart';
 import 'package:dan/app/widgets/widgets.dart';
-import 'package:dan/status/widgets/status_action_button.dart';
+import 'package:dan/status/status.dart';
 import 'package:dan/status/widgets/status_body_text.dart';
-import 'package:dan/status/widgets/status_list_skeleton.dart';
-import 'package:dan/status/widgets/wechat_status_list_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:status_repository/status_repository.dart' as status_repository;
@@ -89,6 +87,58 @@ void main() {
           );
         }
       }
+    });
+
+    group('photo placeholder radii', () {
+      testWidgets('uses 4px radius for monthly photo grid placeholders', (
+        tester,
+      ) async {
+        await tester.pumpApp(
+          const Scaffold(
+            body: StatusListSkeleton(
+              semanticLabel: 'Loading photos',
+              layout: StatusListLayout.monthlyPhotos,
+              itemCount: 1,
+              shrinkWrap: true,
+            ),
+          ),
+        );
+
+        final clips = tester
+            .widgetList<ClipRRect>(
+              find.descendant(
+                of: find.byType(StatusListSkeleton),
+                matching: find.byType(ClipRRect),
+              ),
+            )
+            .where((clip) => clip.borderRadius == BorderRadius.circular(4));
+        expect(clips, hasLength(3));
+      });
+
+      testWidgets('uses 4px radius for moments photo placeholders', (
+        tester,
+      ) async {
+        await tester.pumpApp(
+          const Scaffold(
+            body: StatusListSkeleton(
+              semanticLabel: 'Loading moments',
+              layout: StatusListLayout.moments,
+              itemCount: 2,
+              shrinkWrap: true,
+            ),
+          ),
+        );
+
+        final photoClips = tester
+            .widgetList<ClipRRect>(
+              find.descendant(
+                of: find.byType(StatusListSkeleton),
+                matching: find.byType(ClipRRect),
+              ),
+            )
+            .where((clip) => clip.borderRadius == BorderRadius.circular(4));
+        expect(photoClips, hasLength(1));
+      });
     });
   });
 }
