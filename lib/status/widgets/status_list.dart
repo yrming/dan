@@ -20,7 +20,6 @@ class StatusList extends StatefulWidget {
   const new({
     this.scrollToTopKey,
     this.emptyLabel,
-    this.emptyMessage,
     this.enableRefresh = true,
     this.layout = StatusListLayout.timeline,
     super.key,
@@ -36,9 +35,6 @@ class StatusList extends StatefulWidget {
 
   /// Optional accessible description for the empty-state illustration.
   final String? emptyLabel;
-
-  /// Optional message displayed in place of the empty-state illustration.
-  final String? emptyMessage;
 
   @override
   State<StatusList> createState() => _StatusListState();
@@ -234,11 +230,11 @@ class _StatusListState extends State<StatusList> {
               StatusListStatus.empty => _RefreshableStatusListMessage(
                 scrollController: _scrollController,
                 onRefresh: widget.enableRefresh ? _refresh : null,
-                child: state.hasProfileCountMismatch
-                    ? AppEmptyView(message: context.l10n.statusListEmptyLabel)
-                    : widget.emptyMessage != null
-                    ? AppEmptyView(message: widget.emptyMessage)
-                    : AppEmptyView(semanticLabel: widget.emptyLabel),
+                child: AppEmptyView(
+                  semanticLabel: state.hasProfileCountMismatch
+                      ? context.l10n.statusListEmptyLabel
+                      : widget.emptyLabel,
+                ),
               ),
               StatusListStatus.failure => _RefreshableStatusListMessage(
                 scrollController: _scrollController,

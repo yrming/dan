@@ -198,7 +198,7 @@ void main() {
         );
 
         expect(find.byType(AppEmptyView), findsOneWidget);
-        expect(find.text('这次季候风\n吹得格外凶\n仿佛世上一切\n已经消失所踪'), findsNothing);
+        expect(find.text('暂无可见消息'), findsNothing);
       });
 
       testWidgets('uses the explicit empty label for illustration semantics', (
@@ -211,11 +211,12 @@ void main() {
         );
 
         expect(find.byType(AppEmptyView), findsOneWidget);
+        expect(find.bySemanticsLabel('列表数据异常'), findsOneWidget);
         expect(find.text('列表数据异常'), findsNothing);
       });
 
       for (final hasMismatch in [true, false]) {
-        testWidgets('shows the profile count mismatch message only for '
+        testWidgets('uses the profile count mismatch semantic label only for '
             'hasMismatch=$hasMismatch', (tester) async {
           await pumpStatusList(
             tester,
@@ -227,9 +228,10 @@ void main() {
           final context = tester.element(find.byType(StatusList));
 
           expect(
-            find.text(context.l10n.statusListEmptyLabel),
+            find.bySemanticsLabel(context.l10n.statusListEmptyLabel),
             hasMismatch ? findsOneWidget : findsNothing,
           );
+          expect(find.text(context.l10n.statusListEmptyLabel), findsNothing);
           expect(find.byType(AppEmptyView), findsOneWidget);
         });
       }

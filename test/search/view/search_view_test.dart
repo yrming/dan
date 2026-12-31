@@ -71,7 +71,8 @@ void main() {
         isFalse,
       );
       expect(find.byType(AppEmptyView), findsOneWidget);
-      expect(find.text('你停止收讯号 我开始搜寻不到'), findsOneWidget);
+      expect(find.bySemanticsLabel('暂无搜索结果'), findsOneWidget);
+      expect(find.text('暂无搜索结果'), findsNothing);
       verify(() => statusRepository.searchStatuses(query: 'flutter')).called(1);
     });
 
@@ -288,7 +289,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(AppEmptyView), findsOneWidget);
-      expect(find.text('你停止收讯号 我开始搜寻不到'), findsOneWidget);
+      expect(find.bySemanticsLabel('暂无搜索结果'), findsOneWidget);
+      expect(find.text('暂无搜索结果'), findsNothing);
       expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
       verify(() => statusRepository.searchStatuses(query: '猫')).called(2);
     });

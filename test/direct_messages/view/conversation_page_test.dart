@@ -705,7 +705,7 @@ void main() {
       );
     });
 
-    testWidgets('renders the empty label for an empty conversation', (
+    testWidgets('renders the empty illustration for an empty conversation', (
       tester,
     ) async {
       when(
@@ -719,9 +719,14 @@ void main() {
       await pumpPage(tester);
       final context = tester.element(find.byType(ConversationView));
 
+      expect(find.byType(AppEmptyView), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(context.l10n.directMessageConversationEmptyLabel),
+        findsOneWidget,
+      );
       expect(
         find.text(context.l10n.directMessageConversationEmptyLabel),
-        findsOneWidget,
+        findsNothing,
       );
     });
 

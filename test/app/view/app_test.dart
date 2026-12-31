@@ -1506,9 +1506,10 @@ void main() {
             await pumpNavigation(tester);
 
             expect(
-              find.text(context.l10n.statusListEmptyLabel),
+              find.bySemanticsLabel(context.l10n.statusListEmptyLabel),
               (count ?? 0) > 0 ? findsOneWidget : findsNothing,
             );
+            expect(find.text(context.l10n.statusListEmptyLabel), findsNothing);
             expect(find.byType(AppEmptyView), findsOneWidget);
           });
         }
@@ -1538,6 +1539,10 @@ void main() {
             await pumpNavigation(tester);
 
             expect(find.byType(AppEmptyView), findsOneWidget);
+            expect(
+              find.bySemanticsLabel(context.l10n.statusListEmptyLabel),
+              findsNothing,
+            );
             expect(find.text(context.l10n.statusListEmptyLabel), findsNothing);
           },
         );

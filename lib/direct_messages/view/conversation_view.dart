@@ -94,7 +94,8 @@ class ConversationView extends StatelessWidget {
             ) =>
               messages.isEmpty
                   ? AppEmptyView(
-                      message: context.l10n.directMessageConversationEmptyLabel,
+                      semanticLabel:
+                          context.l10n.directMessageConversationEmptyLabel,
                     )
                   : _MessageList(
                       messages: messages,

@@ -463,7 +463,11 @@ void main() {
             followers: followers,
           );
           expect(find.byType(AppEmptyView), findsOneWidget);
-          expect(find.text('这次季候风\n吹得格外凶\n仿佛世上一切\n已经消失所踪'), findsNothing);
+          expect(
+            find.bySemanticsLabel(followers ? '暂无粉丝' : '暂无关注'),
+            findsOneWidget,
+          );
+          expect(find.byType(Text), findsNothing);
         });
       }
       testWidgets('ends the list without a footer or pagination prompt', (

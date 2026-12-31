@@ -114,7 +114,8 @@ void main() {
         );
 
         expect(find.byType(AppEmptyView), findsOneWidget);
-        expect(find.text('这次季候风\n吹得格外凶\n仿佛世上一切\n已经消失所踪'), findsNothing);
+        expect(find.bySemanticsLabel('暂无申请关注'), findsOneWidget);
+        expect(find.byType(Text), findsNothing);
       });
     });
 
