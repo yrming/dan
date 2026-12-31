@@ -90,7 +90,7 @@ void main() {
               find.text(
                 message?.trim().isNotEmpty == true
                     ? message!.trim()
-                    : 'Have you tried turning it off and on again?',
+                    : '出错了，请重试。',
               ),
               findsOneWidget,
             );

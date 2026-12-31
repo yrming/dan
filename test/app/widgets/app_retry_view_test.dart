@@ -26,7 +26,7 @@ void main() {
                     const SliverToBoxAdapter(child: SizedBox(height: 600)),
                     SliverToBoxAdapter(
                       child: AppRetryView(
-                        message: 'Have you tried turning it off and on again?',
+                        message: '出错了，请重试。',
                         revealOnDisplay: true,
                         onRetry: () {},
                       ),
@@ -42,9 +42,7 @@ void main() {
             final footer = tester.getRect(find.byType(AppRetryView));
             expect(footer.top, greaterThanOrEqualTo(viewport.top - 0.01));
             expect(footer.bottom, lessThanOrEqualTo(viewport.bottom + 0.01));
-            final message = tester.getRect(
-              find.text('Have you tried turning it off and on again?'),
-            );
+            final message = tester.getRect(find.text('出错了，请重试。'));
             final button = tester.getRect(find.byType(FilledButton));
             expect(
               message.top - footer.top,
@@ -69,10 +67,7 @@ void main() {
         ),
       );
       expect(find.text(customMessage), findsOneWidget);
-      expect(
-        find.text('Have you tried turning it off and on again?'),
-        findsNothing,
-      );
+      expect(find.text('出错了，请重试。'), findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, '重试'));
       await tester.pump();
       expect(retries, 1);
@@ -87,9 +82,7 @@ void main() {
             Scaffold(body: AppRetryView(onRetry: () => retries++)),
             theme: dark ? AppTheme.dark() : AppTheme.light(),
           );
-          final message = find.text(
-            'Have you tried turning it off and on again?',
-          );
+          final message = find.text('出错了，请重试。');
           final button = find.widgetWithText(FilledButton, '重试');
           expect(message, findsOneWidget);
           expect(button, findsOneWidget);

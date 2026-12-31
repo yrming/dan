@@ -82,7 +82,7 @@ void main() {
               find.text(
                 message?.trim().isNotEmpty == true
                     ? message!.trim()
-                    : 'Have you tried turning it off and on again?',
+                    : '出错了，请重试。',
               ),
               findsOneWidget,
             );
@@ -423,10 +423,7 @@ void main() {
       });
       testWidgets('retries initial loading', (tester) async {
         await pumpView(tester, FollowListState(loading: false, error: true));
-        expect(
-          find.text('Have you tried turning it off and on again?'),
-          findsOneWidget,
-        );
+        expect(find.text('出错了，请重试。'), findsOneWidget);
         await tester.tap(find.byType(FilledButton));
         await tester.pump();
         verify(() => cubit.load()).called(1);

@@ -111,7 +111,7 @@ void main() {
                   find.text(
                     message?.trim().isNotEmpty == true
                         ? message!.trim()
-                        : 'Have you tried turning it off and on again?',
+                        : '出错了，请重试。',
                   ),
                   findsOneWidget,
                 );
@@ -151,10 +151,7 @@ void main() {
         // The failure view displays the server message once in place without
         // duplicating it in a toast overlay.
         expect(find.text('服务开小差了'), findsOneWidget);
-        expect(
-          find.text('Have you tried turning it off and on again?'),
-          findsNothing,
-        );
+        expect(find.text('出错了，请重试。'), findsNothing);
       });
     });
 

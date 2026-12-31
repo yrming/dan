@@ -74,7 +74,7 @@ void main() {
               find.text(
                 message?.trim().isNotEmpty == true
                     ? message!.trim()
-                    : 'Have you tried turning it off and on again?',
+                    : '出错了，请重试。',
               ),
               findsOneWidget,
             );
@@ -124,10 +124,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(
-          find.text('Have you tried turning it off and on again?'),
-          findsNothing,
-        );
+        expect(find.text('出错了，请重试。'), findsNothing);
         expect(find.text('Message 0'), findsOneWidget);
       });
     });
