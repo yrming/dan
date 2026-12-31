@@ -137,7 +137,7 @@ void main() {
       final verticalPlus = find.byKey(
         const Key('app-bottom-navigation-create-status-plus-vertical'),
       );
-      expect(tester.getSize(createStatusVisual), const Size(34, 26));
+      expect(tester.getSize(createStatusVisual), const Size(40, 28));
       expect(tester.getSize(horizontalPlus), const Size(14, 2));
       expect(tester.getSize(verticalPlus), const Size(2, 14));
       expect(
@@ -158,7 +158,7 @@ void main() {
       );
       expect(
         createStatusDecoration.borderRadius,
-        const BorderRadius.all(Radius.circular(13)),
+        const BorderRadius.all(Radius.circular(14)),
       );
       expect(find.text(context.l10n.createStatusLabel), findsNothing);
       expect(find.text(context.l10n.userProfilePageTitle), findsNothing);

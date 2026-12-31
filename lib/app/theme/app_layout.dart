@@ -17,10 +17,10 @@ abstract final class AppLayout {
   static const bottomNavigationBarHeight = 50.0;
 
   /// Central create-status button width.
-  static const createStatusButtonWidth = 34.0;
+  static const createStatusButtonWidth = 40.0;
 
   /// Central create-status button height.
-  static const createStatusButtonHeight = 26.0;
+  static const createStatusButtonHeight = 28.0;
 
   /// Central create-status button plus-sign length.
   static const createStatusButtonPlusSize = 14.0;
