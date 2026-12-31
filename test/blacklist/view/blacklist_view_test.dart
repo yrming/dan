@@ -140,6 +140,7 @@ void main() {
       );
 
       expect(find.byType(AppEmptyView), findsOneWidget);
+      expect(find.bySemanticsLabel('黑名单为空'), findsOneWidget);
       expect(find.byType(Text), findsNothing);
     });
   });

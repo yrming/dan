@@ -238,6 +238,7 @@ void main() {
       final context = tester.element(find.byType(ConversationListView));
 
       expect(find.byType(AppEmptyView), findsOneWidget);
+      expect(find.bySemanticsLabel('暂无私信'), findsOneWidget);
       expect(find.text(context.l10n.directMessagesEmptyLabel), findsNothing);
     });
 

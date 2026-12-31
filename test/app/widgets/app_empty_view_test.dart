@@ -39,7 +39,7 @@ void main() {
     });
 
     group('message', () {
-      const message = '如果白痴都会飞\n我简直活在机场周围';
+      const message = '暂无内容\n稍后再试';
 
       testWidgets('shows the message in place of the illustration', (
         tester,
