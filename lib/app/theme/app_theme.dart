@@ -144,6 +144,9 @@ abstract final class AppTheme {
       badgeTheme: const BadgeThemeData(
         textColor: AppColors.wechatGreenForeground,
       ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        constraints: BoxConstraints(),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: primary,

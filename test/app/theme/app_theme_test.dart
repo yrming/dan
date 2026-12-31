@@ -49,6 +49,15 @@ void main() {
       }
     });
 
+    test(
+      'uses unconstrained width for bottom sheets in light and dark themes',
+      () {
+        for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+          expect(theme.bottomSheetTheme.constraints, const BoxConstraints());
+        }
+      },
+    );
+
     test('maps application color tokens into light and dark themes', () {
       final lightTheme = AppTheme.light();
       final darkTheme = AppTheme.dark();
