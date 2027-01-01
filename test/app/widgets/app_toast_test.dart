@@ -60,6 +60,7 @@ void main() {
                     .decoration
                 as BoxDecoration;
         expect(decoration.color, const Color(0xFF313131));
+        expect(decoration.borderRadius, BorderRadius.circular(20));
       });
 
       testWidgets('removes the toast after the display duration', (

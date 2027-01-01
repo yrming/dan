@@ -16,7 +16,7 @@ const _displayDuration = Duration(seconds: 2);
 const _maxWidth = 320.0;
 
 /// Corner radius of the toast pill.
-const _radius = 12.0;
+const _radius = 20.0;
 
 /// Toast currently showing on each root overlay, so a new toast can replace
 /// the visible one instead of queueing behind it.
@@ -143,6 +143,7 @@ class _AppToastState extends State<_AppToast>
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final sizing = context.appSizing;
     return IgnorePointer(
       child: Align(
         child: SafeArea(
@@ -158,7 +159,9 @@ class _AppToastState extends State<_AppToast>
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: colors.toastBackground,
-                      borderRadius: BorderRadius.circular(_radius),
+                      borderRadius: BorderRadius.circular(
+                        sizing.scaled(_radius),
+                      ),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
