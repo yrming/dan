@@ -27,11 +27,11 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
   final Set<int> _inFlightSlots = <int>{};
   int _thumbnailGeneration = 0;
   int _activeThumbnailRequestId = 0;
-  bool _exportCancelled = false;
+  int _exportGeneration = 0;
 
   @override
   Future<void> close() {
-    _exportCancelled = true;
+    _exportGeneration++;
     return super.close();
   }
 
@@ -294,11 +294,22 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
     emit(state.copyWith(isPlaying: !state.isPlaying));
   }
 
+  /// Cancels an active GIF export and returns the editor to the ready state.
+  void cancelExport() {
+    if (!state.isExporting) return;
+    _exportGeneration++;
+    emit(
+      state.copyWith(exportStatus: VideoGifExportStatus.idle, isPlaying: true),
+    );
+  }
+
   /// Encodes the selected video range into an animated GIF within Fanfou's
   /// size limit.
   Future<void> exportGif() async {
     final info = state.videoInfo;
     if (!state.canExport || info == null) return;
+    final generation = ++_exportGeneration;
+    bool isCurrent() => !isClosed && generation == _exportGeneration;
     emit(
       state.copyWith(
         exportStatus: VideoGifExportStatus.exporting,
@@ -311,9 +322,9 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
         videoInfo: info,
         start: state.start,
         end: state.end,
-        isCancelled: () => _exportCancelled || isClosed,
+        isCancelled: () => !isCurrent(),
       );
-      if (isClosed) return;
+      if (!isCurrent()) return;
       emit(
         state.copyWith(
           exportStatus: VideoGifExportStatus.success,
@@ -321,13 +332,13 @@ class VideoGifEditorCubit extends Cubit<VideoGifEditorState> {
         ),
       );
     } on VideoGifSizeLimitExceededFailure catch (error, stackTrace) {
-      if (isClosed) return;
+      if (!isCurrent()) return;
       addError(error, stackTrace);
       emit(
         state.copyWith(exportStatus: VideoGifExportStatus.sizeLimitExceeded),
       );
     } on Object catch (error, stackTrace) {
-      if (isClosed) return;
+      if (!isCurrent()) return;
       addError(error, stackTrace);
       emit(state.copyWith(exportStatus: VideoGifExportStatus.failure));
     }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -542,6 +543,188 @@ void main() {
           ),
         ],
         errors: () => [isA<StateError>()],
+      );
+    });
+
+    group('cancelExport', () {
+      final firstResult = VideoGifResult(
+        filePath: '/tmp/first.gif',
+        bytes: Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]),
+        width: 480,
+        height: 270,
+        frameCount: 30,
+        duration: const Duration(seconds: 2),
+      );
+      final secondResult = VideoGifResult(
+        filePath: '/tmp/second.gif',
+        bytes: Uint8List.fromList([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01]),
+        width: 480,
+        height: 270,
+        frameCount: 45,
+        duration: const Duration(seconds: 3),
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'does nothing when no export is in progress',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+        ),
+        act: (cubit) => cubit.cancelExport(),
+        expect: () => const <VideoGifEditorState>[],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'cancels active export, resumes playback, and ignores late completion',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+          isPlaying: true,
+        ),
+        act: (cubit) async {
+          final completer = Completer<VideoGifResult>();
+          bool Function()? capturedIsCancelled;
+          when(
+            () => repository.generateGif(
+              videoInfo: longClip,
+              start: Duration.zero,
+              end: const Duration(seconds: 5),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((invocation) {
+            capturedIsCancelled =
+                invocation.namedArguments[#isCancelled] as bool Function()?;
+            return completer.future;
+          });
+
+          final exportFuture = cubit.exportGif();
+          expect(capturedIsCancelled?.call(), isFalse);
+          cubit.cancelExport();
+          expect(capturedIsCancelled?.call(), isTrue);
+
+          completer.complete(firstResult);
+          await exportFuture;
+        },
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+            isPlaying: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'ignores late errors from a cancelled export',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+        ),
+        act: (cubit) async {
+          final completer = Completer<VideoGifResult>();
+          when(
+            () => repository.generateGif(
+              videoInfo: longClip,
+              start: Duration.zero,
+              end: const Duration(seconds: 5),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) => completer.future);
+
+          final exportFuture = cubit.exportGif();
+          cubit.cancelExport();
+          completer.completeError(const VideoGifEncodeFailure('cancelled'));
+          await exportFuture;
+        },
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+            isPlaying: true,
+          ),
+        ],
+      );
+
+      blocTest<VideoGifEditorCubit, VideoGifEditorState>(
+        'isolates a new export from a previously cancelled export',
+        build: buildSubject,
+        seed: () => VideoGifEditorState(
+          status: VideoGifEditorStatus.ready,
+          videoInfo: longClip,
+          end: const Duration(seconds: 5),
+        ),
+        act: (cubit) async {
+          final firstCompleter = Completer<VideoGifResult>();
+          final secondCompleter = Completer<VideoGifResult>();
+          var calls = 0;
+          when(
+            () => repository.generateGif(
+              videoInfo: longClip,
+              start: Duration.zero,
+              end: const Duration(seconds: 5),
+              isCancelled: any(named: 'isCancelled'),
+            ),
+          ).thenAnswer((_) {
+            calls++;
+            return calls == 1 ? firstCompleter.future : secondCompleter.future;
+          });
+
+          final firstFuture = cubit.exportGif();
+          cubit.cancelExport();
+          final secondFuture = cubit.exportGif();
+
+          firstCompleter.complete(firstResult);
+          await firstFuture;
+          secondCompleter.complete(secondResult);
+          await secondFuture;
+        },
+        expect: () => [
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+            isPlaying: true,
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.exporting,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+          ),
+          VideoGifEditorState(
+            status: VideoGifEditorStatus.ready,
+            exportStatus: VideoGifExportStatus.success,
+            videoInfo: longClip,
+            end: const Duration(seconds: 5),
+            generatedGif: secondResult,
+          ),
+        ],
       );
     });
   });

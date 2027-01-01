@@ -206,15 +206,41 @@ void main() {
         const Key('video-gif-editor-exporting-banner'),
       );
       expect(bannerFinder, findsOneWidget);
+      expect(find.text('正在生成动图'), findsOneWidget);
+      final cancelFinder = find.byKey(
+        const Key('video-gif-editor-cancel-export'),
+      );
+      expect(cancelFinder, findsOneWidget);
+      expect(
+        find.descendant(of: cancelFinder, matching: find.text('取消')),
+        findsOneWidget,
+      );
       final bannerDecoration =
           tester.widget<DecoratedBox>(bannerFinder).decoration as BoxDecoration;
       expect(bannerDecoration.borderRadius, BorderRadius.circular(20));
+      final confirmFinder = find.byKey(const Key('video-gif-editor-confirm'));
+      expect(tester.widget<FilledButton>(confirmFinder).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: confirmFinder,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: confirmFinder, matching: find.text('完成')),
+        findsOneWidget,
+      );
       expect(
         tester
             .widget<IconButton>(find.byKey(const Key('video-gif-editor-close')))
             .onPressed,
         isNull,
       );
+
+      await tester.tap(cancelFinder);
+      await tester.pump();
+      verify(() => cubit.cancelExport()).called(1);
     });
   });
 }

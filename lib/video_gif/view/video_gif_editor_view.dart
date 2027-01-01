@@ -120,16 +120,7 @@ class _VideoGifEditorViewState extends State<VideoGifEditorView> {
                             context.read<VideoGifEditorCubit>().exportGif(),
                           )
                         : null,
-                    child: isExporting
-                        ? SizedBox.square(
-                            dimension: sizing.scaled(_confirmIndicatorSize),
-                            child: CircularProgressIndicator(
-                              color: Theme.of(context).colorScheme.onPrimary,
-                              strokeCap: StrokeCap.round,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : Text(l10n.videoGifEditorConfirmLabel),
+                    child: Text(l10n.videoGifEditorConfirmLabel),
                   ),
                 ],
               ),
@@ -229,28 +220,85 @@ class _ReadyEditorBody extends StatelessWidget {
                         color: colors.toastBackground,
                         borderRadius: BorderRadius.circular(sizing.scaled(20)),
                       ),
-                      child: Padding(
-                        padding: EdgeInsetsDirectional.symmetric(
-                          horizontal: sizing.scaled(AppSpacing.md),
-                          vertical: sizing.scaled(AppSpacing.sm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: sizing.scaled(AppSpacing.xs),
-                          children: [
-                            SizedBox.square(
-                              dimension: sizing.scaled(16),
-                              child: CircularProgressIndicator(
-                                color: colors.toastForeground,
-                                strokeWidth: 2,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                            sizing.scaled(AppSpacing.md),
+                            0,
+                            sizing.scaled(AppSpacing.xs),
+                            0,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: EdgeInsetsDirectional.symmetric(
+                                  vertical: sizing.scaled(AppSpacing.sm),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: sizing.scaled(AppSpacing.xs),
+                                  children: [
+                                    SizedBox.square(
+                                      dimension: sizing.scaled(16),
+                                      child: CircularProgressIndicator(
+                                        color: colors.toastForeground,
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                    Text(
+                                      l10n.videoGifEditorExportingLabel,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: colors.toastForeground,
+                                          ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Text(
-                              l10n.videoGifEditorExportingLabel,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: colors.toastForeground),
-                            ),
-                          ],
+                              SizedBox(width: sizing.scaled(AppSpacing.sm)),
+                              SizedBox(
+                                width: 0.5,
+                                height: sizing.scaled(14),
+                                child: ColoredBox(
+                                  color: colors.toastForeground.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                key: const Key(
+                                  'video-gif-editor-cancel-export',
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  sizing.scaled(16),
+                                ),
+                                onTap: () => context
+                                    .read<VideoGifEditorCubit>()
+                                    .cancelExport(),
+                                child: Padding(
+                                  padding: EdgeInsetsDirectional.symmetric(
+                                    horizontal: sizing.scaled(AppSpacing.sm),
+                                    vertical: sizing.scaled(AppSpacing.sm),
+                                  ),
+                                  child: Text(
+                                    l10n.videoGifEditorCancelExportLabel,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: colors.toastForeground
+                                              .withValues(alpha: 0.85),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -388,4 +436,3 @@ String _formatDuration(Duration duration) {
 
 const _confirmButtonWidth = 80.0;
 const _confirmButtonHeight = 36.0;
-const _confirmIndicatorSize = 16.0;
