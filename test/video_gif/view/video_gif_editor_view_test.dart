@@ -202,10 +202,13 @@ void main() {
         ),
       );
 
-      expect(
-        find.byKey(const Key('video-gif-editor-exporting-banner')),
-        findsOneWidget,
+      final bannerFinder = find.byKey(
+        const Key('video-gif-editor-exporting-banner'),
       );
+      expect(bannerFinder, findsOneWidget);
+      final bannerDecoration =
+          tester.widget<DecoratedBox>(bannerFinder).decoration as BoxDecoration;
+      expect(bannerDecoration.borderRadius, BorderRadius.circular(20));
       expect(
         tester
             .widget<IconButton>(find.byKey(const Key('video-gif-editor-close')))
