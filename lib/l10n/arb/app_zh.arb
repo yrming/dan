@@ -92,6 +92,7 @@
     "@statusComposerAddPhotoLabel": {
         "description": "发布页面添加图片区域的无障碍标签"
     },
+    "statusComposerSuccess": "已发布，审核通过后可见",
     "statusComposerFailure": "无法发布消息，请稍后重试。",
     "searchPageTitle": "搜索",
     "searchHintAll": "搜索全站消息",

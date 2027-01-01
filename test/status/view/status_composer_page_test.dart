@@ -719,6 +719,54 @@ void main() {
       expect(find.text(context.l10n.statusComposerFailure), findsOneWidget);
     });
 
+    testWidgets('pops and shows a review toast when publishing succeeds', (
+      tester,
+    ) async {
+      final states = StreamController<StatusComposerState>();
+      addTearDown(states.close);
+      whenListen(
+        statusComposerCubit,
+        states.stream,
+        initialState: const StatusComposerState(content: '新的动态'),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('home')),
+          ),
+          GoRoute(
+            path: '/compose',
+            builder: (_, _) => BlocProvider.value(
+              value: statusComposerCubit,
+              child: const StatusComposerView(),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpRouterApp(router);
+      unawaited(router.push('/compose'));
+      await tester.pumpTransition();
+      final context = tester.element(find.byType(StatusComposerView));
+      final successMessage = context.l10n.statusComposerSuccess;
+
+      states.add(
+        const StatusComposerState(
+          content: '新的动态',
+          submissionStatus: StatusComposerSubmissionStatus.success,
+        ),
+      );
+      await tester.pumpTransition();
+
+      expect(find.byType(StatusComposerView), findsNothing);
+      expect(find.text('home'), findsOneWidget);
+      expect(find.text(successMessage), findsOneWidget);
+
+      await tester.pumpToastDismissal();
+      expect(find.text(successMessage), findsNothing);
+    });
+
     testWidgets('shows GIF button in compose mode and triggers pickVideo', (
       tester,
     ) async {

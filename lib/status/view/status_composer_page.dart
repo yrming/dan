@@ -307,6 +307,7 @@ class _StatusComposerViewState extends State<StatusComposerView> {
                   context.l10n.statusComposerPhotoFormatFailure,
                 );
               case StatusComposerSubmissionStatus.success:
+                showAppToast(context, context.l10n.statusComposerSuccess);
                 context.pop();
               case StatusComposerSubmissionStatus.failure:
                 showAppToast(

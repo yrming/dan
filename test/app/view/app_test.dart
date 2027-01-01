@@ -45,6 +45,8 @@ import 'package:status_repository/status_repository.dart' as status_repository;
 import 'package:user_repository/user_repository.dart';
 import 'package:video_gif_repository/video_gif_repository.dart';
 
+import '../../helpers/helpers.dart';
+
 class _MockAuthenticationBloc
     extends MockBloc<AuthenticationEvent, AuthenticationState>
     implements AuthenticationBloc;
@@ -1105,6 +1107,7 @@ void main() {
                   repostStatusId: reply ? null : status.id,
                 ),
               ).thenAnswer((_) async => status);
+              final successMessage = context.l10n.statusComposerSuccess;
               await tester.tap(
                 find.byKey(const Key('status-composer-publish')),
               );
@@ -1125,6 +1128,8 @@ void main() {
               );
               expect(router.state.uri, sourceLocation);
               expect(find.byType(StatusComposerPage), findsNothing);
+              expect(find.text(successMessage), findsOneWidget);
+              await tester.pumpToastDismissal();
             });
           }
         }
